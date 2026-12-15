@@ -1,0 +1,7 @@
+{
+  "name": "toronto-after-scribble",
+  "private": true,
+  "description": "Scribble, a Toronto After game (single-page claude.ai artifact)",
+  "scripts": { "test": "node -e \"require('fs').readdirSync('tests').filter(f=>f.endsWith('.js')).forEach(f=>require('child_process').execFileSync('node',['tests/'+f],{stdio:'inherit'}))\"" },
+  "devDependencies": { "playwright": "^1.50.0", "three": "0.128.0" }
+}

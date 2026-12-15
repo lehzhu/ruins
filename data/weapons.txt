@@ -1,0 +1,100 @@
+pistol
+assault rifle
+shotgun
+sniper rifle
+knife
+submachine gun
+rocket launcher
+frag grenade
+sword
+bow
+crossbow
+revolver
+light machine gun
+axe
+baseball bat
+flamethrower
+machete
+hunting rifle
+combat knife
+spear
+hammer
+pickaxe
+katana
+mace
+bayonet
+dagger
+machine pistol
+carbine
+battle rifle
+grenade launcher
+mortar
+landmine
+molotov cocktail
+pipe bomb
+nail gun
+stun baton
+tomahawk
+throwing knife
+throwing axe
+javelin
+slingshot
+longbow
+recurve bow
+blowgun
+harpoon gun
+spiked club
+nunchaku
+brass knuckles
+crowbar
+wrench
+shovel
+frying pan
+meat cleaver
+scythe
+halberd
+glaive
+trident
+pike
+flail
+morning star
+battle axe
+greatsword
+rapier
+cutlass
+scimitar
+laser pistol
+laser rifle
+plasma rifle
+plasma pistol
+railgun
+arc gun
+ion pistol
+gauss rifle
+flashbang
+proximity mine
+satchel charge
+dynamite
+incendiary grenade
+sticky bomb
+bolt-action rifle
+flintlock pistol
+musket
+blunderbuss
+tranquilizer gun
+chainsaw
+sledgehammer
+fire axe
+bo staff
+tonfa
+shuriken
+flare gun
+rotary machine gun
+anti-materiel rifle
+heavy machine gun
+sawed-off shotgun
+pump shotgun
+lever-action rifle
+bullpup rifle
+zip gun
+shiv
