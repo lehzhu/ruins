@@ -40,33 +40,40 @@ import * as THREE from 'three';
 import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
 const AMBER=0xffb02e,RED=0xff2b3a,TEAL=0x3fe6d0,LINE1=0xf8c300;
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.9;document.body.prepend(R.domElement);
-const S=new THREE.Scene();S.background=new THREE.Color(0x050607);S.fog=new THREE.FogExp2(0x050607,0.075);
-S.add(new THREE.HemisphereLight(0x1d2024,0x000000,0.12));
+const S=new THREE.Scene();S.background=new THREE.Color(0x050607);S.fog=new THREE.FogExp2(0x050607,0.03);
+S.add(new THREE.HemisphereLight(0x3a4250,0x0a0b0d,0.9));
 const C=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,200);C.position.set(0,1.6,0);
 const ctl=new PointerLockControls(C,document.body);const st=document.getElementById('start');
 st.onclick=()=>ctl.lock();ctl.addEventListener('lock',()=>st.style.display='none');ctl.addEventListener('unlock',()=>{if(!over)st.style.display='flex'});
 // rooms: x,z,w,d,name,cover
 const rooms=[[0,0,14,10,'Concourse',0],[0,-11,6,12,'Fare line',1],[-12,-20,20,6,'Southbound platform',0],[12,-20,20,6,'Northbound platform',0],[16,0,18,4,'PATH to Eaton Centre',0],[28,0,8,8,'Eaton Centre cut',1],[0,-30,4,14,'Tunnel to Queen',0]];
-const wall=new THREE.MeshStandardMaterial({color:0x121417,roughness:.85}),floor=new THREE.MeshStandardMaterial({color:0x1d2024,roughness:.15,metalness:.7});
+const wall=new THREE.MeshStandardMaterial({color:0x2a2e34,roughness:.85}),floor=new THREE.MeshStandardMaterial({color:0x1d2024,roughness:.15,metalness:.7});
 const boxes=[];
 for(const [x,z,w,d,n,cov] of rooms){
  const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floor);f.rotation.x=-Math.PI/2;f.position.set(x,0,z);S.add(f);
  const c=f.clone();c.material=wall;c.rotation.x=Math.PI/2;c.position.y=4;S.add(c);
  boxes.push({x,z,w,d,n,cov});
  // cover rooms get the player's amber light; other rooms only a dim work light
- const L=new THREE.PointLight(cov?AMBER:0x5b6068,cov?7:1.6,cov?12:9);L.position.set(x,3.5,z);S.add(L);
+ const L=new THREE.PointLight(cov?AMBER:0x9aa0a8,cov?60:25,cov?16:14,1.5);L.position.set(x,3.5,z);S.add(L);
  if(cov){const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,.3),new THREE.MeshBasicMaterial({color:AMBER}));lamp.position.set(x,3.9,z);S.add(lamp);}
 }
+// walls with door gaps: skip a 1 m wall piece wherever another room sits just past it
+const wallGeo=new THREE.BoxGeometry(1,4,.2);
+const inOther=(px,pz,self)=>boxes.some(b=>b!==self&&Math.abs(px-b.x)<=b.w/2&&Math.abs(pz-b.z)<=b.d/2);
+for(const b of boxes){for(const side of [-1,1]){
+ for(let u=-b.w/2+.5;u<b.w/2;u+=1){const px=b.x+u,pz=b.z+side*b.d/2;if(inOther(px,pz+side*.4,b))continue;const m=new THREE.Mesh(wallGeo,wall);m.position.set(px,2,pz);S.add(m);}
+ for(let u=-b.d/2+.5;u<b.d/2;u+=1){const px=b.x+side*b.w/2,pz=b.z+u;if(inOther(px+side*.4,pz,b))continue;const m=new THREE.Mesh(wallGeo,wall);m.rotation.y=Math.PI/2;m.position.set(px,2,pz);S.add(m);}
+}}
 // Line 1 yellow: the platform edges only
 for(const x of [-12,12]){const e=new THREE.Mesh(new THREE.BoxGeometry(20,.02,.15),new THREE.MeshBasicMaterial({color:LINE1}));e.position.set(x,.01,-17.1);S.add(e);}
 // dead neon: teal, decoration only, flickers
 const neon=new THREE.Mesh(new THREE.BoxGeometry(4,.5,.05),new THREE.MeshBasicMaterial({color:TEAL}));neon.position.set(0,3.2,4.9);S.add(neon);
-const neonL=new THREE.PointLight(TEAL,1.2,6);neonL.position.set(0,3,4.3);S.add(neonL);
+const neonL=new THREE.PointLight(TEAL,12,8,1.5);neonL.position.set(0,3,4.3);S.add(neonL);
 const items=[];function item(x,z,kind){const col=kind=='panel'?RED:AMBER;const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.7}));m.position.set(x,.4,z);m.userData.kind=kind;S.add(m);items.push(m);}
 item(-18,-20,'part');item(18,-21,'part');item(30,2,'part');item(5,2,'panel');
 // CIVIC lock: red gate to Queen
 const gate=new THREE.Mesh(new THREE.BoxGeometry(4,4,.3),new THREE.MeshStandardMaterial({color:RED,emissive:RED,emissiveIntensity:.9,transparent:true,opacity:.7}));gate.position.set(0,2,-26);S.add(gate);
-const gateL=new THREE.PointLight(RED,3,8);gateL.position.set(0,2.5,-25);S.add(gateL);
+const gateL=new THREE.PointLight(RED,30,10,1.5);gateL.position.set(0,2.5,-25);S.add(gateL);
 // CIVIC drone sweep: a red light that moves along the platforms
 const drone=new THREE.SpotLight(RED,0,30,.35,.5);drone.position.set(0,3.8,-20);S.add(drone);S.add(drone.target);
 const slotsEl=document.getElementById('slots');for(let i=0;i<3;i++)slotsEl.insertAdjacentHTML('beforeend','<div class="slot"><svg><use href="#i-fuse"/></svg></div>');
@@ -81,13 +88,13 @@ function use(){const p=C.position;for(const it of items){if(!it.visible||it.posi
 function end(s){over=true;ctl.unlock();st.innerHTML='<div><h2>'+s+'</h2><p>Reload to play again.</p></div>';st.style.display='flex';}
 const scanEl=document.getElementById('scan'),roomEl=document.getElementById('room');const clk=new THREE.Clock();
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05);t+=dt;
- neon.material.color.setHex(Math.random()<.04?0x0a2a26:TEAL);neonL.intensity=neon.material.color.getHex()==TEAL?1.2:.1;
+ neon.material.color.setHex(Math.random()<.04?0x0a2a26:TEAL);neonL.intensity=neon.material.color.getHex()==TEAL?12:1;
  if(ctl.isLocked&&!over){const sp=4*dt,old=C.position.clone();
   if(keys.KeyW)ctl.moveForward(sp);if(keys.KeyS)ctl.moveForward(-sp);if(keys.KeyD)ctl.moveRight(sp);if(keys.KeyA)ctl.moveRight(-sp);
   if(!inRoom(C.position)||(gate.visible&&C.position.z<-25.5))C.position.copy(old);
   scanT-=dt;if(scanT<=0){const h=inRoom(C.position);if(h&&h.cov){msg('CIVIC: scan complete. Nothing found.',1);scanT=SCAN;}else return end('CIVIC FOUND YOU');}
   if(fixed&&C.position.z<-34)end('QUEEN REACHED');}
- const hot=scanT<SCAN/3;drone.intensity=hot?40:0;drone.target.position.set(Math.sin(t*.8)*20,0,-20);
+ const hot=scanT<SCAN/3;drone.intensity=hot?400:0;drone.target.position.set(Math.sin(t*.8)*20,0,-20);
  scanEl.textContent='Next scan 00:'+String(Math.max(0,Math.ceil(scanT))).padStart(2,'0');scanEl.className='c'+(hot?' hot':'')+(scanT<4?' blink':'');
  const h=inRoom(C.position);roomEl.textContent=h?h.n+(h.cov?' · cover':''):'';roomEl.className='c'+(h&&h.cov?' cov':'');
  items.forEach(i=>i.rotation.y+=dt);R.render(S,C);})();
