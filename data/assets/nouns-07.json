@@ -1,0 +1,4232 @@
+[
+  {
+    "word": "breakfast",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "A full morning meal; restores hunger for a long day",
+    "size": 0.3,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.13,
+          0.13,
+          0.02
+        ],
+        "c": "#e6e1d7",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          -0.03,
+          0.05,
+          0
+        ],
+        "d": [
+          0.05,
+          0.05,
+          0.01
+        ],
+        "c": "#f4f1ea",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.03,
+          0.07,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#e3a53b",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.05,
+          0.04,
+          0.04
+        ],
+        "d": [
+          0.1,
+          0.03,
+          0.09
+        ],
+        "c": "#d9b27a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.03,
+          0.07,
+          -0.06
+        ],
+        "d": [
+          0.015,
+          0.05
+        ],
+        "r": [
+          0,
+          0,
+          1.5708
+        ],
+        "c": "#9b4a3a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0.1,
+          0.06,
+          -0.07
+        ],
+        "d": [
+          0.03,
+          0.03,
+          0.07
+        ],
+        "c": "#6b7f8c",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "snack",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Small bite that keeps you going between meals",
+    "size": 0.16,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.16,
+          0.035,
+          0.06
+        ],
+        "c": "#2f5d7a",
+        "m": "plastic"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.16,
+          0.035,
+          0.06
+        ],
+        "c": "#2f5d7a",
+        "m": "plastic"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.045,
+          0
+        ],
+        "d": [
+          0.15,
+          0.02,
+          0.05
+        ],
+        "c": "#c69a5b",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.17,
+          0.005,
+          0.07
+        ],
+        "c": "#c9c2b0",
+        "m": "plastic"
+      }
+    ]
+  },
+  {
+    "word": "drink",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "water"
+    ],
+    "effect": "Quenches thirst; drink fast before it warms",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.04,
+          0.035,
+          0.1
+        ],
+        "c": "#dfeefa",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.037,
+          0.033,
+          0.07
+        ],
+        "c": "#9fb7a0",
+        "m": "glass"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.01,
+          0.09,
+          0
+        ],
+        "d": [
+          0.03,
+          0.03,
+          0.03
+        ],
+        "c": "#e6f4fb",
+        "m": "glass"
+      }
+    ]
+  },
+  {
+    "word": "coffee",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "heat"
+    ],
+    "effect": "Hot caffeine; keeps you alert on a night watch",
+    "size": 0.11,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.045,
+          0.04,
+          0.1
+        ],
+        "c": "#e9e3d8",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.098,
+          0
+        ],
+        "d": [
+          0.042,
+          0.042,
+          0.004
+        ],
+        "c": "#3b2417",
+        "m": "matte"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0.052,
+          0.05,
+          0
+        ],
+        "d": [
+          0.022,
+          0.006
+        ],
+        "c": "#e9e3d8",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "tea",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "heat",
+      "heal"
+    ],
+    "effect": "Hot brew that eases a cold chest; steep twice",
+    "size": 0.12,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.045,
+          0.04,
+          0.1
+        ],
+        "c": "#d7c7a6",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.098,
+          0
+        ],
+        "d": [
+          0.042,
+          0.042,
+          0.004
+        ],
+        "c": "#8a5a2b",
+        "m": "matte"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0.052,
+          0.05,
+          0
+        ],
+        "d": [
+          0.022,
+          0.006
+        ],
+        "c": "#d7c7a6",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.02,
+          0.12,
+          0
+        ],
+        "d": [
+          0.002,
+          0.04,
+          0.002
+        ],
+        "c": "#c8c2b0",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.02,
+          0.1,
+          0.042
+        ],
+        "d": [
+          0.025,
+          0.03,
+          0.003
+        ],
+        "c": "#f1e6cf",
+        "m": "cloth"
+      }
+    ]
+  },
+  {
+    "word": "juice",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Vitamins against scurvy; quick energy from fruit sugar",
+    "size": 0.22,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.07,
+          0.2,
+          0.07
+        ],
+        "c": "#e8a22a",
+        "m": "plastic"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.21,
+          0
+        ],
+        "d": [
+          0.07,
+          0.02,
+          0.07
+        ],
+        "c": "#c48a22",
+        "m": "plastic"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.072,
+          0.08,
+          0.072
+        ],
+        "c": "#fff3c4",
+        "m": "plastic"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0.02,
+          0.26,
+          0
+        ],
+        "d": [
+          0.003,
+          0.003,
+          0.08
+        ],
+        "c": "#d6353a",
+        "m": "plastic"
+      }
+    ]
+  },
+  {
+    "word": "wine",
+    "kind": "food",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "trade"
+    ],
+    "effect": "Trade good; a splash cleans a wound (weak antiseptic)",
+    "size": 0.32,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.035,
+          0.035,
+          0.2
+        ],
+        "c": "#2e1a24",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.21,
+          0
+        ],
+        "d": [
+          0.012,
+          0.035,
+          0.04
+        ],
+        "c": "#2e1a24",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.25,
+          0
+        ],
+        "d": [
+          0.012,
+          0.012,
+          0.09
+        ],
+        "c": "#2e1a24",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.3,
+          0
+        ],
+        "d": [
+          0.013,
+          0.013,
+          0.025
+        ],
+        "c": "#c8a06a",
+        "m": "wood"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.09,
+          0.035
+        ],
+        "d": [
+          0.05,
+          0.07,
+          0.002
+        ],
+        "c": "#efe5cf",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "beer",
+    "kind": "food",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "trade"
+    ],
+    "effect": "Trade good; numbs pain a little and dulls fear",
+    "size": 0.23,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.065,
+          0
+        ],
+        "d": [
+          0.033,
+          0.033,
+          0.13
+        ],
+        "c": "#6b4a1e",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.15,
+          0
+        ],
+        "d": [
+          0.012,
+          0.033,
+          0.03
+        ],
+        "c": "#6b4a1e",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.19,
+          0
+        ],
+        "d": [
+          0.012,
+          0.012,
+          0.04
+        ],
+        "c": "#6b4a1e",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.215,
+          0
+        ],
+        "d": [
+          0.014,
+          0.014,
+          0.01
+        ],
+        "c": "#b9b9b9",
+        "m": "metal"
+      }
+    ]
+  },
+  {
+    "word": "soup",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "heat",
+      "heal"
+    ],
+    "effect": "Heated in a pan; warm broth restores strength",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.035,
+          0.035,
+          0.1
+        ],
+        "c": "#b5322b",
+        "m": "metal"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.036,
+          0.036,
+          0.05
+        ],
+        "c": "#f2e6c9",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.034,
+          0.034,
+          0.004
+        ],
+        "c": "#9a9a9a",
+        "m": "metal"
+      }
+    ]
+  },
+  {
+    "word": "cake",
+    "kind": "food",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "food"
+    ],
+    "effect": "Rare sugar treat; a big morale boost at camp",
+    "size": 0.2,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.1,
+          0.1,
+          0.04
+        ],
+        "c": "#e7c79a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.045,
+          0
+        ],
+        "d": [
+          0.1,
+          0.1,
+          0.01
+        ],
+        "c": "#f5efe6",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.08,
+          0.08,
+          0.04
+        ],
+        "c": "#d9b07d",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.095,
+          0
+        ],
+        "d": [
+          0.08,
+          0.08,
+          0.01
+        ],
+        "c": "#f5efe6",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.12,
+          0
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#a3202e",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "cookie",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Sweet and dry; a small comfort ration",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          -0.02,
+          0.008,
+          0
+        ],
+        "d": [
+          0.04,
+          0.04,
+          0.008
+        ],
+        "c": "#c79a5c",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0.025,
+          0.008,
+          0.02
+        ],
+        "d": [
+          0.035,
+          0.035,
+          0.008
+        ],
+        "c": "#b98650",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.02,
+          0.02,
+          0
+        ],
+        "d": [
+          0.005
+        ],
+        "c": "#3c2415",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.02,
+          0.02
+        ],
+        "d": [
+          0.005
+        ],
+        "c": "#3c2415",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.02,
+          -0.02
+        ],
+        "d": [
+          0.005
+        ],
+        "c": "#3c2415",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "candy",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Quick sugar hit for fast energy",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#d9473f",
+        "m": "plastic"
+      },
+      {
+        "s": "cone",
+        "p": [
+          -0.03,
+          0.02,
+          0
+        ],
+        "d": [
+          0.01,
+          0.025
+        ],
+        "r": [
+          0,
+          0,
+          1.5708
+        ],
+        "c": "#f0d64a",
+        "m": "plastic"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0.03,
+          0.02,
+          0
+        ],
+        "d": [
+          0.01,
+          0.025
+        ],
+        "r": [
+          0,
+          0,
+          -1.5708
+        ],
+        "c": "#f0d64a",
+        "m": "plastic"
+      }
+    ]
+  },
+  {
+    "word": "chocolate",
+    "kind": "food",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "trade"
+    ],
+    "effect": "Rare sweet with high trade value",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.01,
+          0
+        ],
+        "d": [
+          0.09,
+          0.012,
+          0.04
+        ],
+        "c": "#4a2a18",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.065,
+          0.01,
+          0
+        ],
+        "d": [
+          0.03,
+          0.012,
+          0.04
+        ],
+        "c": "#4a2a18",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.1,
+          0.002,
+          0.05
+        ],
+        "c": "#c9a33a",
+        "m": "metal"
+      }
+    ]
+  },
+  {
+    "word": "cheese",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "trade"
+    ],
+    "effect": "Aged cheese; keeps for weeks and trades well",
+    "size": 0.16,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.025,
+          0
+        ],
+        "d": [
+          0.08,
+          0.08,
+          0.05
+        ],
+        "c": "#e0b04a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.002,
+          0
+        ],
+        "d": [
+          0.082,
+          0.082,
+          0.004
+        ],
+        "c": "#a88d3c",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.04,
+          0.02
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#f2d27a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.03,
+          0.03,
+          -0.02
+        ],
+        "d": [
+          0.009
+        ],
+        "c": "#f2d27a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "butter",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Fat for cooking and light; keeps well in cold",
+    "size": 0.16,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.1,
+          0.04,
+          0.05
+        ],
+        "c": "#f1dc7a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.102,
+          0.02,
+          0.052
+        ],
+        "c": "#e9e4d6",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.11,
+          0.001,
+          0
+        ],
+        "d": [
+          0.1,
+          0.002,
+          0.02
+        ],
+        "c": "#c8c8c8",
+        "m": "metal"
+      }
+    ]
+  },
+  {
+    "word": "sauce",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Flavour for bland food; a useful trade item",
+    "size": 0.12,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.04,
+          0.04,
+          0.1
+        ],
+        "c": "#a7322a",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.041,
+          0.041,
+          0.04
+        ],
+        "c": "#f2ead4",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.108,
+          0
+        ],
+        "d": [
+          0.042,
+          0.042,
+          0.016
+        ],
+        "c": "#8c8c8c",
+        "m": "metal"
+      }
+    ]
+  },
+  {
+    "word": "pepper",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Sweet vegetable; flavour and a little vitamin C",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.04,
+          0
+        ],
+        "d": [
+          0.035
+        ],
+        "c": "#b8321f",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.02,
+          0.04,
+          0
+        ],
+        "d": [
+          0.035
+        ],
+        "c": "#c8402a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.085,
+          0
+        ],
+        "d": [
+          0.005,
+          0.006,
+          0.03
+        ],
+        "c": "#4f7a2d",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.075,
+          0
+        ],
+        "d": [
+          0.022,
+          0.02,
+          0.01
+        ],
+        "c": "#5a8236",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "onion",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Flavour base for stews; keeps for months",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.04
+        ],
+        "c": "#b98a4c",
+        "m": "matte"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.09,
+          0
+        ],
+        "d": [
+          0.012,
+          0.03
+        ],
+        "c": "#a57a40",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.02,
+          0.02,
+          0.004
+        ],
+        "c": "#d9c6a0",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "potato",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Cheap calories that store through winter",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.035,
+          0.03
+        ],
+        "r": [
+          0,
+          0,
+          1.5708
+        ],
+        "c": "#8d6a45",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.06,
+          0.02
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#5a4030",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.02,
+          0.06,
+          0.01
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#5a4030",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.065,
+          -0.02
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#5a4030",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "tomato",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Fresh vitamins; a sauce base when cooked",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.035
+        ],
+        "c": "#c8332a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.068,
+          0
+        ],
+        "d": [
+          0.025,
+          0.02,
+          0.01
+        ],
+        "c": "#4f7a2d",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.085,
+          0
+        ],
+        "d": [
+          0.003,
+          0.003,
+          0.02
+        ],
+        "c": "#4f7a2d",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "carrot",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Root vegetable; eaten raw or stored all winter",
+    "size": 0.28,
+    "parts": [
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.09,
+          0
+        ],
+        "d": [
+          0.025,
+          0.18
+        ],
+        "r": [
+          3.1416,
+          0,
+          0
+        ],
+        "c": "#d9742a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.23,
+          0
+        ],
+        "d": [
+          0.04,
+          0.1,
+          0.01
+        ],
+        "c": "#4e8a3a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          -0.01,
+          0.24,
+          0
+        ],
+        "d": [
+          0.03,
+          0.08,
+          0.01
+        ],
+        "r": [
+          0,
+          0,
+          0.4
+        ],
+        "c": "#5b9a44",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.01,
+          0.24,
+          0
+        ],
+        "d": [
+          0.03,
+          0.08,
+          0.01
+        ],
+        "r": [
+          0,
+          0,
+          -0.4
+        ],
+        "c": "#5b9a44",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "corn",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Dried kernels store well; grind them for flour",
+    "size": 0.2,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.02,
+          0.02,
+          0.15
+        ],
+        "c": "#e4c24a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.026,
+          0.02,
+          0.08
+        ],
+        "c": "#6f8f3a",
+        "m": "cloth"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.19,
+          0
+        ],
+        "d": [
+          0.012,
+          0.03
+        ],
+        "c": "#7a5a2a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "bean",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Dried beans: cheap protein, needs slow cooking",
+    "size": 0.12,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.06,
+          0.04,
+          0.03
+        ],
+        "c": "#b0a890",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          -0.01,
+          0.04,
+          0.01
+        ],
+        "d": [
+          0.012,
+          0.012
+        ],
+        "r": [
+          0,
+          0,
+          1.5708
+        ],
+        "c": "#8a2e2a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.02,
+          0.045,
+          -0.01
+        ],
+        "d": [
+          0.012,
+          0.012
+        ],
+        "r": [
+          0.5,
+          0,
+          1.2
+        ],
+        "c": "#7d2a26",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.045,
+          0.02
+        ],
+        "d": [
+          0.012,
+          0.012
+        ],
+        "r": [
+          0,
+          0.7,
+          1.4
+        ],
+        "c": "#8a2e2a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "nut",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Dense fat and protein; a hungry-day staple",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#8b6239",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.04,
+          0.02,
+          0.01
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#7d5630",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.02,
+          -0.03
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#8b6239",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "vegetable",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Greens and roots, scarce in a frozen city",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "chicken",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Roast meat; restores a lot of hunger",
+    "size": 0.2,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.01,
+          0
+        ],
+        "d": [
+          0.12,
+          0.12,
+          0.02
+        ],
+        "c": "#e6e1d7",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.07
+        ],
+        "c": "#c98a4a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          -0.03,
+          0.1,
+          0.04
+        ],
+        "d": [
+          0.015,
+          0.05
+        ],
+        "r": [
+          0.5,
+          0,
+          0.8
+        ],
+        "c": "#b8703a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.03,
+          0.1,
+          0.04
+        ],
+        "d": [
+          0.015,
+          0.05
+        ],
+        "r": [
+          0.5,
+          0,
+          -0.8
+        ],
+        "c": "#b8703a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "beef",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Dense protein; spoils fast without salt or cold",
+    "size": 0.18,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.18,
+          0.05,
+          0.12
+        ],
+        "c": "#7a2e2a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.057,
+          0
+        ],
+        "d": [
+          0.182,
+          0.012,
+          0.122
+        ],
+        "c": "#e8d7c2",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0.1,
+          0.03,
+          0
+        ],
+        "d": [
+          0.008,
+          0.008,
+          0.05
+        ],
+        "c": "#efe6d4",
+        "m": "matte",
+        "r": [
+          0,
+          0,
+          1.5708
+        ]
+      }
+    ]
+  },
+  {
+    "word": "pork",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Cured ham; salted meat keeps for weeks",
+    "size": 0.16,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.16,
+          0.07,
+          0.12
+        ],
+        "c": "#c97f72",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.072,
+          0
+        ],
+        "d": [
+          0.162,
+          0.01,
+          0.122
+        ],
+        "c": "#e4c0a0",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          -0.09,
+          0.035,
+          0
+        ],
+        "d": [
+          0.01,
+          0.01,
+          0.04
+        ],
+        "c": "#efe6d4",
+        "m": "matte",
+        "r": [
+          0,
+          0,
+          1.5708
+        ]
+      }
+    ]
+  },
+  {
+    "word": "shrimp",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Small sea protein; spoils within a day",
+    "size": 0.07,
+    "parts": [
+      {
+        "s": "tor",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.03,
+          0.012
+        ],
+        "c": "#d9685a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.03,
+          0.04,
+          0
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#d9685a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          -0.03,
+          0.035,
+          0
+        ],
+        "d": [
+          0.02,
+          0.01,
+          0.01
+        ],
+        "c": "#c85a4c",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.035,
+          0.05,
+          0
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#2a1a14",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "orange",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Vitamin C; prevents scurvy on a long march",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.04
+        ],
+        "c": "#e07a1f",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.082,
+          0
+        ],
+        "d": [
+          0.004,
+          0.005,
+          0.01
+        ],
+        "c": "#6b5a2a",
+        "m": "matte"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.02,
+          0.085,
+          0
+        ],
+        "d": [
+          0.02,
+          0.002,
+          0.01
+        ],
+        "r": [
+          0,
+          0,
+          0.3
+        ],
+        "c": "#5b7b2a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "lemon",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Sour fruit; vitamin C against scurvy",
+    "size": 0.09,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.025,
+          0.04
+        ],
+        "r": [
+          0,
+          0,
+          1.5708
+        ],
+        "c": "#e6c629",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.046,
+          0.03,
+          0
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#c9ad22",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.046,
+          0.03,
+          0
+        ],
+        "d": [
+          0.004
+        ],
+        "c": "#c9ad22",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "banana",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Soft fruit; quick potassium and sugar",
+    "size": 0.2,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          -0.05,
+          0.04,
+          0
+        ],
+        "d": [
+          0.014,
+          0.05
+        ],
+        "r": [
+          0,
+          0,
+          0.9
+        ],
+        "c": "#e8c53a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.014,
+          0.05
+        ],
+        "r": [
+          0,
+          0,
+          0
+        ],
+        "c": "#e8c53a",
+        "m": "matte"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.05,
+          0.04,
+          0
+        ],
+        "d": [
+          0.014,
+          0.05
+        ],
+        "r": [
+          0,
+          0,
+          -0.9
+        ],
+        "c": "#e8c53a",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.003,
+          0.003,
+          0.02
+        ],
+        "c": "#5b4a2a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "grape",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Sweet cluster; a little sugar and a little water",
+    "size": 0.06,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.02,
+          0
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#5b2a6b",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.02,
+          0
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#5b2a6b",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.01,
+          0.035,
+          0.01
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#63307a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.01,
+          0.035,
+          -0.01
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#63307a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#5b2a6b",
+        "m": "matte"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.075,
+          0
+        ],
+        "d": [
+          0.003,
+          0.003,
+          0.04
+        ],
+        "c": "#6b5a2a",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "berry",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food"
+    ],
+    "effect": "Wild sweetness; a handful restores a little energy",
+    "size": 0.03,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.01,
+          0
+        ],
+        "d": [
+          0.01
+        ],
+        "c": "#b02a3a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.015,
+          0.012,
+          0.005
+        ],
+        "d": [
+          0.009
+        ],
+        "c": "#a0243a",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.01,
+          0.02,
+          0.008
+        ],
+        "d": [
+          0.009
+        ],
+        "c": "#b02a3a",
+        "m": "matte"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.026,
+          0
+        ],
+        "d": [
+          0.006,
+          0.006
+        ],
+        "c": "#4f7a2d",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "melon",
+    "kind": "food",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "food",
+      "water"
+    ],
+    "effect": "Heavy fruit full of water; a rare treat",
+    "size": 0.22,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.11,
+          0
+        ],
+        "d": [
+          0.11
+        ],
+        "c": "#7fa04a",
+        "m": "matte"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0,
+          0.11,
+          0
+        ],
+        "d": [
+          0.1115,
+          0.004
+        ],
+        "r": [
+          0,
+          0,
+          0
+        ],
+        "c": "#4f7030",
+        "m": "matte"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0,
+          0.11,
+          0
+        ],
+        "d": [
+          0.1115,
+          0.004
+        ],
+        "r": [
+          0,
+          1.05,
+          0
+        ],
+        "c": "#4f7030",
+        "m": "matte"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0,
+          0.11,
+          0
+        ],
+        "d": [
+          0.1115,
+          0.004
+        ],
+        "r": [
+          0,
+          2.1,
+          0
+        ],
+        "c": "#4f7030",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "disease",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A sickness that spreads through camps; wears you down",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "illness",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Feeling unwell; slows you until you rest",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "fever",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "High heat that saps strength; treat it or it worsens",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "cancer",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A slow, grim sickness no camp can fully cure",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "virus",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A spreading contagion carried by the sick and the dead",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "infection",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Festering sickness; clean the wound or it spreads",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "injury",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Harm to the body; heals slowly with rest and care",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "wound",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "An open cut that bleeds and festers unless bound",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "blood",
+    "kind": "substance",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "heal"
+    ],
+    "effect": "Transfusion bag: restores blood after a deep wound",
+    "size": 0.27,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.12,
+          0
+        ],
+        "d": [
+          0.07,
+          0.1,
+          0.018
+        ],
+        "c": "#7a0e18",
+        "m": "glass"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.25,
+          0
+        ],
+        "d": [
+          0.005,
+          0.005,
+          0.03
+        ],
+        "c": "#b9b9b9",
+        "m": "metal"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.002,
+          0.002,
+          0.07
+        ],
+        "c": "#4a4a4a",
+        "m": "rubber"
+      }
+    ]
+  },
+  {
+    "word": "bone",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [
+      "build",
+      "melee"
+    ],
+    "effect": "Crafts into an awl, a needle or a crude club",
+    "size": 0.18,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.012,
+          0.012,
+          0.12
+        ],
+        "c": "#e6dccb",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.165,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#e6dccb",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#e6dccb",
+        "m": "matte"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.012,
+          0.165,
+          0
+        ],
+        "d": [
+          0.014
+        ],
+        "c": "#e6dccb",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "skin",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Outer covering; a shield against cold and damp",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "muscle",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Tissue that moves the body; strained by heavy loads",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "brain",
+    "kind": "person",
+    "concrete": true,
+    "tier": 3,
+    "tags": [],
+    "effect": "Organ specimen; scholars trade coin for it",
+    "size": 0.12,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          -0.025,
+          0.06,
+          0
+        ],
+        "d": [
+          0.045
+        ],
+        "c": "#c98a92",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.025,
+          0.06,
+          0
+        ],
+        "d": [
+          0.045
+        ],
+        "c": "#c98a92",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.015,
+          0.02,
+          0.04
+        ],
+        "c": "#b87a80",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "nerve",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Tissue that carries pain and signals through the body",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "stomach",
+    "kind": "person",
+    "concrete": true,
+    "tier": 3,
+    "tags": [],
+    "effect": "Organ specimen; rots within days outside the body",
+    "size": 0.15,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.06
+        ],
+        "c": "#c98a84",
+        "m": "skin"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.05,
+          0.05,
+          0
+        ],
+        "d": [
+          0.02,
+          0.05
+        ],
+        "r": [
+          0,
+          0,
+          -0.8
+        ],
+        "c": "#c98a84",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          -0.07,
+          0.03,
+          0
+        ],
+        "d": [
+          0.012,
+          0.012,
+          0.08
+        ],
+        "c": "#b87a7a",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "lung",
+    "kind": "person",
+    "concrete": true,
+    "tier": 3,
+    "tags": [],
+    "effect": "Organ specimen; a grim trade item for a clinic",
+    "size": 0.25,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          -0.05,
+          0.1,
+          0
+        ],
+        "d": [
+          0.04,
+          0.1
+        ],
+        "c": "#b88a86",
+        "m": "skin"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.05,
+          0.1,
+          0
+        ],
+        "d": [
+          0.04,
+          0.1
+        ],
+        "c": "#b88a86",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.23,
+          0
+        ],
+        "d": [
+          0.012,
+          0.012,
+          0.08
+        ],
+        "c": "#d8c2b6",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "liver",
+    "kind": "person",
+    "concrete": true,
+    "tier": 3,
+    "tags": [],
+    "effect": "Organ specimen; a grim trade item for a clinic",
+    "size": 0.22,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.06,
+          0.1
+        ],
+        "r": [
+          0,
+          0,
+          1.2
+        ],
+        "c": "#7a3a2a",
+        "m": "skin"
+      },
+      {
+        "s": "cap",
+        "p": [
+          -0.04,
+          0.03,
+          0
+        ],
+        "d": [
+          0.03,
+          0.04
+        ],
+        "r": [
+          0,
+          0,
+          0.8
+        ],
+        "c": "#6a2f22",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.05,
+          0.04,
+          0.02
+        ],
+        "d": [
+          0.015
+        ],
+        "c": "#4f6a3a",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "kidney",
+    "kind": "person",
+    "concrete": true,
+    "tier": 3,
+    "tags": [],
+    "effect": "Organ specimen; a grim trade item for a clinic",
+    "size": 0.11,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.025,
+          0.03
+        ],
+        "r": [
+          0,
+          0,
+          0.4
+        ],
+        "c": "#6a2f2a",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0.02,
+          0,
+          0
+        ],
+        "d": [
+          0.004,
+          0.004,
+          0.06
+        ],
+        "c": "#d8c2b6",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.02,
+          0.02,
+          0
+        ],
+        "d": [
+          0.01
+        ],
+        "c": "#4f2a24",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "throat",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Passage for air and food; a choke hazard in a fight",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "neck",
+    "kind": "person",
+    "concrete": true,
+    "tier": 2,
+    "tags": [],
+    "effect": "A weak point; a hard blow here can choke a fighter",
+    "size": 0.14,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.07,
+          0
+        ],
+        "d": [
+          0.045,
+          0.05,
+          0.14
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.015,
+          0
+        ],
+        "d": [
+          0.08,
+          0.09,
+          0.03
+        ],
+        "c": "#4a4f4a",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.15,
+          0
+        ],
+        "d": [
+          0.04,
+          0.02,
+          0.03
+        ],
+        "c": "#b98c6e",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "shoulder",
+    "kind": "person",
+    "concrete": true,
+    "tier": 2,
+    "tags": [],
+    "effect": "Joint of the arm; a dislocation halves your reach",
+    "size": 0.2,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.04
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.045,
+          0.14
+        ],
+        "c": "#5b4a38",
+        "m": "cloth"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.115,
+          0
+        ],
+        "d": [
+          0.008,
+          0.008,
+          0.14
+        ],
+        "c": "#e6dccb",
+        "m": "matte",
+        "r": [
+          0,
+          0,
+          1.5708
+        ]
+      }
+    ]
+  },
+  {
+    "word": "knee",
+    "kind": "person",
+    "concrete": true,
+    "tier": 2,
+    "tags": [],
+    "effect": "Joint that bends the leg; a bad hit drops you",
+    "size": 0.45,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.22,
+          0
+        ],
+        "d": [
+          0.045,
+          0.12
+        ],
+        "c": "#7a6a50",
+        "m": "cloth"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.11,
+          0
+        ],
+        "d": [
+          0.04
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.05,
+          0
+        ],
+        "d": [
+          0.035,
+          0.1
+        ],
+        "c": "#7a6a50",
+        "m": "cloth"
+      }
+    ]
+  },
+  {
+    "word": "leg",
+    "kind": "person",
+    "concrete": true,
+    "tier": 2,
+    "tags": [],
+    "effect": "Carries you on foot; injury slows you to a crawl",
+    "size": 0.9,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.6,
+          0
+        ],
+        "d": [
+          0.07,
+          0.3
+        ],
+        "c": "#5b4a38",
+        "m": "cloth"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.2,
+          0
+        ],
+        "d": [
+          0.05,
+          0.25
+        ],
+        "c": "#5b4a38",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.04,
+          0.07
+        ],
+        "d": [
+          0.09,
+          0.08,
+          0.22
+        ],
+        "c": "#3a2f25",
+        "m": "rubber"
+      }
+    ]
+  },
+  {
+    "word": "ankle",
+    "kind": "person",
+    "concrete": true,
+    "tier": 2,
+    "tags": [],
+    "effect": "Joint of the foot; a sprain slows you badly",
+    "size": 0.3,
+    "parts": [
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.1,
+          0
+        ],
+        "d": [
+          0.035
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.2,
+          0
+        ],
+        "d": [
+          0.035,
+          0.035,
+          0.18
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.025,
+          0.06
+        ],
+        "d": [
+          0.09,
+          0.05,
+          0.22
+        ],
+        "c": "#3a2f25",
+        "m": "rubber"
+      }
+    ]
+  },
+  {
+    "word": "toe",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Tip of the foot; frostbite takes it first",
+    "size": 0.05,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.01,
+          0.02
+        ],
+        "d": [
+          0.01,
+          0.02
+        ],
+        "r": [
+          1.5708,
+          0,
+          0
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.02,
+          0.035
+        ],
+        "d": [
+          0.012,
+          0.002,
+          0.012
+        ],
+        "c": "#e8d8c0",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.01,
+          -0.005
+        ],
+        "d": [
+          0.011
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "finger",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Hand digit; needed to grip, aim and climb",
+    "size": 0.07,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.035,
+          0
+        ],
+        "d": [
+          0.009,
+          0.03
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.011
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.05,
+          0.007
+        ],
+        "d": [
+          0.01,
+          0.002,
+          0.008
+        ],
+        "c": "#e8d8c0",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "thumb",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Grips tools and weapons; losing it cripples a hand",
+    "size": 0.08,
+    "parts": [
+      {
+        "s": "cap",
+        "p": [
+          0,
+          0.04,
+          0
+        ],
+        "d": [
+          0.011,
+          0.03
+        ],
+        "r": [
+          0,
+          0,
+          0.5
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.013
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.005,
+          0.06,
+          0.003
+        ],
+        "d": [
+          0.011,
+          0.002,
+          0.009
+        ],
+        "c": "#e8d8c0",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "nail",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Fingernail; a grim keepsake with little real use",
+    "size": 0.012,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.0005,
+          0
+        ],
+        "d": [
+          0.012,
+          0.001,
+          0.01
+        ],
+        "c": "#e8d8c0",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.0015,
+          0.005
+        ],
+        "d": [
+          0.014,
+          0.003,
+          0.002
+        ],
+        "c": "#dcc9ae",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0.006,
+          0.0015,
+          0
+        ],
+        "d": [
+          0.002,
+          0.003,
+          0.012
+        ],
+        "c": "#dcc9ae",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "tooth",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Enamel and root; a keepsake or bartering trinket",
+    "size": 0.03,
+    "parts": [
+      {
+        "s": "cyl",
+        "p": [
+          0,
+          0.005,
+          0
+        ],
+        "d": [
+          0.007,
+          0.006,
+          0.01
+        ],
+        "c": "#eee6d2",
+        "m": "matte"
+      },
+      {
+        "s": "cone",
+        "p": [
+          -0.003,
+          -0.006,
+          0
+        ],
+        "d": [
+          0.003,
+          0.01
+        ],
+        "r": [
+          3.1416,
+          0,
+          0
+        ],
+        "c": "#e4dcc6",
+        "m": "matte"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0.003,
+          -0.006,
+          0
+        ],
+        "d": [
+          0.003,
+          0.01
+        ],
+        "r": [
+          3.1416,
+          0,
+          0
+        ],
+        "c": "#e4dcc6",
+        "m": "matte"
+      }
+    ]
+  },
+  {
+    "word": "tongue",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Taste and speech; a cut tongue slows talk",
+    "size": 0.07,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.01,
+          0
+        ],
+        "d": [
+          0.06,
+          0.012,
+          0.04
+        ],
+        "c": "#b8505a",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.012,
+          0.02
+        ],
+        "d": [
+          0.012
+        ],
+        "c": "#b8505a",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.005,
+          -0.02
+        ],
+        "d": [
+          0.04,
+          0.006,
+          0.02
+        ],
+        "c": "#a3444e",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "lip",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Edge of the mouth; cracks and chaps in winter wind",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "nose",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Smells food and danger; cold air burns it",
+    "size": 0.05,
+    "parts": [
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.02,
+          0.02
+        ],
+        "d": [
+          0.015,
+          0.04
+        ],
+        "r": [
+          1.5708,
+          0,
+          0
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.007,
+          0.012,
+          0.03
+        ],
+        "d": [
+          0.005
+        ],
+        "c": "#8a6a52",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.007,
+          0.012,
+          0.03
+        ],
+        "d": [
+          0.005
+        ],
+        "c": "#8a6a52",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "ear",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Hears walkers and raiders from afar",
+    "size": 0.06,
+    "parts": [
+      {
+        "s": "tor",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.022,
+          0.006
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0,
+          0.005,
+          0
+        ],
+        "d": [
+          0.008
+        ],
+        "c": "#c49a7e",
+        "m": "skin"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.006,
+          0.03,
+          0.004
+        ],
+        "c": "#b98c6e",
+        "m": "skin"
+      }
+    ]
+  },
+  {
+    "word": "mouth",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Opening to eat and speak; a shout carries far",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "cheek",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Soft part of the face; frostbitten first in cold",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "forehead",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Upper face; a bruise here blurs your vision",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "chin",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Lower face; a hard blow here can drop a fighter",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "beard",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Keeps the face warm in the frost; a curio",
+    "size": 0.1,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.09,
+          0.05,
+          0.03
+        ],
+        "c": "#5a3b22",
+        "m": "fur"
+      },
+      {
+        "s": "sph",
+        "p": [
+          -0.04,
+          0.02,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#5a3b22",
+        "m": "fur"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.04,
+          0.02,
+          0
+        ],
+        "d": [
+          0.02
+        ],
+        "c": "#5a3b22",
+        "m": "fur"
+      }
+    ]
+  },
+  {
+    "word": "mustache",
+    "kind": "person",
+    "concrete": true,
+    "tier": 1,
+    "tags": [],
+    "effect": "Thick facial hair; a disguise or a trade curio",
+    "size": 0.07,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "d": [
+          0.05,
+          0.012,
+          0.014
+        ],
+        "c": "#4a2f1c",
+        "m": "fur"
+      },
+      {
+        "s": "cap",
+        "p": [
+          -0.035,
+          0,
+          0
+        ],
+        "d": [
+          0.008,
+          0.02
+        ],
+        "r": [
+          0,
+          0,
+          1.2
+        ],
+        "c": "#4a2f1c",
+        "m": "fur"
+      },
+      {
+        "s": "cap",
+        "p": [
+          0.035,
+          0,
+          0
+        ],
+        "d": [
+          0.008,
+          0.02
+        ],
+        "r": [
+          0,
+          0,
+          -1.2
+        ],
+        "c": "#4a2f1c",
+        "m": "fur"
+      }
+    ]
+  },
+  {
+    "word": "tear",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Drop from the eye, or a rip in cloth or fabric",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "smile",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A warm expression; eases a tense trade or greeting",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "laugh",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Loud joy that draws attention in a quiet camp",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "cry",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Sobbing sound; a sign of grief, carried far in frost",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "sleep",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Rest through the night; restores strength and hope",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "rest",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A pause to recover breath and strength",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "break",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A short pause from work that restores a little stamina",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "festival",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Gathering of revellers; a rare morale boost",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "ceremony",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A formal rite that binds a camp in shared ritual",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "wedding",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Vows and feasting that unite two families in the frost",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "funeral",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Mourning rites for the dead; the whole camp gathers",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "birth",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A new life in a broken city; hope for the camp",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "birthday",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A yearly day of cake and fond memory",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "anniversary",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Marks a year since the collapse; memory weighs heavy",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "celebration",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Joy and noise after a victory; may draw raiders",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "occasion",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A moment set apart; a reason for the camp to gather",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "present",
+    "kind": "container",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "trade",
+      "carry"
+    ],
+    "effect": "Wrapped gift: a trade good or a token that wins favour",
+    "size": 0.18,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.06,
+          0
+        ],
+        "d": [
+          0.18,
+          0.12,
+          0.14
+        ],
+        "c": "#8c2f3a",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.06,
+          0
+        ],
+        "d": [
+          0.182,
+          0.122,
+          0.02
+        ],
+        "c": "#d8c26a",
+        "m": "cloth"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.06,
+          0
+        ],
+        "d": [
+          0.02,
+          0.122,
+          0.142
+        ],
+        "c": "#d8c26a",
+        "m": "cloth"
+      },
+      {
+        "s": "tor",
+        "p": [
+          -0.02,
+          0.135,
+          0
+        ],
+        "d": [
+          0.03,
+          0.008
+        ],
+        "c": "#d8c26a",
+        "m": "cloth"
+      },
+      {
+        "s": "tor",
+        "p": [
+          0.02,
+          0.135,
+          0
+        ],
+        "d": [
+          0.03,
+          0.008
+        ],
+        "c": "#d8c26a",
+        "m": "cloth"
+      }
+    ]
+  },
+  {
+    "word": "reward",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Payment for a job well done; earns trust and goods",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "punishment",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "Penalty handed down; breaks morale and loyalty",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "penalty",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A fee or loss owed to the camp; costs goods",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "fine",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A monetary penalty; the camp demands its due",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "warning",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A signal of danger; raises the alarm before a raid",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "alarm",
+    "kind": "device",
+    "concrete": true,
+    "tier": 2,
+    "tags": [
+      "noise"
+    ],
+    "effect": "Loud siren draws walkers and warns camps of raiders",
+    "size": 0.13,
+    "parts": [
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.03,
+          0
+        ],
+        "d": [
+          0.09,
+          0.05,
+          0.06
+        ],
+        "c": "#3d4a3b",
+        "m": "plastic"
+      },
+      {
+        "s": "cone",
+        "p": [
+          0,
+          0.095,
+          0
+        ],
+        "d": [
+          0.03,
+          0.07
+        ],
+        "c": "#9aa39b",
+        "m": "metal"
+      },
+      {
+        "s": "box",
+        "p": [
+          0,
+          0.06,
+          -0.035
+        ],
+        "d": [
+          0.03,
+          0.04,
+          0.03
+        ],
+        "c": "#2a2a2a",
+        "m": "plastic"
+      },
+      {
+        "s": "sph",
+        "p": [
+          0.03,
+          0.06,
+          0.031
+        ],
+        "d": [
+          0.006
+        ],
+        "c": "#ff3b2a",
+        "m": "glow"
+      }
+    ]
+  },
+  {
+    "word": "threat",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A danger that looms; raises the camp's alert",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "enemy",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A hostile person; a foe seeking your ruin",
+    "size": 0,
+    "parts": []
+  },
+  {
+    "word": "opponent",
+    "kind": "abstract",
+    "concrete": false,
+    "tier": null,
+    "tags": [],
+    "effect": "A rival in contest or combat; a foe across the field",
+    "size": 0,
+    "parts": []
+  }
+]

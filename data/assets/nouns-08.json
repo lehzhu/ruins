@@ -1,0 +1,2000 @@
+[
+ {
+  "word": "rival",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Someone competing for the same supplies. Watch your back.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "ally",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A friend who has your back when things go wrong.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "partner",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Someone you share work and risk with.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "colleague",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A fellow worker in the same cold trade.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "employee",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Someone who works for another for pay or food.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "employer",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The one who hires labour and sets the terms.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "business",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A trade enterprise. Keep the books honest.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "corporation",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A large company with its own rules and guards.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "firm",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A small company or practice. Steady, but fragile.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "loan",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Borrowed goods that must be paid back with interest.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "debt",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something owed. Creditors come knocking.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "credit",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Trust to pay later. A good name opens doors.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "income",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What comes in from work or trade each week.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "profit",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What is left after costs. Sign of good trading.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "loss",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What was taken or spent without any return.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "budget",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A plan for spending scarce supplies this week.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "fund",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A pool of money set aside for one purpose.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "asset",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something of value you own. Can be traded.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "property",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Land or buildings you hold. Defend the claim.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "estate",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Land and houses left behind by someone.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "apartment",
+  "kind": "structure",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "shield"
+  ],
+  "effect": "Shelter from wind and cold. Rest here to heal.",
+  "size": 14,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     6,
+     0
+    ],
+    "d": [
+     8,
+     12,
+     8
+    ],
+    "c": "#8a8178",
+    "m": "stone"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     12.2,
+     0
+    ],
+    "d": [
+     8.4,
+     0.4,
+     8.4
+    ],
+    "c": "#4a4a48",
+    "m": "metal"
+   },
+   {
+    "s": "box",
+    "p": [
+     -2,
+     4,
+     4.02
+    ],
+    "d": [
+     1.2,
+     1.4,
+     0.06
+    ],
+    "c": "#6c7f88",
+    "m": "glass"
+   },
+   {
+    "s": "box",
+    "p": [
+     2,
+     4,
+     4.02
+    ],
+    "d": [
+     1.2,
+     1.4,
+     0.06
+    ],
+    "c": "#6c7f88",
+    "m": "glass"
+   },
+   {
+    "s": "box",
+    "p": [
+     -2,
+     8,
+     4.02
+    ],
+    "d": [
+     1.2,
+     1.4,
+     0.06
+    ],
+    "c": "#6c7f88",
+    "m": "glass"
+   },
+   {
+    "s": "box",
+    "p": [
+     2,
+     8,
+     4.02
+    ],
+    "d": [
+     1.2,
+     1.4,
+     0.06
+    ],
+    "c": "#6c7f88",
+    "m": "glass"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     1.2,
+     4.02
+    ],
+    "d": [
+     1.2,
+     2.4,
+     0.08
+    ],
+    "c": "#5a4632",
+    "m": "wood"
+   },
+   {
+    "s": "box",
+    "p": [
+     2.5,
+     13.2,
+     -2
+    ],
+    "d": [
+     0.8,
+     2,
+     0.8
+    ],
+    "c": "#7a6a5c",
+    "m": "stone"
+   }
+  ]
+ },
+ {
+  "word": "rent",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Payment for a place to stay. Due on the first.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "mortgage",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A loan on a home. Miss payments and you lose it.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "insurance",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A promise of payment after loss. Paid in advance.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "pension",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Money for old age, paid when work stops.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "retirement",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A rest from work that few in the ruins get.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "attitude",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "How you face the cold and the next day.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "behavior",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "How you act when no one is watching.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "character",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Who you are when the supplies run out.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "personality",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The way you carry yourself among strangers.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "nature",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The wild world reclaiming the city streets.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "mood",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A low grey mood that colours every choice.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "growth",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something slowly rising again through the frost.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "decline",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A slow fall in strength, numbers or supplies.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "increase",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "More of something, and more people wanting it.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "decrease",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Less of something left each week.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "reduction",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A cut in rations, or in the size of a group.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "improvement",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A patch that makes the shelter a little better.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "success",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A hunt or trade that went exactly as planned.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "failure",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A plan that went wrong. Learn and try again.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "victory",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The street is yours, for now.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "defeat",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Pushed back into the snow. Regroup before dark.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "gain",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something won or found that was not there before.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "benefit",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What a good decision brings back to the group.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "advantage",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "High ground, good light or a better hand.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "disadvantage",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Caught out in the open with no cover.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "cause",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something worth fighting or walking far for.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "purpose",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The reason to get up in the cold each day.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "aim",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Where you point your effort next.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "target",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 2,
+  "tags": [
+   "ranged",
+   "decoy"
+  ],
+  "effect": "Practice board that draws fire away from you.",
+  "size": 1.3,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.02,
+     0
+    ],
+    "d": [
+     0.5,
+     0.04,
+     0.3
+    ],
+    "c": "#7a5a3a",
+    "m": "wood"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.5,
+     0
+    ],
+    "d": [
+     0.05,
+     1,
+     0.05
+    ],
+    "c": "#7a5a3a",
+    "m": "wood"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     1,
+     0.03
+    ],
+    "d": [
+     0.3,
+     0.3,
+     0.02
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#e8e4d6",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     1,
+     0.0425
+    ],
+    "d": [
+     0.2,
+     0.2,
+     0.005
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#b03a2e",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     1,
+     0.0475
+    ],
+    "d": [
+     0.06,
+     0.06,
+     0.005
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#2b2b2b",
+    "m": "matte"
+   }
+  ]
+ },
+ {
+  "word": "objective",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The one thing that must be reached before dark.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "mission",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A run out into the ruins with a clear goal.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "vision",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A picture of the city coming back to life.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "strategy",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The long plan for winter, not just tonight.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "tactic",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A quick move made when the moment is right.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "scheme",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A clever plan, or a dodgy one. Know which.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "schedule",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "When the patrols pass and when the trains run.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "deadline",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The hour the shelter door closes for the night.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "date",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A day marked on the calendar of the old world.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "second",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A heartbeat of time. Gone before you can act.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "session",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A stretch of work done before the cold sets in.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "conversation",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Quiet talk over a fire. Trust is built here.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "discussion",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The group argues the plan before it moves.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "debate",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Two plans shouted over the wind. One must win.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "argument",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Voices rise. Someone will leave the fire.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "dispute",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A claim over land, food or a debt unpaid.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "issue",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A problem the group has to face together.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "topic",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "The thing everyone wants to talk about tonight.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "subject",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What the talk or the lesson is about.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "theme",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A thread that runs through the whole winter.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "concept",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "An idea that has not yet been built.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "theory",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "An idea about why things broke. Test it.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "hypothesis",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A guess about the ruins, waiting for proof.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "evidence",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Tracks, tins and marks that tell a story.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "proof",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Something that shows a claim is true.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "detail",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A small thing that matters when it goes wrong.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "document",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Proof of identity or a claim. Trade it for favours.",
+  "size": 0.3,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.15,
+     0
+    ],
+    "d": [
+     0.21,
+     0.297,
+     0.02
+    ],
+    "c": "#e8e4d6",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.26,
+     0.011
+    ],
+    "d": [
+     0.21,
+     0.03,
+     0.002
+    ],
+    "c": "#3a5a7a",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.18,
+     0.0115
+    ],
+    "d": [
+     0.15,
+     0.004,
+     0.001
+    ],
+    "c": "#555555",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.165,
+     0.0115
+    ],
+    "d": [
+     0.15,
+     0.004,
+     0.001
+    ],
+    "c": "#555555",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.15,
+     0.0115
+    ],
+    "d": [
+     0.12,
+     0.004,
+     0.001
+    ],
+    "c": "#555555",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.06,
+     0.28,
+     0.013
+    ],
+    "d": [
+     0.03,
+     0.05,
+     0.004
+    ],
+    "c": "#8c8c8c",
+    "m": "metal"
+   }
+  ]
+ },
+ {
+  "word": "contract",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 2,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Binding deal for supplies or safe passage.",
+  "size": 0.3,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.012,
+     0
+    ],
+    "d": [
+     0.21,
+     0.024,
+     0.297
+    ],
+    "c": "#ece7d8",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.005,
+     0.025,
+     0
+    ],
+    "d": [
+     0.2,
+     0.002,
+     0.29
+    ],
+    "c": "#f4f0e4",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.027,
+     0
+    ],
+    "d": [
+     0.02,
+     0.004,
+     0.3
+    ],
+    "c": "#8a2a2a",
+    "m": "cloth"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0.06,
+     0.032,
+     0
+    ],
+    "d": [
+     0.025,
+     0.025,
+     0.012
+    ],
+    "c": "#9a1f1f",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     -0.03,
+     0.027,
+     -0.05
+    ],
+    "d": [
+     0.1,
+     0.001,
+     0.001
+    ],
+    "c": "#333333",
+    "m": "matte"
+   }
+  ]
+ },
+ {
+  "word": "agreement",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A shared word between two groups. Keep it.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "treaty",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Terms agreed between camps. Broken, they bite.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "deal",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [
+   "trade"
+  ],
+  "effect": "A handshake over goods. Read the fine print.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "bargain",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [
+   "trade"
+  ],
+  "effect": "A good price found, or a price pushed down.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "trade",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Swap goods with another camp for what you need.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "exchange",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Goods handed over, goods handed back.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "transaction",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [
+   "trade"
+  ],
+  "effect": "One complete trade from offer to handshake.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "payment",
+  "kind": "container",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Coins and notes to settle a trade or bribe.",
+  "size": 0.16,
+  "parts": [
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     0.07,
+     0
+    ],
+    "d": [
+     0.045,
+     0.07,
+     0.14
+    ],
+    "c": "#6b5a3e",
+    "m": "cloth"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     0.145,
+     0
+    ],
+    "d": [
+     0.045,
+     0.045,
+     0.02
+    ],
+    "c": "#4a3c28",
+    "m": "cloth"
+   },
+   {
+    "s": "tor",
+    "p": [
+     0,
+     0.155,
+     0
+    ],
+    "d": [
+     0.05,
+     0.006
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#3a2d1c",
+    "m": "cloth"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0.1,
+     0.002,
+     0.03
+    ],
+    "d": [
+     0.02,
+     0.02,
+     0.004
+    ],
+    "c": "#b8925a",
+    "m": "metal"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0.1,
+     0.01,
+     0.03
+    ],
+    "d": [
+     0.02,
+     0.02,
+     0.02
+    ],
+    "c": "#c9a94a",
+    "m": "metal"
+   }
+  ]
+ },
+ {
+  "word": "receipt",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Proof of purchase. Claim a refund or dispute.",
+  "size": 0.07,
+  "parts": [
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     0.03,
+     0
+    ],
+    "d": [
+     0.025,
+     0.025,
+     0.06
+    ],
+    "c": "#efeadb",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.04,
+     0.005,
+     0
+    ],
+    "d": [
+     0.05,
+     0.01,
+     0.001
+    ],
+    "c": "#efeadb",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.04,
+     0.0105,
+     0
+    ],
+    "d": [
+     0.035,
+     0.001,
+     0.0006
+    ],
+    "c": "#333333",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     0.063,
+     0
+    ],
+    "d": [
+     0.027,
+     0.027,
+     0.006
+    ],
+    "c": "#8a8a7a",
+    "m": "plastic"
+   }
+  ]
+ },
+ {
+  "word": "invoice",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Bill for goods owed. Settle it or lose credit.",
+  "size": 0.21,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.105,
+     0
+    ],
+    "d": [
+     0.148,
+     0.21,
+     0.003
+    ],
+    "c": "#f2efe6",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.195,
+     0.002
+    ],
+    "d": [
+     0.148,
+     0.02,
+     0.001
+    ],
+    "c": "#8c2f2a",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.03,
+     0.03,
+     0.002
+    ],
+    "d": [
+     0.09,
+     0.004,
+     0.001
+    ],
+    "c": "#333333",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.07,
+     0.002
+    ],
+    "d": [
+     0.12,
+     0.003,
+     0.001
+    ],
+    "c": "#666666",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0.045,
+     0.12,
+     0.004
+    ],
+    "d": [
+     0.02,
+     0.02,
+     0.002
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#a2302a",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     -0.06,
+     0.2,
+     0.005
+    ],
+    "d": [
+     0.02,
+     0.03,
+     0.003
+    ],
+    "c": "#9a9a9a",
+    "m": "metal"
+   }
+  ]
+ },
+ {
+  "word": "order",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A command given, or goods put in for.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "request",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A plea for help sent out into the cold.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "demand",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "What the camp wants, and how loudly it asks.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "supply",
+  "kind": "container",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "carry",
+   "food"
+  ],
+  "effect": "A crate of rations and fuel. Carry it home.",
+  "size": 0.6,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.2,
+     0
+    ],
+    "d": [
+     0.6,
+     0.4,
+     0.4
+    ],
+    "c": "#7a5a3a",
+    "m": "wood"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.41,
+     0
+    ],
+    "d": [
+     0.6,
+     0.02,
+     0.42
+    ],
+    "c": "#6a4c30",
+    "m": "wood"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.2,
+     0.201
+    ],
+    "d": [
+     0.6,
+     0.36,
+     0.01
+    ],
+    "c": "#8a6a48",
+    "m": "wood"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.15,
+     0.25,
+     0.207
+    ],
+    "d": [
+     0.14,
+     0.1,
+     0.005
+    ],
+    "c": "#d8d2c0",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     -0.15,
+     0.2,
+     0
+    ],
+    "d": [
+     0.03,
+     0.4,
+     0.42
+    ],
+    "c": "#5a5a58",
+    "m": "metal"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.15,
+     0.2,
+     0
+    ],
+    "d": [
+     0.03,
+     0.4,
+     0.42
+    ],
+    "c": "#5a5a58",
+    "m": "metal"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     -0.15,
+     0.46,
+     0
+    ],
+    "d": [
+     0.04,
+     0.04,
+     0.1
+    ],
+    "c": "#9a9a92",
+    "m": "metal"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0,
+     0.46,
+     0
+    ],
+    "d": [
+     0.04,
+     0.04,
+     0.1
+    ],
+    "c": "#9a9a92",
+    "m": "metal"
+   }
+  ]
+ },
+ {
+  "word": "stock",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Goods kept in reserve, counted each week.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "task",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A job that needs doing before nightfall.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "responsibility",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "Being the one who answers for the group.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "obligation",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A debt of duty owed to the camp.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "permission",
+  "kind": "abstract",
+  "concrete": false,
+  "tier": null,
+  "tags": [],
+  "effect": "A yes from whoever holds the gate key.",
+  "size": 0,
+  "parts": []
+ },
+ {
+  "word": "license",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 2,
+  "tags": [
+   "trade"
+  ],
+  "effect": "Official permit to trade openly at checkpoints.",
+  "size": 0.09,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.045,
+     0
+    ],
+    "d": [
+     0.085,
+     0.054,
+     0.002
+    ],
+    "c": "#c9c2a8",
+    "m": "plastic"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.07,
+     0.0012
+    ],
+    "d": [
+     0.085,
+     0.012,
+     0.0005
+    ],
+    "c": "#2f4f6a",
+    "m": "plastic"
+   },
+   {
+    "s": "box",
+    "p": [
+     -0.02,
+     0.04,
+     0.0012
+    ],
+    "d": [
+     0.025,
+     0.03,
+     0.0005
+    ],
+    "c": "#b8a88e",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     0.025,
+     0.02,
+     0.0015
+    ],
+    "d": [
+     0.012,
+     0.012,
+     0.001
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#8a2a2a",
+    "m": "metal"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.01,
+     0.045,
+     0.0012
+    ],
+    "d": [
+     0.04,
+     0.012,
+     0.0005
+    ],
+    "c": "#333333",
+    "m": "matte"
+   }
+  ]
+ },
+ {
+  "word": "ticket",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 1,
+  "tags": [
+   "ride"
+  ],
+  "effect": "One ride on the tram or a shelter bed.",
+  "size": 0.12,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.035,
+     0
+    ],
+    "d": [
+     0.12,
+     0.07,
+     0.002
+    ],
+    "c": "#c9b45a",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.052,
+     0.0012
+    ],
+    "d": [
+     0.12,
+     0.012,
+     0.0005
+    ],
+    "c": "#2f5d7c",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.04,
+     0.035,
+     0.0012
+    ],
+    "d": [
+     0.003,
+     0.07,
+     0.0005
+    ],
+    "c": "#8a7a3a",
+    "m": "matte"
+   },
+   {
+    "s": "cyl",
+    "p": [
+     -0.04,
+     0.035,
+     0.0015
+    ],
+    "d": [
+     0.01,
+     0.01,
+     0.001
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#222222",
+    "m": "matte"
+   }
+  ]
+ },
+ {
+  "word": "pass",
+  "kind": "tool",
+  "concrete": true,
+  "tier": 2,
+  "tags": [
+   "stealth"
+  ],
+  "effect": "Card that lets you cross a guarded checkpoint.",
+  "size": 0.15,
+  "parts": [
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.05,
+     0
+    ],
+    "d": [
+     0.054,
+     0.086,
+     0.002
+    ],
+    "c": "#2f5d7c",
+    "m": "plastic"
+   },
+   {
+    "s": "box",
+    "p": [
+     0.015,
+     0.03,
+     0.0012
+    ],
+    "d": [
+     0.012,
+     0.008,
+     0.0005
+    ],
+    "c": "#c9a94a",
+    "m": "metal"
+   },
+   {
+    "s": "box",
+    "p": [
+     -0.012,
+     0.065,
+     0.0012
+    ],
+    "d": [
+     0.02,
+     0.025,
+     0.0005
+    ],
+    "c": "#b9b2a2",
+    "m": "matte"
+   },
+   {
+    "s": "box",
+    "p": [
+     0,
+     0.115,
+     0
+    ],
+    "d": [
+     0.012,
+     0.04,
+     0.0008
+    ],
+    "c": "#7a2e2e",
+    "m": "cloth"
+   },
+   {
+    "s": "tor",
+    "p": [
+     0,
+     0.14,
+     0
+    ],
+    "d": [
+     0.008,
+     0.002
+    ],
+    "r": [
+     1.5707963,
+     0,
+     0
+    ],
+    "c": "#a8a8a8",
+    "m": "metal"
+   }
+  ]
+ }
+]
