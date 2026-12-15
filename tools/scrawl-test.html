@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scrawl test - card, SHARK, FLOCK</title>
+<style>html,body{margin:0;height:100%;background:#05070c;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../js/scrawl.js"></script>
+<script>
+/* Interactive: E card (type SHARK or FLOCK, Enter; anything else fizzles; Esc cancels) - click fire - hold right mouse charge,
+   release to fire - R inspect - H holster/draw - F flock - mouse to look.
+   URL: ?manual=1 stops the render loop so a harness can drive window.__s.step(dt, n). ?fog=0  ?bloom=0 */
+(function () {
+  const T = THREE, Q = new URLSearchParams(location.search), MANUAL = Q.get('manual') === '1';
+  const R = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+  R.setPixelRatio(1); R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement);
+  const scene = new T.Scene(), FOGC = new T.Color(0x0b0e16); scene.background = FOGC; if (Q.get('fog') !== '0') scene.fog = new T.FogExp2(FOGC, 0.012);
+  const cam = new T.PerspectiveCamera(78, innerWidth / innerHeight, .05, 300); cam.position.set(0, 1.65, 0); cam.rotation.order = 'YXZ'; scene.add(cam);
+
+  // dark tiled station box
+  function tiles(n, base, grout, glaze) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), s = 512 / n; x.fillStyle = grout; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = base + (Math.random() - .5) * 26; x.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 6) + ')'; x.fillRect(i * s + 2, j * s + 2, s - 4, s - 4); if (glaze) { x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(i * s + 4, j * s + 4, s - 8, 5) } }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
+  }
+  const wallT = tiles(4, 118, '#0c0d10', true), floorT = tiles(2, 46, '#060708', false);
+  const plane = (w, h, tex, rx, ry, rough) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / 1.2, h / 1.2); const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: rough, metalness: .05, envMapIntensity: .12 })); scene.add(m); return m };
+  const back = plane(40, 7, wallT, 0, 0, .32); back.position.set(0, 3.5, -8);
+  const left = plane(30, 7, wallT, 0, 0, .32); left.rotation.y = Math.PI / 2; left.position.set(-9, 3.5, 0);
+  const right = plane(30, 7, wallT, 0, 0, .32); right.rotation.y = -Math.PI / 2; right.position.set(9, 3.5, 0);
+  const floor = plane(40, 30, floorT, 0, 0, .45); floor.rotation.x = -Math.PI / 2;
+  const ceil = plane(40, 30, floorT, 0, 0, .9); ceil.rotation.x = Math.PI / 2; ceil.position.y = 7;
+  scene.add(new T.HemisphereLight(0x5a6e96, 0x0a0a10, .16));
+  [[-5, 5.2, -4.5, 0x7fa8ff, .55], [5, 5.2, -4, 0x9fb8ff, .45], [1.5, 3.2, 1.5, 0xdfe8ff, .5]].forEach(l => { const p = new T.PointLight(l[3], l[4], 22, 2); p.position.set(l[0], l[1], l[2]); scene.add(p) });
+  // small procedural environment so the steel has something to reflect
+  { const es = new T.Scene(); es.background = new T.Color(0x05070c); const bx = (c, i, x, y, z, w, h, d) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i) })); m.position.set(x, y, z); es.add(m) };
+    bx(0x9fc0ff, 2.2, 0, 6, 0, 8, .3, 2); bx(0x88aaff, 1.0, -8, 2, 0, .3, 5, 8); bx(0xffb070, .7, 8, 1, -2, .3, 3, 5); bx(0x8090a8, .25, 0, 0, -9, 18, 8, .3); bx(0x303848, .2, 0, -4, 0, 20, .3, 20);
+    const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(es, .04).texture; pm.dispose(); }
+  // three "enemies" for the flock to hunt
+  const dummies = []; for (let i = 0; i < 4; i++) { const m = new T.Mesh(new T.CylinderGeometry(.3, .38, 1.8, 8), new T.MeshStandardMaterial({ color: 0x241418, roughness: .7, envMapIntensity: 0, emissive: 0xff2030, emissiveIntensity: .15 })); m.position.set(-5.2 + i * 3.4, .9, -6.2 + (i % 2) * 1.2); m.userData.hp = 40; scene.add(m); dummies.push(m) }
+
+  const composer = new T.EffectComposer(R); composer.addPass(new T.RenderPass(scene, cam));
+  if (Q.get('bloom') !== '0') composer.addPass(new T.UnrealBloomPass(new T.Vector2(512, 512), 0.75, 0.55, 0.82));
+  composer.addPass(new T.ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 d=vUv-.5;c*=1.-dot(d,d)*.55;gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}' }));
+  composer.setSize(innerWidth, innerHeight);
+
+  let actx = null; const audio = () => { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); Scrawl.init({ audio: actx }) } catch (e) {} } else if (actx.state === 'suspended') actx.resume() };
+  Scrawl.init({ T, scene, camera: cam, renderer: R });
+
+  // --- what the game would own -------------------------------------------------
+  let shark = null, vmState = 'idle', flocks = 0; const look = { mx: 0, my: 0 }, ray = new T.Raycaster(), walls = [back, left, right, floor, ceil];
+  function giveShark() { if (shark) return; shark = Scrawl.makeShark(); shark.position.fromArray(Scrawl.SHARK_VM.pos); shark.rotation.fromArray(Scrawl.SHARK_VM.rot); cam.add(shark); vmState = 'draw'; setTimeout(() => { if (vmState === 'draw') vmState = 'idle' }, 900) }
+  function fire(power) {
+    if (!shark || vmState === 'holster') return; cam.updateMatrixWorld(true);
+    ray.setFromCamera({ x: 0, y: 0 }, cam); const h = ray.intersectObjects(walls)[0], mz = shark.userData.muzzle.getWorldPosition(new T.Vector3());
+    Scrawl.sharkFire(mz, ray.ray.direction, h ? h.point : null, { normal: h ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null, floorY: 0, power: power || 1 });
+    vmState = 'fire'; kickT = .12;
+  }
+  function flock() { cam.updateMatrixWorld(true); const o = cam.localToWorld(new T.Vector3(0, -.35, -.7)); flocks++;
+    Scrawl.flock({ origin: o, aimY: 0, targets: () => dummies.filter(d => d.userData.hp > 0), onHit: d => { d.userData.hp -= 1; d.material.emissiveIntensity = 2.5; if (d.userData.hp <= 0) d.visible = false }, onDone: () => flocks-- }) }
+  function card() { audio(); Scrawl.openCard({ onSubmit: w => w === 'SHARK' ? 'shark' : w === 'FLOCK' ? 'flock' : false, onDone: k => k === 'shark' ? giveShark() : flock() }) }
+  let kickT = 0, tt = 0;
+  function update(dt) {
+    tt += dt; if (kickT > 0) { kickT -= dt; if (kickT <= 0 && vmState === 'fire') vmState = 'idle' }
+    if (shark) Scrawl.sharkAnim(shark, vmState, dt, look); look.mx = look.my = 0;
+    dummies.forEach(d => d.material.emissiveIntensity += (.15 - d.material.emissiveIntensity) * Math.min(1, dt * 6));
+    Scrawl.update(dt);
+  }
+  function render() { composer.render() }
+  if (!MANUAL) { let last = performance.now(); (function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); render() })(last) }
+  else Scrawl._cardManual = true;
+  addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix() });
+  addEventListener('mousemove', e => { if (document.pointerLockElement) { cam.rotation.y -= e.movementX * .002; cam.rotation.x = Math.max(-1.3, Math.min(1.3, cam.rotation.x - e.movementY * .002)); look.mx += e.movementX; look.my += e.movementY } });
+  addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('mousedown', e => { audio(); if (!document.pointerLockElement && R.domElement.requestPointerLock) R.domElement.requestPointerLock(); if (Scrawl.cardOpen()) return; if (e.button === 2) { if (shark) vmState = 'charge' } else fire() });
+  addEventListener('mouseup', e => { if (e.button === 2 && vmState === 'charge') fire(1 + (shark.userData.anim.charge || 0)) });
+  addEventListener('keydown', e => { audio(); if (e.code === 'KeyE') card(); if (e.code === 'KeyR' && shark) vmState = vmState === 'inspect' ? 'idle' : 'inspect'; if (e.code === 'KeyH') { if (!shark) giveShark(); else if (vmState === 'holster') { vmState = 'draw'; setTimeout(() => vmState = 'idle', 900) } else vmState = 'holster' } if (e.code === 'KeyF') flock() });
+  window.__s = { T, scene, cam, R, giveShark, fire, flock, card, render, dummies, get shark() { return shark }, set state(s) { vmState = s }, get state() { return vmState },
+    step(dt, n) { for (let i = 0; i < (n || 1); i++) { update(dt); if (Scrawl._cardManual) Scrawl.cardTick(dt) } render() } };
+})();
+</script>
+</body>
+</html>

@@ -647,6 +647,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (state !== 'play') return;
   if (e.code === 'Space' && P.gr) { P.v.y = 6.6; P.gr = false }
   if (/^Digit[1-5]$/.test(e.code)) { const n = +e.code[5]; if (n === 1 || P.inv[n - 2]) { P.sel = n === 1 ? -1 : n - 2; showHeld(); showStrip() } }
+  if (e.code === 'KeyT' && state === 'play' && !Scrawl.cardOpen()) { writeWord(); return }
   if (e.code === 'KeyE') interact(); if (e.code === 'KeyF') useItem(); if (e.code === 'KeyR') reload(); if (e.code === 'KeyG') place();
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -736,6 +737,7 @@ function showHeld() {
   if (held) { VM.remove(held); held = null }
   const it = P.sel >= 0 && P.inv[P.sel]; if (!it || it.def.passive) return;
   const a = it.def.asset || (LIB.get(it.def.syn ? it.def.syn[0] : '') || null);
+  if (it.def.b === 'shark') { held = new T.Group(); const g = Scrawl.makeShark(); g.position.fromArray(Scrawl.SHARK_VM.pos); g.rotation.fromArray(Scrawl.SHARK_VM.rot); g.scale.setScalar(.8); g.position.x += .03; g.position.y -= .01; held.add(g); held.userData.shark = g; g.userData.drawT = .9; VM.add(held); return }
   held = new T.Group(); const mdl = phFor(it) || (a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888')));
   const wpn = WEAP.has(it.def.b); held.add(fitTo(mdl, wpn ? .62 : .3)); if (wpn) { held.position.set(.26, -.26, -.55); held.rotation.set(0, Math.PI / 2, 0) } else { held.position.set(-.26, -.3, -.55); held.rotation.set(.1, .5, 0) }
   held.traverse(o => { if (o.isMesh) o.renderOrder = 10 }); VM.add(held);
@@ -1035,7 +1037,7 @@ const PUFF = []; const puffMat = new T.SpriteMaterial({ color: 0x7a0a0a, transpa
 function puff(p, s) { let d = PUFF.find(d => d.l <= 0); if (!d) { if (PUFF.length > 30) return; d = { s: new T.Sprite(puffMat.clone()) }; d.s.material.map = flakeTex; scene.add(d.s); PUFF.push(d) } d.l = .45; d.s.position.copy(p); d.s.scale.setScalar(.3 * s); d.g = 1.6 * s; d.s.visible = true }
 function blood(p) { chip(p, 0x3a0606, 7, .35); if (Math.random() < .5) Ground.stamp(p.x + rnd(-.6, .6), p.z + rnd(-.6, .6), 'blood', .2 + Math.random() * .2, Math.random() * 6.28) }
 function hitmark(kill) { const h = $('hit'); h.className = 'hud' + (kill ? ' kill' : ''); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 140) }
-const WEAP = new Set(['gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
+const WEAP = new Set(['shark', 'gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
 function primary() { const it = P.sel >= 0 && P.inv[P.sel]; if (it && WEAP.has(it.def.b)) { if (!(it.cd > 0)) useItem() } else if (P.sel < 0) fire() }
 const RLT = 1.9; function reload() { if (P.rl > 0 || P.mag >= P.magMax || P.res <= 0 || P.sel >= 0) return; P.rl = RLT; WA.rack = 0; AU.reload(); WA.idle = 0 }
 function fire() {
@@ -1072,6 +1074,9 @@ function useItem() {
       for (let pi = 0; pi < (D0.pellets || 1); pi++) { const dd = d.clone().add(V(rnd(-sp0, sp0), rnd(-sp0, sp0), rnd(-sp0, sp0))).normalize(); const hh = cast(o, dd, D0.range), e = entHit(o, dd, hh ? hh.t : D0.range), end = o.clone().add(dd.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range)); if (pi < 3) FX.tracer(muzzleTip(), end); if (e) { e.dir = dd; damage(e, D0.dmg) } else if (hh) impact(end, hh) } noise(P.p, 30); break }
     case 'gunOld': { const hh = cast(o, d, D0.range), e = entHit(o, d, hh ? hh.t : D0.range), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range));
       if (e) damage(e, D0.dmg); else if (hh) { if (D0.heavy && !hh.g) blast(V(hh.x + .5, hh.y + .5, hh.z + .5), 1.2); else impact(o.clone().add(d.clone().multiplyScalar(hh.t)), hh) } noise(P.p, 30); break }
+    case 'shark': { const g = held && held.userData.shark; const mz = g ? g.userData.muzzle.getWorldPosition(V()) : o.clone(); const hh = cast(o, d, 80), e = entHit(o, d, hh ? hh.t : 80), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : 80));
+      Scrawl.sharkFire(mz, d, e || hh ? end : null, { normal: hh ? V(hh.n[0], hh.n[1], hh.n[2]) : null, floorY: 0 }); if (g) g.userData.fireK = 1; recoil(.14); shake(.18); WA.v.z += 1.2;
+      if (e) { e.dir = d; damage(e, 3.2) } else if (hh) { impact(end, hh); if (!hh.g) blast(V(hh.x + .5, hh.y + .5, hh.z + .5), 1.1) } ZED.forEach(z => { if (!z.dead && z.G.position.distanceTo(end) < 2.2 && z !== (e && e.e)) damage({ e: z, k: 'z', head: 0 }, 1.2) }); noise(P.p, 40); break }
     case 'rocket': shoot(o.add(d.clone().multiplyScalar(.8)), d, 45, 0xffb060, 0, 'p', { rocket: 1, l: 4 }); AU.boom(.25); recoil(.1); shake(.2); break;
     case 'flare': shoot(o.add(d.clone().multiplyScalar(.6)), d, 34, 0xff7a2a, 4, 'p', { grav: 9, flare: 1 }); AU.shot(null, false); break;
     case 'charge': shoot(o.add(d.clone().multiplyScalar(.6)), d.clone().add(V(0, .25, 0)).normalize(), 16, 0xff2a3d, 0, 'p', { grav: 14, charge: 1, l: 8 }); msg('Charge out. Two seconds.'); break;
@@ -1123,6 +1128,24 @@ $('lexf').addEventListener('submit', e => {
   if (lexMode === 'free' && (r.def.tier || 1) >= 3) return bad(`\u201c${w}\u201d = ${r.def.name}: too heavy for a first word. Earn it at a Chalk Shrine.`);
   give(r); P.freeWord = false; P.words.push(r.def.name); AU.chalk(); resume(); msg(r.def.name); showStrip(); 
 });
+// write a word anywhere: first is free, then it costs points (risk = time spent fighting for them)
+const WORD_COST = 950;
+function writeWord() {
+  if (!P.freeWord && P.pts < WORD_COST) { AU.ui(false); flash('blood', .25); return }
+  firing = false;
+  Scrawl.openCard({
+    to: V(.18, -.18, -.5),
+    onSubmit: w => { w = (w || '').toUpperCase(); if (w === 'SHARK') return 'shark'; if (/^(FLOCK|CRANES?|BIRDS?)$/.test(w)) return 'flock';
+      const r = lookup(w.toLowerCase()); if (r.err) return false; if (P.freeWord && (r.def.tier || 1) >= 3) return false; writeWord.r = r; return 'item' },
+    onDone: (kind, w) => {
+      if (!P.freeWord) spend(WORD_COST); P.freeWord = false; P.words.push(w);
+      if (kind === 'shark') give({ id: 'shark', def: { name: 'Shark', b: 'shark', cd: .45, uses: 40, tier: 3 }, word: 'shark' });
+      else if (kind === 'flock') { const o = cam.localToWorld(V(0, -.1, -1)); Scrawl.flock({ origin: o, dir: look(), targets: () => ZED.filter(z => !z.dead).map(z => z.G).concat(drones.filter(d => !d.dead).map(d => d.g)), aimY: 1.2,
+          onHit: g => { const z = ZED.find(z => z.G === g); if (z) { z.dir = look(); damage({ e: z, k: 'z', head: 0 }, 1.6) } const dr = drones.find(d => d.g === g); if (dr) { dr.hp -= 1; if (dr.hp <= 0 && !dr.dead) killDrone(dr) } } }) }
+      else if (writeWord.r) give(writeWord.r);
+    }
+  });
+}
 function give(r) { const d = r.def; if (!d.cd && !d.passive) d.cd = { rocket: .9, charge: .8, flare: .6, lance: .8, emp: 1, smash: 1.2, melee: .5, gun: .25 }[d.b] || .35; if (d.b === 'gun' && /shotgun|blunderbuss/.test(r.word || '')) { d.pellets = 8; d.cd = Math.max(d.cd, .75); d.dmg = Math.max(1, d.dmg * .6); d.uses = 24 } if (d.passive === 'parka') P.parka = true; if (d.passive === 'armor') P.armor = true; if (d.passive === 'stealth') P.stealth = true; if (d.passive === 'ride') P.ride = true;
   const ex = P.inv.find(i => i.id === r.id); if (ex && d.uses) { ex.n += d.uses } else if (!ex) { const it = { id: r.id, def: Object.assign({}, d, { asset: d.asset || r.asset }), n: d.uses || 0, cd: 0 }; if (P.inv.length >= 4) P.inv[Math.max(0, P.sel)] = it; else P.inv.push(it); P.sel = P.inv.indexOf(it) } showHeld() }
 
@@ -1178,6 +1201,7 @@ function update(dt) {
   P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
   gun.visible = P.sel < 0; $('cross').style.opacity = 1 - P.adsK;
   vmAnimate(dt, tt, moving, run, wasAir && P.gr ? vy : 0); swingT = Math.max(0, swingT - dt);
+  Scrawl.update(dt); if (held && held.userData.shark) { const g = held.userData.shark; let st = 'idle'; if (g.userData.drawT > 0) { g.userData.drawT -= dt; st = 'draw' } if (g.userData.fireK) { st = 'fire'; g.userData.fireK = 0 } else if (WA.insp > 0) st = 'inspect'; Scrawl.sharkAnim(g, st, dt, { mx: WA.mx, my: WA.my, move: moving, run }) }
   if (held) held.rotation.z = swingT > 0 ? Math.sin((1 - swingT / .25) * Math.PI) * 1.2 : 0;
   // timers
   P.cd -= dt; P.over -= dt; P.soak -= dt; P.inv.forEach(i => { if (i.cd > 0) i.cd -= dt });
@@ -1339,9 +1363,9 @@ async function boot() {
   prog('Ready.'); $('loadbar').style.width = '100%';
   state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
-$('go').onclick = () => { AU.init(); resume(); G.inter = 8; showHeld(); tips() };
-function tips() { const T0 = ['Left click · shoot', 'Hold right click · aim', 'R · reload', 'E at a glowing station · spend points', 'Your first shrine word is free']; T0.forEach((t, i) => setTimeout(() => msg(t), 600 + i * 3200)) }
+$('go').onclick = () => { AU.init(); if (!Scrawl._inited) { Scrawl.init({ T, scene, camera: cam, renderer: R, audio: AU.ctx, audioDest: AU.out }); Scrawl._inited = 1 } resume(); G.inter = 8; showHeld(); tips() };
+function tips() { const T0 = ['T · write a word']; T0.forEach((t, i) => setTimeout(() => msg(t), 600 + i * 3200)) }
 let objShown = false; function showObjective() { if (objShown) return; objShown = true; const e = $('obj'); e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity .8s'; e.style.opacity = 0 }, 6000) }
 boot();
-window.__g = { cast, FX, look, reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
+window.__g = { cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }

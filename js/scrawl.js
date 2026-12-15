@@ -20,7 +20,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) };
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 } }
-const ORANGE = [3.0, 0.95, 0.12], CYAN = [0.25, 2.2, 2.6];
+const ORANGE = [2.8, 0.36, 0.03], CYAN = [0.25, 2.2, 2.6];
 
 S.init = function (o) {
   o = o || {};
@@ -173,7 +173,7 @@ function starTex() {
 // ------------------------------------------------------------------ SHARK viewmodel
 /* Forward is -Z, up +Y, about 0.57 m nose to tail. Root group is the game's to place; all animation happens
    on userData.rig so sharkAnim never fights the game's own positioning. */
-S.SHARK_VM = { pos: [.2, -.2, -.42], rot: [0, .06, 0] };
+S.SHARK_VM = { pos: [.19, -.185, -.36], rot: [0, .05, 0] };
 S.makeShark = function (opts) {
   opts = opts || {};
   const st = steelTex(), g = new T.Group(), rig = new T.Group(); g.add(rig); g.name = 'scrawl-shark';
@@ -242,7 +242,6 @@ S.makeShark = function (opts) {
   const pt = [];
   pt.push(loft([[-.118, .0712, .0792], [-.1, .0708, .0788]].map(h => ring(h[0], h[1], h[2], 0, N, Math.PI / N)), false, false));
   pt.push(loft([[.13, .0445, .0525], [.15, .0385, .0465]].map(h => ring(h[0], h[1], h[2], .006, N, Math.PI / N)), false, false));
-  pt.push(bake(new T.BoxGeometry(.02, .004, .05), xf(0, .043, -.3, .33, 0, 0)));
   add(merge(pt), paint);
 
   // fins (each on its own pivot so they can kick)
@@ -293,10 +292,12 @@ S.makeShark = function (opts) {
   }
 
   const muzzle = new T.Object3D(); muzzle.position.set(0, -.008, -.3); rig.add(muzzle);
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: new T.Color(2.2, .42, .04), transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  halo.position.set(0, -.006, -.25); halo.scale.set(.2, .2, 1); rig.add(halo);
   let light = null;
   if (opts.light !== false && useLights) { light = new T.PointLight(0xff7a22, 0, 5, 2); light.position.set(0, .0, -.27); rig.add(light) }
-  g.traverse(o => { if (o.isMesh || o.isLineSegments) { o.renderOrder = 10; o.frustumCulled = false } });
-  g.userData = { rig, muzzle, gills, throat, decal, jaw, dorsal, tail, pecs, hands, light, wear, materials: { steel, belly, dark, paint, tooth }, anim: null };
+  g.traverse(o => { if (o.isMesh || o.isLineSegments || o.isSprite) { o.renderOrder = 10; o.frustumCulled = false } });
+  g.userData = { rig, muzzle, gills, throat, decal, halo, jaw, dorsal, tail, pecs, hands, light, wear, materials: { steel, belly, dark, paint, tooth }, anim: null };
   return g;
 };
 
@@ -334,17 +335,17 @@ S.sharkAnim = function (g, state, dt, input) {
   } else if (state === 'inspect') {
     k = 30; c = 7.6; const ph = a.st % 4.4;
     if (ph < 2.1) { tp[0] += -.17; tp[1] += .055; tp[2] += .05; tr[0] += .12; tr[1] += 1.12; tr[2] += .22; jawT = ph > .9 && ph < 1.5 ? .95 : .15 }
-    else { tp[0] += -.1; tp[1] += .07; tp[2] += .03; tr[0] += -.22; tr[1] += -.85; tr[2] += -.4; tailT = Math.sin(t * 5) * .3; pecT = .3 }
+    else { tp[0] += -.13; tp[1] += .03; tp[2] += .0; tr[0] += .42; tr[1] += .55; tr[2] += -.3; tailT = Math.sin(t * 5) * .3; pecT = .3; jawT = ph > 3 && ph < 3.5 ? 1 : .2 }
     glowT = 1.25 + Math.sin(t * 5) * .25;
   } else if (state === 'charge') {
     a.charge = Math.min(1, a.charge + dt / 1.2); const ch = a.charge, sh = ch * ch;
     k = 120; c = 13; tp[2] += .04 * ch; tp[1] -= .006 * ch; tr[0] -= .035 * ch;
-    tp[0] += (Math.sin(t * 61) + Math.sin(t * 97.3)) * .0016 * sh; tp[1] += (Math.sin(t * 73) + Math.sin(t * 113)) * .0016 * sh; tr[2] += Math.sin(t * 67) * .012 * sh; tr[0] += Math.sin(t * 83) * .006 * sh;
+    tp[0] += (Math.sin(t * 61) + Math.sin(t * 97.3)) * .0026 * sh; tp[1] += (Math.sin(t * 73) + Math.sin(t * 113)) * .0026 * sh; tr[2] += Math.sin(t * 67) * .02 * sh; tr[0] += Math.sin(t * 83) * .009 * sh;
     jawT = .25 + .7 * ch; glowT = 1 + 2.6 * ch; pecT = .45 * ch; finT = Math.sin(t * 40) * .05 * sh; tailT = Math.sin(t * 30) * .12 * ch;
   }
   if (kick) {
     const pw = 1 + a.charge * .8, rr = () => Math.random() - .5;
-    a.pv[2] += 3.1 * pw; a.pv[1] += .5 * pw; a.pv[0] += rr() * .6; a.rv[0] += 10.5 * pw; a.rv[2] += rr() * 7; a.rv[1] += rr() * 3;
+    a.pv[2] += 2.3 * pw; a.pv[1] += .32 * pw; a.pv[0] += rr() * .4; a.rv[0] += 3.6 * pw; a.rv[2] += rr() * 2.2; a.rv[1] += rr() * 1.6;
     a.jaw = 1.15; a.jawV = 0; a.tailV += (rr() > 0 ? 1 : -1) * 20 * pw; a.finV += 16 * pw; a.pecV += 15 * pw; a.glow = 4.6; a.flash = 1; a.charge = 0;
   }
   // integrate (two substeps keeps the stiff jaw spring stable at 30 fps)
@@ -363,16 +364,18 @@ S.sharkAnim = function (g, state, dt, input) {
   U.rig.position.set(a.p[0], a.p[1], a.p[2]); U.rig.rotation.set(a.r[0], a.r[1], a.r[2]);
   U.jaw.rotation.x = -a.jaw * .62; U.tail.rotation.y = a.tail; U.dorsal.rotation.x = clamp(a.fin, -.6, .6) * .5; U.dorsal.rotation.z = Math.sin(a.fin * 3) * .06;
   U.pecs.forEach(p => { p.rotation.z = p.userData.side * (-.5 - a.pec); p.rotation.y = p.userData.side * a.pec * .5 });
-  U.gills.forEach((m, i) => m.color.copy(m.userData.base).multiplyScalar(a.glow * (.82 + .26 * Math.sin(t * 2.3 - i * 1.05)) + a.flash * 2));
-  U.throat.color.copy(U.throat.userData.base).multiplyScalar(a.glow * (.86 + .14 * Math.sin(t * 9 + Math.sin(t * 3.1) * 2)) + a.flash * 3);
-  U.decal.color.copy(U.decal.userData.base).multiplyScalar(.75 + a.glow * .25);
+  const heat = (m, k) => { const b = m.userData.base; m.color.setRGB(b.r * k, Math.min(b.g * k, .3 + .12 * k), Math.min(b.b * k, .02 + .02 * k)) };   // stay orange as it brightens, drift to yellow-hot only at full charge
+  U.gills.forEach((m, i) => heat(m, a.glow * (.82 + .26 * Math.sin(t * 2.3 - i * 1.05)) + a.flash * 2));
+  heat(U.throat, a.glow * (.86 + .14 * Math.sin(t * 9 + Math.sin(t * 3.1) * 2)) + a.flash * 3);
+  heat(U.decal, .75 + a.glow * .25);
+  if (U.halo) { const hs = .16 + .11 * a.glow + .5 * a.flash; U.halo.scale.set(hs, hs, 1); U.halo.material.opacity = clamp(.12 + .2 * a.glow + a.flash, 0, 1) * (.92 + .08 * Math.sin(t * 31)) }
   if (U.light) { U.light.intensity = .55 * a.glow + 14 * a.flash; U.light.distance = 2.2 + 12 * Math.min(1, a.flash * 3) }
   return a;
 };
 
 // ------------------------------------------------------------------ SHARK firing FX (pooled)
 let FX = null;
-const _v1 = () => FX.v1, SPARKS = 320, SHOTS = 4;
+const SPARKS = 320, SHOTS = 4;
 function ensureFX() {
   if (FX || !T || !scene) return FX;
   const f = FX = { v1: V(), v2: V(), v3: V(), q: new T.Quaternion(), m: new T.Matrix4(), col: new T.Color(), shots: [], sp: [], live: 0, next: 0, nshot: 0 };
@@ -389,12 +392,12 @@ function ensureFX() {
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, toneMapped: false,
       uniforms: { uA: { value: 0 }, uT: { value: 0 }, uLen: { value: 1 } },
       vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vZ;void main(){vZ=position.z;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*vec3(normal.xy,0.));vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform float uA,uT,uLen;varying vec3 vN;varying vec3 vV;varying float vZ;void main(){float f=abs(dot(normalize(vN),normalize(vV)));float core=pow(f,5.);float body=pow(f,1.4);float z=vZ*uLen;float w=.72+.28*sin(z*9.-uT*70.)*sin(z*3.7+uT*23.);float tip=smoothstep(0.,.03,vZ)*smoothstep(1.,.985,vZ);vec3 c=vec3(3.4,1.0,.12)*body*w+vec3(3.,2.4,1.3)*core;gl_FragColor=vec4(c*uA*tip,1.);}'
+      fragmentShader: 'uniform float uA,uT,uLen;varying vec3 vN;varying vec3 vV;varying float vZ;void main(){float f=abs(dot(normalize(vN),normalize(vV)));float core=pow(f,5.);float body=pow(f,1.4);float z=vZ*uLen;float w=.72+.28*sin(z*9.-uT*70.)*sin(z*3.7+uT*23.);float tip=smoothstep(0.,.03,vZ)*smoothstep(1.,.985,vZ);vec3 c=vec3(3.2,.5,.04)*body*w+vec3(2.5,1.6,.7)*core;gl_FragColor=vec4(c*uA*tip,1.);}'
     });
     const beam = new T.Mesh(beamG, bm); beam.visible = false; beam.frustumCulled = false; beam.renderOrder = 7; scene.add(beam);
-    const ring = new T.Mesh(new T.RingGeometry(.72, 1, 24), new T.MeshBasicMaterial({ color: new T.Color(3, 1.1, .2), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }));
+    const ring = new T.Mesh(new T.RingGeometry(.72, 1, 24), new T.MeshBasicMaterial({ color: new T.Color(3, .6, .06), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }));
     ring.visible = false; ring.renderOrder = 7; scene.add(ring);
-    f.shots.push({ t: 9, beam, ring, flash: sprite(glowTex(), 4.5, 1.9, .45), star: sprite(starTex(), 4, 1.5, .3), hit: sprite(glowTex(), 4, 1.5, .3), hstar: sprite(starTex(), 3.5, 1.4, .3), len: 1, pw: 1 });
+    f.shots.push({ t: 9, beam, ring, flash: sprite(glowTex(), 2.0, .42, .04), star: sprite(starTex(), 1.8, .5, .07), hit: sprite(glowTex(), 3, .55, .06), hstar: sprite(starTex(), 3, .7, .1), len: 1, pw: 1 });
   }
   if (useLights) { f.light = new T.PointLight(0xff8a2a, 0, 9, 2); scene.add(f.light) }
   return f;
@@ -413,13 +416,13 @@ S.sharkFire = function (muzzle, dir, hit, opts) {
     sh.ring.position.copy(end).addScaledVector(n, .02); sh.ring.lookAt(f.q0 = sh.ring.position.clone().add(n)); sh.ring.visible = true;
     if (f.light) { f.light.position.copy(end).addScaledVector(n, .35); f.lt = 1; f.lp = pw }
     // spark spray: fast streaks off the wall in a wide cone round the normal, biased back along the reflection
-    const cnt = Math.min(SPARKS, opts.sparks || Math.round(84 * pw)), fy = opts.floorY !== undefined ? opts.floorY : (camera ? camera.getWorldPosition(new T.Vector3()).y - 1.62 : end.y - 2);
+    const cnt = Math.min(SPARKS, opts.sparks || Math.round(120 * pw)), fy = opts.floorY !== undefined ? opts.floorY : (camera ? camera.getWorldPosition(new T.Vector3()).y - 1.62 : end.y - 2);
     const refl = d.clone().addScaledVector(n, -2 * d.dot(n)), nn = n.clone(), pd = end.clone().dot(nn);
     const t1 = Math.abs(nn.y) > .9 ? V(1, 0, 0) : V(0, 1, 0); t1.cross(nn).normalize(); const t2 = nn.clone().cross(t1);
     for (let i = 0; i < cnt; i++) {
-      const s = f.sp[f.next++ % SPARKS], a = Math.random() * TAU, spread = Math.pow(Math.random(), .6) * 1.25, sp = (2 + Math.pow(Math.random(), 1.6) * 13) * (.8 + pw * .2);
+      const s = f.sp[f.next++ % SPARKS], a = Math.random() * TAU, spread = Math.pow(Math.random(), .6) * 1.25, sp = (3 + Math.pow(Math.random(), 1.4) * 15) * (.8 + pw * .2);
       s.v.copy(nn).multiplyScalar(Math.cos(spread)).addScaledVector(t1, Math.sin(spread) * Math.cos(a)).addScaledVector(t2, Math.sin(spread) * Math.sin(a)).addScaledVector(refl, .25).normalize().multiplyScalar(sp);
-      s.v.y += 1.5 + Math.random() * 2.5; s.p.copy(end).addScaledVector(nn, .03); s.max = s.life = .35 + Math.random() * Math.random() * 1.5; s.w = .008 + Math.random() * .012; s.b = 0; s.n = nn; s.d = pd; s.fy = fy; s.hot = .6 + Math.random() * .9;
+      s.v.y += 1.5 + Math.random() * 2.5; s.p.copy(end).addScaledVector(nn, .03); s.max = s.life = .5 + Math.random() * Math.random() * 1.6; s.w = .014 + Math.random() * .022; s.b = 0; s.n = nn; s.d = pd; s.fy = fy; s.hot = .6 + Math.random() * .9;
     }
     f.mesh.visible = true;
   }
@@ -429,14 +432,14 @@ function updateFX(dt) {
   const f = FX; if (!f) return;
   for (const sh of f.shots) {
     if (sh.t > 1) continue; sh.t += dt; const t = sh.t, pw = sh.pw;
-    const bu = clamp(1 - t / .2, 0, 1), r = (.016 + .085 * bu * bu) * (.7 + .3 * pw);
+    const bu = clamp(1 - t / .3, 0, 1), r = (.022 + .11 * bu * bu) * (.7 + .3 * pw);
     sh.beam.visible = bu > 0; sh.beam.scale.set(r, r, sh.len); sh.beam.material.uniforms.uA.value = Math.pow(bu, .7) * 1.25; sh.beam.material.uniforms.uT.value = clock;
     const fu = clamp(1 - t / .13, 0, 1), fs = (.55 + (1 - fu) * 1.3) * pw;
     sh.flash.visible = sh.star.visible = fu > 0; sh.flash.scale.set(fs * 1.5, fs * 1.5, 1); sh.star.scale.set(fs * 2.4, fs * 2.4, 1); sh.flash.material.opacity = fu; sh.star.material.opacity = fu * fu;
     const hu = clamp(1 - t / .32, 0, 1), on = sh.hasHit && hu > 0, hs = .5 + (1 - hu) * 1.1;
     sh.hit.visible = sh.hstar.visible = sh.ring.visible = on;
     if (on) { sh.hit.scale.set(hs * 1.6, hs * 1.6, 1); sh.hstar.scale.set(hs * 2.2, hs * 2.2, 1); sh.hit.material.opacity = hu; sh.hstar.material.opacity = hu * hu; const rs = .15 + (1 - hu * hu) * 1.25; sh.ring.scale.set(rs, rs, rs); sh.ring.material.opacity = hu * hu * .8 }
-    if (t > .35) sh.t = 9;
+    if (t > .36) sh.t = 9;
   }
   if (f.light) { if (f.lt > 0) { f.lt = Math.max(0, f.lt - dt / .3); f.light.intensity = 9 * f.lt * f.lt * f.lp } else f.light.intensity = 0 }
   if (!f.mesh.visible) return;
@@ -448,10 +451,10 @@ function updateFX(dt) {
     live++; s.v.y -= 13 * dt; s.v.multiplyScalar(1 - .9 * dt); s.p.addScaledVector(s.v, dt);
     if (s.p.y < s.fy && s.v.y < 0) { s.p.y = s.fy; s.v.y *= -.38; s.v.x *= .6; s.v.z *= .6; s.b++; s.life = Math.min(s.life, .5) }      // skitter on the floor
     if (s.n) { const dd = s.p.dot(s.n) - s.d; if (dd < 0) { s.p.addScaledVector(s.n, -dd); const vn = s.v.dot(s.n); if (vn < 0) s.v.addScaledVector(s.n, -1.5 * vn) } } // and off the wall
-    const sp = s.v.length(), u = s.life / s.max, len = clamp(sp * .028, .02, .3);
+    const sp = s.v.length(), u = s.life / s.max, len = clamp(sp * .034, .05, .42);
     vd.copy(s.v).multiplyScalar(1 / (sp || 1)); f.q.setFromUnitVectors(zAx, vd); sc.set(s.w, s.w, len);
     f.m.compose(z.copy(s.p).addScaledVector(vd, -len * .5), f.q, sc); f.mesh.setMatrixAt(i, f.m);
-    const k = Math.min(1, u * 3) * s.hot; f.mesh.setColorAt(i, f.col.setRGB(3.4 * k, (.7 + 1.7 * u) * k, (.08 + .7 * u * u) * k));
+    const k = Math.min(1, u * 3) * s.hot; f.mesh.setColorAt(i, f.col.setRGB(3.2 * k, (.26 + .7 * u * u) * k, (.02 + .1 * u * u * u) * k));
   }
   f.mesh.instanceMatrix.needsUpdate = true; f.mesh.instanceColor.needsUpdate = true;
   if (!live) f.mesh.visible = false;
@@ -488,14 +491,14 @@ const CRANE_FS = `uniform float uGlow; varying vec3 vView; varying float vHeat;
 #include <fog_pars_fragment>
 void main(){ vec3 n=normalize(cross(dFdx(vView),dFdy(vView))); 
   float l=clamp(.5+.5*dot(n,normalize(vec3(.25,.85,.45))),0.,1.); float rim=pow(1.-abs(n.z),2.);
-  vec3 c=mix(vec3(1.,.34,.03),vec3(1.,.8,.22),l)*(.75+2.1*l*l)+vec3(1.,.9,.6)*smoothstep(.86,1.,l)*1.6+vec3(1.,.5,.1)*rim*.5;
+  vec3 c=mix(vec3(.8,.17,.008),vec3(1.5,.86,.06),l*l)+vec3(1.2,1.,.5)*smoothstep(.9,1.,l)+vec3(.6,.2,.02)*rim;
   gl_FragColor=vec4(c*uGlow*(.85+.3*vHeat),1.);
   #include <fog_fragment>
 }`;
 const TRAIL_VS = `attribute vec3 aInfo; uniform float uTime,uScale; varying float vA;
 void main(){ float age=uTime-aInfo.x, u=clamp(age/aInfo.y,0.,1.); vec3 p=position; p.y-=age*age*.35; p.x+=sin(age*5.+aInfo.z*40.)*.05;
-  vec4 mv=modelViewMatrix*vec4(p,1.); vA=(age<0.||u>=1.)?0.:(1.-u)*(1.-u)*(.6+.4*sin(age*30.+aInfo.z*90.)); gl_PointSize=min(64.,aInfo.z*uScale/max(.3,-mv.z)); gl_Position=projectionMatrix*mv; }`;
-const TRAIL_FS = `varying float vA; void main(){ vec2 d=gl_PointCoord-.5; float r=1.-smoothstep(.0,.5,length(d)); if(vA<=0.004) discard; gl_FragColor=vec4(vec3(2.6,1.5,.3)*r*r*vA,1.); }`;
+  vec4 mv=modelViewMatrix*vec4(p,1.); vA=(age<0.||u>=1.)?0.:(1.-u)*(1.-u)*(.6+.4*sin(age*30.+aInfo.z*90.)); gl_PointSize=clamp(aInfo.z*uScale/max(.3,-mv.z),1.,40.); gl_Position=projectionMatrix*mv; }`;
+const TRAIL_FS = `varying float vA; void main(){ vec2 d=gl_PointCoord-.5; float r=1.-smoothstep(.0,.5,length(d)); if(vA<=0.004) discard; gl_FragColor=vec4(vec3(2.2,.85,.1)*r*r*vA,1.); }`;
 const flocks = [];
 /* opts: {origin:Vector3, targets:()=>[Vector3 | {position}], onHit(target, craneIndex), dir:Vector3, count=90, life=10,
           speed=13, hitRadius=.55, diveRange=9, aimY=0, trail=true, onDone()}  ->  {update(dt), dispose(), alive, count} */
@@ -524,7 +527,7 @@ S.flock = function (o) {
   const HN = 240, hist = [], lead = { p: origin.clone(), v: fdir.clone().multiplyScalar(speed * .8).add(V(0, speed * .25, 0)) };
   for (let i = 0; i < HN; i++) hist.push(origin.clone()); let hi = 0, hAcc = 0;
   const HDT = 1 / 30, cr = [];
-  for (let i = 0; i < N; i++) cr.push({ st: 0, delay: (i / N) * Math.min(2.2, N * .022) + Math.random() * .08, lag: .1 + Math.random() * .25, p: origin.clone(), v: V(), ph: Math.random() * TAU, rad: .12 + Math.random() * .75, spin: (2.2 + Math.random() * 2.4) * (Math.random() < .5 ? -1 : 1), s: 0, size: .75 + Math.random() * .6, tg: null, age: 0, dead: 0 });
+  for (let i = 0; i < N; i++) cr.push({ st: 0, delay: (i / N) * Math.min(2.6, N * .028) + Math.random() * .08, lag: .1 + Math.random() * .3, p: origin.clone(), v: V(), ph: Math.random() * TAU, rad: .2 + Math.random() * 1.0, spin: (2.2 + Math.random() * 2.4) * (Math.random() < .5 ? -1 : 1), s: 0, size: 1.15 + Math.random() * .85, tg: null, age: 0, dead: 0 });
   let time = 0, alive = true, tdirty = false, manual = false, remaining = N, flutterT = 0;
   const m = new T.Matrix4(), q = new T.Quaternion(), sc = V(), zAx = V(0, 0, 1), a = V(), b = V(), c = V(), up = V(0, 1, 0), tpv = V(), side = V(), upv = V();
   const tpos3 = t => { const tp = t.isVector3 ? t : (t.position || t); return tpv.set(tp.x, tp.y + aimY, tp.z) };
@@ -540,7 +543,7 @@ S.flock = function (o) {
   };
   function step(dt) {
     if (!alive) return; dt = Math.min(dt, .05); time += dt; mat.uniforms.uTime.value = time;
-    if (trail) { trail.material.uniforms.uTime.value = time; if (renderer) trail.material.uniforms.uScale.value = renderer.domElement.height * .5 }
+    if (trail) { trail.material.uniforms.uTime.value = time; if (renderer) trail.material.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan((camera && camera.fov ? camera.fov : 75) * Math.PI / 360) }
     const tl = (o.targets && o.targets()) || [], ending = time > life;
     // leader: steer at the nearest target, otherwise loop lazily ahead of the origin
     let best = null, bd = 1e9; for (const t of tl) { const d = tpos3(t).distanceToSquared(lead.p); if (d < bd) { bd = d; best = t } }
@@ -555,10 +558,10 @@ S.flock = function (o) {
     remaining = 0;
     for (let i = 0; i < N; i++) {
       const k = cr[i]; if (k.st === 3) continue; remaining++;
-      if (k.st === 0) { if (time < k.delay) continue; k.st = 1; k.p.copy(origin); k.v.copy(fdir).multiplyScalar(speed * .5).add(V((Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3)); emit(k.p, 26, .6, .1) }
+      if (k.st === 0) { if (time < k.delay) continue; k.st = 1; k.p.copy(origin); k.v.copy(fdir).multiplyScalar(speed * .5).add(V((Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3)); emit(k.p, .09, .6, .1) }
       k.age += dt; k.s = Math.min(1, k.s + dt * 3.5);
       if (k.st === 1) {
-        const ago = Math.max(0, Math.min(time - k.delay, k.delay * .55 + k.lag));
+        const ago = Math.max(0, Math.min(time - k.delay, k.delay * .75 + k.lag));
         hAt(ago, a); hAt(ago + .1, b); c.subVectors(a, b); if (c.lengthSq() < 1e-6) c.copy(fdir); c.normalize();
         side.crossVectors(c, up); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); upv.crossVectors(side, c);
         const an = k.ph + time * k.spin, rr = k.rad * (.5 + .5 * Math.min(1, k.age * .8));
@@ -568,7 +571,7 @@ S.flock = function (o) {
         if (!ending && tl.length && k.age > .55) { // peel off and dive when something is in range
           let bt = null, bb = diveR * diveR; const off = (i * 7) % tl.length;
           for (let j = 0; j < tl.length; j++) { const t = tl[(j + off) % tl.length], d = tpos3(t).distanceToSquared(k.p) * (j === 0 ? .55 : 1); if (d < bb) { bb = d; bt = t } }
-          if (bt && Math.random() < dt * 3.5) { k.st = 2; k.tg = bt; k.dive = 0 }
+          if (bt && Math.random() < dt * (o.diveRate || 1.3)) { k.st = 2; k.tg = bt; k.dive = 0 }
         }
         if (ending) { k.v.y += 9 * dt; k.dead += dt; k.s = Math.max(0, 1 - k.dead * 1.4); if (k.s <= 0) { k.st = 3; mesh.setMatrixAt(i, zero); continue } }
       } else if (k.st === 2) {
@@ -576,16 +579,16 @@ S.flock = function (o) {
         else {
           k.dive += dt; a.copy(tpos3(k.tg)); b.subVectors(a, k.p); const dist = b.length();
           if (dist < hitR + speed * 1.9 * dt) {
-            for (let j = 0; j < 7; j++) emit(a, 30 + Math.random() * 30, .35 + Math.random() * .5, .5);
+            for (let j = 0; j < 7; j++) emit(a, .1 + Math.random() * .14, .35 + Math.random() * .5, .5);
             k.st = 3; mesh.setMatrixAt(i, zero); const tg = k.tg; k.tg = null; if (o.onHit) o.onHit(tg, i); if (Math.random() < .35) play('craneHit'); continue;
           }
           b.multiplyScalar(speed * 1.9 / dist); k.v.lerp(b, 1 - Math.exp(-dt * (5 + k.dive * 14)));
         }
       }
       // light separation keeps the ribbon from collapsing into a point
-      for (let j = (i * 13) % N, n = 0; n < 6; n++, j = (j + 17) % N) { const k2 = cr[j]; if (k2 === k || k2.st === 0 || k2.st === 3) continue; a.subVectors(k.p, k2.p); const d2 = a.lengthSq(); if (d2 < .2 && d2 > 1e-6) k.v.addScaledVector(a, dt * 5 / d2 * .12) }
+      for (let j = (i * 13) % N, n = 0; n < 6; n++, j = (j + 17) % N) { const k2 = cr[j]; if (k2 === k || k2.st === 0 || k2.st === 3) continue; a.subVectors(k.p, k2.p); const d2 = a.lengthSq(); if (d2 < .5 && d2 > 1e-6) k.v.addScaledVector(a, dt * 1.2 / d2) }
       k.p.addScaledVector(k.v, dt);
-      if (Math.random() < dt * (k.st === 2 ? 26 : 9)) emit(k.p, 9 + Math.random() * 16, .5 + Math.random() * .9, .12);
+      if (Math.random() < dt * (k.st === 2 ? 22 : 8)) emit(k.p, .035 + Math.random() * .06, .5 + Math.random() * .9, .15);
       // orient along velocity with a bank into the turn
       a.copy(k.v).normalize(); q.setFromUnitVectors(zAx, a); const s = k.size * k.s; sc.set(s, s, s); m.compose(k.p, q, sc); mesh.setMatrixAt(i, m);
       seed[i * 3 + 2] = k.st === 2 ? .25 : 1;
@@ -633,20 +636,20 @@ S.hologram = function (kind, opts) {
     [l, f].forEach(x => { x.matrixAutoUpdate = false; x.matrix.copy(o.matrixWorld); x.frustumCulled = false; x.renderOrder = 30; spin.add(x) });
     box.union(new T.Box3().setFromObject(o));
   });
-  const size = box.getSize(V()), cen = box.getCenter(V()), k = (opts.size || .34) / Math.max(size.x, size.y, size.z, 1e-3);
+  const size = box.getSize(V()), cen = box.getCenter(V()), k = (opts.size || .46) / Math.max(size.x, size.y, size.z, 1e-3);
   const inner = new T.Group(); while (spin.children.length) inner.add(spin.children[0]); inner.position.copy(cen).multiplyScalar(-k); inner.scale.setScalar(k); spin.add(inner);
   const hh = size.y * k;
   // projector: a ring and a soft cone of light under the model
   const ringM = new T.MeshBasicMaterial({ color: new T.Color(CYAN[0], CYAN[1], CYAN[2]), transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, fog: false, side: T.DoubleSide });
-  const ring = new T.Mesh(new T.RingGeometry(.15, .165, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = -hh / 2 - .05; ring.renderOrder = 29; root.add(ring);
-  const ring2 = new T.Mesh(new T.RingGeometry(.09, .096, 32), ringM); ring2.rotation.x = -Math.PI / 2; ring2.position.y = ring.position.y; ring2.renderOrder = 29; root.add(ring2);
+  const ring = new T.Mesh(new T.RingGeometry(.2, .215, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = -hh / 2 - .05; ring.renderOrder = 29; root.add(ring);
+  const ring2 = new T.Mesh(new T.RingGeometry(.12, .127, 32), ringM); ring2.rotation.x = -Math.PI / 2; ring2.position.y = ring.position.y; ring2.renderOrder = 29; root.add(ring2);
   const coneM = new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, fog: false, uniforms: { uA: uni.uA },
     vertexShader: 'varying float vH;void main(){vH=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uA;varying float vH;void main(){gl_FragColor=vec4(vec3(.1,.9,1.2)*pow(1.-vH,2.)*.35*uA,1.);}' });
-  const cone = new T.Mesh(new T.CylinderGeometry(.24, .15, hh + .12, 24, 1, true), coneM); cone.position.y = ring.position.y + (hh + .12) / 2; cone.renderOrder = 28; root.add(cone);
-  const at = opts.at || [0, -.06, -.8], to = opts.to || (String(kind).toLowerCase() === 'shark' ? S.SHARK_VM.pos : null);
+  const cone = new T.Mesh(new T.CylinderGeometry(.3, .2, hh + .12, 24, 1, true), coneM); cone.position.y = ring.position.y + (hh + .12) / 2; cone.renderOrder = 28; root.add(cone);
+  const at = opts.at || [0, -.03, -.72], to = opts.to || (String(kind).toLowerCase() === 'shark' ? S.SHARK_VM.pos : null);
   scene.add(root);
   const h = { root, t: 0, dur, kind, done: false,
-    cancel() { if (h.done) return; h.done = true; scene.remove(root); geos.forEach(g => g.dispose()); [lineM, fillM, ringM, coneM].forEach(m => m.dispose()); ring.geometry.dispose(); ring2.geometry.dispose(); cone.geometry.dispose(); const i = holos.indexOf(h); if (i >= 0) holos.splice(i, 1) },
+    cancel() { if (h.done) return; h.done = true; scene.remove(root); if (!opts.object) src.traverse(o => { if (o.geometry && o.geometry !== TEX.crane) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose() }); geos.forEach(g => g.dispose()); [lineM, fillM, ringM, coneM].forEach(m => m.dispose()); ring.geometry.dispose(); ring2.geometry.dispose(); cone.geometry.dispose(); const i = holos.indexOf(h); if (i >= 0) holos.splice(i, 1) },
     step(dt) {
       h.t += dt; const u = h.t / dur, pos = V(at[0], at[1], at[2]); let s = 1, alpha = 1;
       const build = smooth(u / .55); uni.uReveal.value = build * 1.15; uni.uT.value = h.t;
@@ -662,12 +665,16 @@ S.hologram = function (kind, opts) {
   return h;
 };
 
+/* Tear everything down (level change / returning to title). Shark groups made with makeShark are the game's to remove. */
+S.dispose = function () {
+  S.closeCard(true); flocks.slice().forEach(f => f.dispose()); holos.slice().forEach(h => h.cancel());
+  if (FX) { [FX.mesh, FX.light].concat(...FX.shots.map(s => [s.beam, s.ring, s.flash, s.star, s.hit, s.hstar])).forEach(o => { if (!o) return; scene.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() }); FX = null }
+};
 S.update = function (dt) {
   dt = Math.min(dt || 0, .1); clock += dt;
   updateFX(dt);
   for (let i = flocks.length - 1; i >= 0; i--) flocks[i]._auto(dt);
   for (let i = holos.length - 1; i >= 0; i--) holos[i].step(dt);
-  if (S._cardManual === false) { /* card runs on its own rAF */ }
 };
 
 // ------------------------------------------------------------------ WRITING CARD (DOM + canvas)
@@ -742,7 +749,7 @@ S.openCard = function (o) {
   o = o || {};
   const vw = innerWidth, vh = innerHeight, W = Math.round(clamp(Math.min(vw * .46, vh * 1.0), 280, 820)), H = Math.round(W * .44), dpr = Math.min(2, window.devicePixelRatio || 1);
   const root = el('div', 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:' + (o.zIndex || 40), o.parent || document.body); root.id = 'scrawl-card';
-  const flash = el('div', 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;background:radial-gradient(ellipse at 50% 68%,rgba(190,250,255,.95),rgba(60,210,255,.4) 34%,rgba(0,150,255,0) 70%)', root);
+  const flash = el('div', 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;background:radial-gradient(ellipse at 50% 68%,rgba(215,252,255,1),rgba(60,210,255,.55) 38%,rgba(0,150,255,0) 78%)', root);
   const fx = el('canvas', 'position:absolute;left:0;top:0;width:100%;height:100%', root); fx.width = vw; fx.height = vh;
   const wrap = el('div', 'position:absolute;left:50%;bottom:' + Math.round(vh * .07) + 'px;width:' + W + 'px;height:' + H + 'px;margin-left:' + (-W / 2) + 'px;will-change:transform;transform:translateY(200vh)', root);
   const cvCss = 'position:absolute;left:0;top:0;width:100%;height:100%';
@@ -881,13 +888,13 @@ S.cardTick = function (dt) {
     const p = clamp(c.mt / .62, 0, 1), D = c.dis, px = c.paper.getContext('2d'); px.setTransform(1, 0, 0, 1, 0, 0);
     for (let i = 0; i < D.th.length; i++) {
       if (D.gone[i]) continue; const t = D.th[i], cx = (i % D.cols) * D.cs, cy = Math.floor(i / D.cols) * D.cs;
-      if (t < p) { D.gone[i] = 1; px.clearRect(cx, cy, D.cs, D.cs); if (Math.random() < .3) { const s = cardToScreen((cx + D.cs / 2) / c.dpr, (cy + D.cs / 2) / c.dpr); c.parts.push({ x: s[0], y: s[1], vx: (Math.random() - .5) * 240, vy: -60 - Math.random() * 260, life: .45 + Math.random() * .55, max: 1, s: 2 + Math.random() * 4 }) } }
+      if (t < p) { D.gone[i] = 1; px.clearRect(cx, cy, D.cs, D.cs); if (Math.random() < .11) { const s = cardToScreen((cx + D.cs / 2) / c.dpr, (cy + D.cs / 2) / c.dpr); c.parts.push({ x: s[0], y: s[1], vx: (Math.random() - .5) * 240, vy: -60 - Math.random() * 260, life: .45 + Math.random() * .55, max: 1, s: 2 + Math.random() * 4 }) } }
       else if (t < p + .07 && !D.hot[i]) { D.hot[i] = 1; px.globalCompositeOperation = 'source-atop'; px.fillStyle = 'rgba(90,235,255,.82)'; px.fillRect(cx, cy, D.cs, D.cs); px.globalCompositeOperation = 'source-over' }
     }
     if (!c.holoStarted && c.mt > .3) { c.holoStarted = true; const o = c.o, kind = c.kind, word = c.wordDone; if (o.hologram === false) { if (o.onDone) o.onDone(kind, word) } else S.hologram(kind, { onDone: () => o.onDone && o.onDone(kind, word), to: o.to }) }
     if (c.mt > .62) { c.wrap.style.display = 'none' }
   }
-  c.flashA *= Math.exp(-dt * 6.5); c.flash.style.opacity = c.flashA < .01 ? '0' : c.flashA.toFixed(3);
+  c.flashA *= Math.exp(-dt * 5); c.flash.style.opacity = c.flashA < .01 ? '0' : c.flashA.toFixed(3);
   const f = c.fxc;
   if (c.parts.length || c.fxDirty) {
     f.clearRect(0, 0, c.fx.width, c.fx.height); f.globalCompositeOperation = 'lighter'; c.fxDirty = c.parts.length > 0;
@@ -903,10 +910,10 @@ function cardSubmit() {
   try { res = o.onSubmit ? o.onSubmit(word) : false } catch (e) { console.error(e) }
   if (!C || C !== c) return;
   if (res) {
-    c.kind = typeof res === 'string' ? res : (res && res.kind) || word.toLowerCase(); c.wordDone = word; c.mode = 'accept'; c.mt = 0; c.flashA = .9;
+    c.kind = typeof res === 'string' ? res : (res && res.kind) || word.toLowerCase(); c.wordDone = word; c.mode = 'accept'; c.mt = 0; c.flashA = 1;
     removeEventListener('keydown', c.key, true); removeEventListener('keypress', c.key, true);
     const px = c.paper.getContext('2d'); px.setTransform(1, 0, 0, 1, 0, 0); px.drawImage(c.ink, 0, 0); c.ix.setTransform(1, 0, 0, 1, 0, 0); c.ix.clearRect(0, 0, c.ink.width, c.ink.height); c.paper.style.filter = 'drop-shadow(0 0 ' + Math.round(c.H * .12) + 'px rgba(60,220,255,.8))';
-    const cs = Math.max(5, Math.round(c.H * c.dpr / 26)), cols = Math.ceil(c.paper.width / cs), rows = Math.ceil(c.paper.height / cs), th = new Float32Array(cols * rows);
+    const cs = Math.max(3, Math.round(c.H * c.dpr / 46)), cols = Math.ceil(c.paper.width / cs), rows = Math.ceil(c.paper.height / cs), th = new Float32Array(cols * rows);
     for (let i = 0; i < th.length; i++) { const ry = Math.floor(i / cols) / rows, rx = (i % cols) / cols; th[i] = Math.random() * .42 + .5 * (1 - ry) + .08 * Math.abs(rx - .5) }
     c.dis = { cs, cols, th, gone: new Uint8Array(th.length), hot: new Uint8Array(th.length) }; c.rotv += 40; c.yv -= 260; play('accept');
   } else { c.mode = 'fizzle'; c.mt = 0; c.xv += 620; c.rotv += (Math.random() < .5 ? -1 : 1) * 190; c.pvx += 900; c.pvy -= 700; play('fizzle') }
@@ -930,6 +937,7 @@ S.sfx = function (name, ctx, dest, opts) {
   const env = (p, pts) => { p.cancelScheduledValues(t0); p.setValueAtTime(pts[0][1], t0 + pts[0][0]); for (let i = 1; i < pts.length; i++) (pts[i][2] ? p.exponentialRampToValueAtTime(Math.max(1e-4, pts[i][1]), t0 + pts[i][0]) : p.linearRampToValueAtTime(pts[i][1], t0 + pts[i][0])) };
   const pan = v => { if (!ctx.createStereoPanner) return gain(1); const p = ctx.createStereoPanner(); p.pan.value = v; return p };
   let dur = 1; const R = Math.random;
+  out.gain.value = ({ sharkFire: .42, cardFlick: .16, penScratch: 2, penStrike: 1.4, flutter: 3.2, craneHit: 1.3, accept: .7, hologram: .75 })[name] || 1;   // level-matched so nothing clips at gain 1
   switch (name) {
     case 'sharkFire': { // sub thump + driven body + crack, then a long plasma sizzle
       dur = 1.7; const sub = osc('sine', 118), sg = gain(0); env(sub.frequency, [[0, 118], [.09, 52, 1], [.5, 30, 1]]); env(sg.gain, [[0, 0], [.004, 1.15 * G], [.16, .7 * G], [.62, 0]]); chain(sub, sg, out);
