@@ -24,3 +24,8 @@
 | `assets/tex/concrete_pavement_{diff,nor,arm}.jpg` (sidewalk and plaza pavers) | [Poly Haven: Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | CC0 |
 | `assets/tex/concrete_floor_03_{diff,nor,arm}.jpg` (kerb stones) | [Poly Haven: Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03) | CC0 |
 | `assets/tex/snow_03_{diff,nor,arm}.jpg` (snow cover, trampled snow and slush) | [Poly Haven: Snow 03](https://polyhaven.com/a/snow_03) | CC0 |
+
+### Underground (js/station.js)
+| Asset | Source | License |
+|---|---|---|
+| `assets/station/old_mosaic_floor_*`, `dirty_tiles_*`, `painted_metal_shutter_*` | [Poly Haven](https://polyhaven.com) | CC0 |
