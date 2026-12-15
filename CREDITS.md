@@ -23,5 +23,4 @@
 | `assets/tex/asphalt_02_{diff,nor,arm}.jpg` (road asphalt; already listed above) | [Poly Haven: Asphalt 02](https://polyhaven.com/a/asphalt_02) | CC0 |
 | `assets/tex/concrete_pavement_{diff,nor,arm}.jpg` (sidewalk and plaza pavers) | [Poly Haven: Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | CC0 |
 | `assets/tex/concrete_floor_03_{diff,nor,arm}.jpg` (kerb stones) | [Poly Haven: Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03) | CC0 |
-| `assets/tex/snow_03_{diff,nor,arm}.jpg` (trampled, dirty snow and slush) | [Poly Haven: Snow 03](https://polyhaven.com/a/snow_03) | CC0 |
-| `assets/tex/snow_02_{diff,nor}.jpg` (fresh snow; already listed above) | [Poly Haven: Snow 02](https://polyhaven.com/a/snow_02) | CC0 |
+| `assets/tex/snow_03_{diff,nor,arm}.jpg` (snow cover, trampled snow and slush) | [Poly Haven: Snow 03](https://polyhaven.com/a/snow_03) | CC0 |

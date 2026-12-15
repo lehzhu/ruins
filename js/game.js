@@ -316,24 +316,19 @@ function ribbon(pts, w, y, off) {
 
 function buildStreets(dist, TX) {
   // ground: snow
-  const gm = triMat(TX.snow, { scale: .35, snow: 0, rough: .95, env: .25, nstr: .6, tint: 0x8e94a6 });
+  const gm = Ground.material('snow');
   const ground = new T.Mesh(new T.PlaneGeometry(9000, 9000), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  // roads: asphalt with snow drifting in from the kerbs and tyre ruts
-  const rm = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: .5 });
-  rm.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tD: { value: TX.asph.d }, tA: { value: TX.asph.a }, tS: { value: TX.snow.d } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEdge;varying float vE;varying vec3 vWP;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvE=aEdge;vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tD,tA,tS;varying float vE;varying vec3 vWP;float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}')
-      .replace('#include <map_fragment>', `vec2 ruv=vWP.xz*.28;vec3 ra=pow(texture2D(tD,ruv).rgb,vec3(2.2));vec3 rarm=texture2D(tA,ruv).rgb;vec3 rs=pow(texture2D(tS,vWP.xz*.4).rgb,vec3(2.2));
-      float nn=rn(vWP.xz*.5)*.6+rn(vWP.xz*2.1)*.4;
-      float rut=smoothstep(.25,0.,abs(fract(vE/3.3)-.5)-.12);
-      float sn=clamp(smoothstep(2.4,.2,vE)+ (nn-.55)*.9 - rut*.35,0.,1.);
-      diffuseColor.rgb*=mix(ra*.85,rs*1.05,sn);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(rarm.g*.75,.25,rn(vWP.xz*.9)*.6),.75,sn);');
-  };
-  dist.roads.forEach(r => { const w = Math.max(6, r.l * 3.3); const m = new T.Mesh(ribbon(r.pts, w, .02), rm); m.receiveShadow = true; scene.add(m);
-    const sw = triMat(TX.conc, { scale: .6, snow: .9, rough: .9, tint: 0x9a9892 });
-    [-1, 1].forEach(s => { const sm = new T.Mesh(ribbon(r.pts, 3, .14, s * (w / 2 + 1.5)), sw); sm.receiveShadow = true; scene.add(sm) });
+  // roads: wet asphalt with tyre ruts + kerbed sidewalks (js/ground.js)
+  // sidewalks stop where they would cross another road's carriageway
+  const RSEG = []; dist.roads.forEach((r, ri) => { const hw = Math.max(6, r.l * 3.3) / 2; for (let i = 1; i < r.pts.length; i++) RSEG.push([r.pts[i - 1], r.pts[i], hw, ri]) });
+  const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L, 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) };
+  function sidewalkRuns(pts, ri, off) { const D = []; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L)); for (let k = i === 1 ? 0 : 1; k <= n; k++) D.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]) }
+    const runs = []; let cur = [];
+    D.forEach((p, i) => { const q = D[Math.min(D.length - 1, i + 1)], o = D[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; const sx = p[0] - dz / l * off, sz = p[1] + dx / l * off;
+      const inRoad = RSEG.some(([a, b, hw, rj]) => rj !== ri && segD(sx, sz, a, b) < hw + 1.6); if (inRoad) { if (cur.length > 2) runs.push(cur); cur = [] } else cur.push(p) });
+    if (cur.length > 2) runs.push(cur); return runs }
+  dist.roads.forEach((r, ri) => { const w = Math.max(6, r.l * 3.3); const m = new T.Mesh(Ground.ribbon(r.pts, w, { y: .02 + ri * .002 }), Ground.material('road')); m.receiveShadow = true; scene.add(m);
+    [-1, 1].forEach(s => sidewalkRuns(r.pts, ri, s * (w / 2 + 1.5)).forEach(run => { const sm = new T.Mesh(Ground.ribbon(run, 3, { offset: s * (w / 2 + 1.5), kerb: .15, side: s, y: .02 + ri * .002, back: true }), [Ground.material('sidewalk'), Ground.material('curb')]); sm.receiveShadow = true; scene.add(sm) }));
     // lamps along the road
     let acc = 0; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
       for (let t = 0; t < L; t += 2) { acc += 2; if (acc > 30) { acc = 0; const s = SPOTS.lamps.length % 2 ? 1 : -1; const px = a[0] + dx * t - dz * s * (w / 2 + .8), pz = a[1] + dz * t + dx * s * (w / 2 + .8);
@@ -406,7 +401,7 @@ function placeSigns(dist) {
     const txt = SIGNT[(i * 7) % SIGNT.length], col = SIGNC[i % SIGNC.length], vert = txt.length <= 2 || /[^\x00-\x7F]/.test(txt) && i % 2;
     const mat = new T.MeshBasicMaterial({ map: signTex(txt, col, vert), toneMapped: false, side: T.DoubleSide, color: new T.Color(2.2, 2.2, 2.2) });
     const m = new T.Mesh(new T.PlaneGeometry(vert ? 1.3 : Math.min(6, 1.2 + txt.length * .55), vert ? 4.6 : 1.4), mat);
-    const ox = best.x + .5 + best.nx * .56, oz = best.z + .5 + best.nz * .56; m.position.set(ox, vert ? 5.6 : 3.5, oz); m.lookAt(ox + best.nx, m.position.y, oz + best.nz);
+    const ox = best.x + .5 + best.nx * .8, oz = best.z + .5 + best.nz * .8; m.position.set(ox, vert ? 5.6 : 3.5, oz); m.lookAt(ox + best.nx, m.position.y, oz + best.nz);
     if (vert) { m.position.x += best.nx * .9; m.position.z += best.nz * .9; m.rotation.y += Math.PI / 2 }
     scene.add(m);
     const sp = new T.Mesh(new T.PlaneGeometry(7, 7), new T.MeshBasicMaterial({ map: splashTex, color: new T.Color(col).multiplyScalar(.35), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
@@ -996,11 +991,11 @@ const FX = (() => {
 })();
 const MARKS = []; const markM = new T.MeshBasicMaterial({ color: 0x0a0806, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 function impact(p, h) { const vx = h.g ? null : VOX.get(key(h.x, h.y, h.z)); const kind = h.g ? 'ground' : !vx ? 'concrete' : ['brick', 'concrete', 'glass', 'snow', 'metal'][vx.t] || 'concrete';
-  FX.impact(p, h.n, kind); if (kind !== 'ground' && kind !== 'snow') chip(p, kind === 'brick' ? 0x6a4034 : 0x8a8070, 2, .6);
+  FX.impact(p, h.n, kind); if (h.g) Ground.stamp(p.x, p.z, 'hit', .12, Math.random() * 6.28); if (kind !== 'ground' && kind !== 'snow') chip(p, kind === 'brick' ? 0x6a4034 : 0x8a8070, 2, .6);
   if (MARKS.length > 80) scene.remove(MARKS.shift()); const m = FX.hole(p, h.n); m.userData.k = key(h.x, h.y, h.z); scene.add(m); MARKS.push(m); AU.ric && AU.ric(p) }
 const PUFF = []; const puffMat = new T.SpriteMaterial({ color: 0x7a0a0a, transparent: true, depthWrite: false, opacity: .8 });
 function puff(p, s) { let d = PUFF.find(d => d.l <= 0); if (!d) { if (PUFF.length > 30) return; d = { s: new T.Sprite(puffMat.clone()) }; d.s.material.map = flakeTex; scene.add(d.s); PUFF.push(d) } d.l = .45; d.s.position.copy(p); d.s.scale.setScalar(.3 * s); d.g = 1.6 * s; d.s.visible = true }
-function blood(p) { chip(p, 0x3a0606, 7, .35) }
+function blood(p) { chip(p, 0x3a0606, 7, .35); if (Math.random() < .5) Ground.stamp(p.x + rnd(-.6, .6), p.z + rnd(-.6, .6), 'blood', .2 + Math.random() * .2, Math.random() * 6.28) }
 function hitmark(kill) { const h = $('hit'); h.className = 'hud' + (kill ? ' kill' : ''); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 140) }
 const WEAP = new Set(['gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
 function primary() { const it = P.sel >= 0 && P.inv[P.sel]; if (it && WEAP.has(it.def.b)) { if (!(it.cd > 0)) useItem() } else if (P.sel < 0) fire() }
@@ -1065,7 +1060,7 @@ function useItem() {
 }
 let swingT = 0; function swing() { swingT = .25; AU.ctx && AU.noise(AU.out, AU.ctx.currentTime, .18, 2200, 400, 1.5, .25, 'bandpass') }
 function ring(p, c) { const m = new T.Mesh(new T.RingGeometry(.5, 1, 48), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(2), transparent: true, side: T.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y + .5, p.z); scene.add(m); let s = 1; const iv = setInterval(() => { s += 1.4; m.scale.setScalar(s); m.material.opacity = 1 - s / 22; if (s > 22) { clearInterval(iv); scene.remove(m) } }, 16) }
-function explode(p, r, dmg) { ZED.forEach(z => { if (!z.dead && z.G.position.distanceTo(p) < r + 2.5) damage({ e: z, k: 'z', head: 0 }, dmg * 3) }); dust(p, r * .6); blast(p, r); chip(p, 0xff7a2a, 24); noise(p, 70); AU.boom(1, p); burn(p, 1.2); const pd = P.p.distanceTo(p); shake(clamp(1.2 - pd / 30, .1, 1));
+function explode(p, r, dmg) { ZED.forEach(z => { if (!z.dead && z.G.position.distanceTo(p) < r + 2.5) damage({ e: z, k: 'z', head: 0 }, dmg * 3) }); dust(p, r * .6); blast(p, r); Ground.stamp(p.x, p.z, 'scorch', r * .9, Math.random() * 6.28); chip(p, 0xff7a2a, 24); noise(p, 70); AU.boom(1, p); burn(p, 1.2); const pd = P.p.distanceTo(p); shake(clamp(1.2 - pd / 30, .1, 1));
   drones.forEach(e => { if (!e.dead && e.g.position.distanceTo(p) < r + 2) { e.hp -= dmg; if (e.hp <= 0) killDrone(e) } }); rivals.forEach(e => { if (!e.dead && e.G.position.distanceTo(p) < r + 1.5) { e.hp -= dmg; if (e.hp <= 0) killRival(e) } });
   if (pd < r + 1) hurt(Math.round(dmg * 8 * (1 - pd / (r + 1))), 'Caught in your own blast.', p) }
 function burn(p, life) { const l = DYN.find(l => !l.intensity) || DYN[0]; l.position.copy(p).add(V(0, .6, 0)); l.life = life || 20; l.intensity = 2.2; chip(p, 0xff7a2a, 8) }
@@ -1137,10 +1132,11 @@ function update(dt) {
   const dc = Math.hypot(p.x, p.z); if (dc > RMAX) { p.x *= RMAX / dc; p.z *= RMAX / dc }
   // camera: bob, recoil, shake
   const moving = P.gr && wish.lengthSq() > 0; bob += dt * (moving ? (run ? 13 : 9) : 0);
-  P.stepT -= dt * (moving ? (run ? 1.6 : 1) : 0); if (moving && P.stepT <= 0) { P.stepT = .42; AU.step(true) }
+  P.stepT -= dt * (moving ? (run ? 1.6 : 1) : 0); if (moving && P.stepT <= 0) { P.stepT = .42; AU.step(true); P.foot = -(P.foot || 1); const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); Ground.stamp(P.p.x + cy * P.foot * .11, P.p.z - sy * P.foot * .11, 'foot', .18, Math.atan2(-sy, -cy) + P.foot * .12) }
   shakeA = Math.max(0, shakeA - dt * 1.8); const sh = shakeA * shakeA;
   cam.position.set(p.x + rnd(-1, 1) * sh * .08, p.y + 1.62 + (moving ? Math.sin(bob) * .045 : 0) + rnd(-1, 1) * sh * .08, p.z);
-  recoilK *= Math.exp(-dt * 9); FX.update(dt);
+  recoilK *= Math.exp(-dt * 9); FX.update(dt); Ground.update(dt, P.p);
+  for (const z of ZED) { if (z.dead) continue; const zp = z.G.position; if (z.lp) { z.fd = (z.fd || 0) + Math.hypot(zp.x - z.lp.x, zp.z - z.lp.z); if (z.fd > .7 && zp.y < .3) { z.fd = 0; z.ft = -(z.ft || 1); const a = Math.atan2(zp.x - z.lp.x, zp.z - z.lp.z); Ground.stamp(zp.x + Math.cos(a) * z.ft * .12, zp.z - Math.sin(a) * z.ft * .12, 'foot', z.brute ? .24 : .18, a) } z.lp.copy(zp) } else z.lp = zp.clone() }
   P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
   gun.visible = P.sel < 0; $('cross').style.opacity = 1 - P.adsK;
   const bw = 1 - .8 * P.adsK; VM.position.set((moving ? Math.cos(bob * .5) * .012 : 0) * bw - .24 * P.adsK, (moving ? -Math.abs(Math.sin(bob * .5)) * .015 : Math.sin(tt * 1.5) * .003) * bw + .07 * P.adsK, recoilK * .6);
@@ -1280,6 +1276,7 @@ async function boot() {
   resize(); applyGfx(); state = 'loading'; requestAnimationFrame(frame);
   const env = new Promise(res => { LOAD.total++; tl.load(AURL('assets/hdr/modern_buildings_night_1k_rgbe.png'), h => { h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
+  const GRP = Ground.init({ renderer: R, scene, THREE: T, aurl: AURL, worldRadius: 128 });
   const distP = fetch('data/district.json').then(r => r.json());
   const phIds = [...new Set(Object.values(PHW))];
   const phP = Promise.all(phIds.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props/${id}.glb`), g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); PHM[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
@@ -1287,7 +1284,7 @@ async function boot() {
   const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(AURL(`assets/people/scavenger-${k}.glb`), g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const libP = Promise.all(['nouns-01', 'nouns-02', 'nouns-03', 'nouns-04', 'nouns-05', 'nouns-06', 'nouns-07', 'nouns-08', 'nouns-09', 'nouns-10', 'weapons'].map(f => fetch(`data/assets/${f}.json`).then(r => r.json()).catch(() => [])));
   await MeshoptDecoder.ready;
-  const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP, phP, lodP]);
+  const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP, phP, lodP, GRP]);
   const TX = { brick: tx[0], conc: tx[1], snow: tx[2], asph: tx[3], metal: tx[4] };
   lib.flat().forEach(a => { if (a && a.word && !LIB.has(a.word)) LIB.set(a.word, a) });
   MATS = [ARCH.wallify(triMat(TX.brick, { scale: .55, snow: 1 })), ARCH.wallify(triMat(TX.conc, { scale: .45, snow: 1, nstr: .8 })), glassMat(), triMat(TX.snow, { scale: .4, snow: 0, rough: .9, nstr: .5 }), triMat(TX.metal, { scale: .5, snow: .8, metal: 1, rough: 1 })];
@@ -1299,6 +1296,7 @@ async function boot() {
   if (PHM.sidearm) { const sp = PHM.sidearm.clone(true); sp.rotation.y = Math.PI / 2; const wrap = new T.Group(); wrap.add(sp); fitTo(wrap, .2); const bb = new T.Box3().setFromObject(wrap); wrap.position.set(-(bb.min.x + bb.max.x) / 2, .03 - (bb.min.y + bb.max.y) / 2, -.05 - (bb.min.z + bb.max.z) / 2);
     gun.children.forEach(c => { if (c.isMesh) c.visible = false }); { wrap.updateMatrixWorld(true); const lb = new T.Box3().setFromObject(wrap); MZ = V((lb.min.x + lb.max.x) / 2, lb.max.y - .022, lb.min.z - .01); FX.attach(gun, MZ) }
     wrap.traverse(o => { if (o.isMesh) { o.renderOrder = 10; o.material.envMapIntensity = .15; o.material.color.multiplyScalar(.6) } }); gun.add(wrap) }
+  if (ENVT) Ground.setEnvMap(ENVT);
   await loadSkyline(); scene.traverse(o => { if (o.isLight) o.layers.enable(FAR) });
   envAll();
   prog('Ready.'); $('loadbar').style.width = '100%';

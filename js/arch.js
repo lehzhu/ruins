@@ -32,7 +32,7 @@ window.ARCH = (function () {
     const mat = bd.mat || '', kind = String(bd.kind || '').toLowerCase();
     let n;
     if (bd.levels > 0) n = Math.round(bd.levels);
-    else { n = Math.max(1, Math.round(((bd.h || 10) - 1) / 4)); if (!o.infill && bd.h >= 13 && bd.h <= 15) n = pk([2, 3, 3, 3, 4], r(1)) }
+    else { n = Math.max(1, Math.round(((bd.h || 10) - 1) / 4)); if (!o.infill && bd.h >= 13 && bd.h <= 15) n = pk([2, 3, 3, 3, 3, 3, 2, 3, 4, 3], r(1)) }
     const H = n * 4 + 1; // storeys are 4 voxels: slab rows at 4,8,..; roof slab at H-1; parapet at H
     let type = 'vic';
     if (mat === 'glass' || mat === 'concrete' || H > 22 || /office|apartments|tower|hotel|civic|school|parking/.test(kind)) type = 'modern';
@@ -66,6 +66,7 @@ window.ARCH = (function () {
     const vox = (y, t, col, kx) => cells.push([x + tx * (kx || 0), y, z + tz * (kx || 0), t, col, b]);
     const deco = (k, y, col, o) => D.push(Object.assign({ k, x, y, z, nx, nz, c: col }, o));
     const party = occ.has(ik(x + nx, z + nz));
+    const doorway = col => deco('door', 3, col, { p: [x + .5 + tx * .5, 3.5, z + .5 + tz * .5], keys: [[x, 3, z], [x + tx, 3, z + tz]] }); // frame for a 2 m opening starting at this cell
     const rel = a - a0;
     let top = H, tint = st.tint, trim = st.trim, front = false;
 
@@ -78,7 +79,7 @@ window.ARCH = (function () {
       const band = y => { vox(y, VT.CONC, 0x8c8880); deco('band', y, trim) };
       // ground floor
       if (shopF) {
-        if (ok && p >= 4) band(3); // doorway, fascia carries over it
+        if (ok && p >= 4) { band(3); if (p === 4) doorway(trim) } // doorway, fascia carries over it
         else if (ok && p >= 1) {
           vox(0, VT.CONC, shade(trim, .8)); vox(1, VT.GLASS, L.lit); vox(2, VT.GLASS, L.lit);
           deco('ws', 1, trim, { p: [x + .5, 2, z + .5], keys: [[x, 1, z], [x, 2, z]] });
@@ -89,6 +90,7 @@ window.ARCH = (function () {
         } else { vox(0, VT.CONC, BASE); vox(1, st.wallT, tint); vox(2, st.wallT, tint); band(3); if (p === 0 && str(0)) deco('pil', 0, trim, { p: [x + .5, 2, z + .5], keys: [[x, 0, z], [x, 1, z], [x, 2, z], [x, 3, z]] }) }
       } else {
         const door = ok && p >= 4 && (front || li % 2 === 0), win = ok && (p === 1 || p === 3);
+        if (door && p === 4) doorway(trim);
         if (!door) { vox(0, VT.CONC, BASE); if (win) window1(1, L, front); else { vox(1, st.wallT, tint); vox(2, st.wallT, tint) } }
         vox(3, st.wallT, shade(tint, .9));
       }
@@ -120,7 +122,7 @@ window.ARCH = (function () {
       };
       const door = bay && bi % 3 === 1;
       if (bay && p >= 1) {
-        if (door) { if (p === 3) for (let y = 0; y < 3; y++) vox(y, y ? st.wallT : VT.CONC, y ? tint : BASE) }
+        if (door) { if (p === 1) doorway(trim); if (p === 3) for (let y = 0; y < 3; y++) vox(y, y ? st.wallT : VT.CONC, y ? tint : BASE) }
         else { vox(0, VT.CONC, BASE); if (p === 1) big(1, 2) }
       } else for (let y = 0; y < 3; y++) vox(y, y ? st.wallT : VT.CONC, y ? tint : BASE);
       vox(3, loft ? st.wallT : VT.CONC, loft ? shade(tint, .9) : shade(tint, .8));
@@ -155,7 +157,7 @@ window.ARCH = (function () {
     // flat stone head with keystone and drip cap
     G.wv = merge(sash().concat([F(1.24, .3, .08, 0, 1.15, ST, 0), F(.2, .36, .13, 0, 1.16, ST, 0), F(1.36, .06, .15, 0, 1.33, ST, 0), F(1.3, .05, .12, 0, 1.385, 0, 2)]));
     // segmental brick-arch head: stone voussoirs fanned over the opening
-    const arch = []; for (let i = -3; i <= 3; i++) { const t = i * .2, key = i === 0; arch.push(F(key ? .2 : .17, key ? .36 : .28, key ? .13 : .08, Math.sin(t) * 1.45 * .98, 1.02 + (Math.cos(t) - Math.cos(.6)) * 1.45 + .14 + (key ? .03 : 0), ST, 0, .5, -t)) }
+    const arch = []; for (let i = -3; i <= 3; i++) { const t = i * .2, key = i === 0; arch.push(F(key ? .24 : .3, key ? .38 : .28, key ? .13 : .08, Math.sin(t) * 1.45 * .98, 1.02 + (Math.cos(t) - Math.cos(.6)) * 1.45 + .14 + (key ? .03 : 0), ST, 0, .5, -t)) }
     G.wa = merge(sash().concat(arch, [F(1.06, .1, .05, 0, 1.03, 0, 1)]));
     // warehouse window 3 × 3 m: steel sash, many small panes, stone sill and lintel
     const wl = [F(.07, 3, .06, -1.465, 0, 0, 1), F(.07, 3, .06, 1.465, 0, 0, 1), F(3, .07, .06, 0, 1.465, 0, 1), F(3, .08, .06, 0, -1.46, 0, 1)];
@@ -171,6 +173,8 @@ window.ARCH = (function () {
     G.band = merge([F(1, .74, .05, 0, -.02, 0, 1), F(1, .06, .09, 0, -.42, 0, 1), F(1, .09, .16, 0, .39, 0, 1), F(1, .06, .24, 0, .465, 0, 1), F(1, .07, .2, 0, .53, 0, 2, .52)]);
     // pilaster between shops (spans 4 voxels, centred at y=2)
     G.pil = merge([F(.56, 3.25, .09, 0, -.05, 0, 1), F(.68, .42, .14, 0, -1.79, ST, 0), F(.4, 2.2, .12, 0, .1, 0, 1), F(.66, .12, .15, 0, 1.52, 0, 1), F(.5, .34, .2, 0, 1.75, 0, 1), F(.7, .09, .26, 0, 1.95, 0, 1)]);
+    // door frame for a 2 × 3 m opening (hung from the lintel row): jambs, head, transom panel set back in the reveal, snow on the step
+    G.door = merge([F(.1, 3, .14, -.95, -2, 0, 1, .4), F(.1, 3, .14, .95, -2, 0, 1, .4), F(2, .1, .16, 0, -.55, 0, 1, .4), F(1.8, .46, .05, 0, -.83, 0, 1, .38), F(1.8, .05, .09, 0, -1.08, 0, 1, .38), F(.04, .46, .07, 0, -.83, 0, 1, .39), F(1.84, .07, .55, 0, -3.47, 0, 2, .02)]);
     // roof cornice per metre: frieze, two brackets, corona, cap, snow
     G.corn = merge([F(1, .5, .06, 0, -.22, 0, 1), F(1, .07, .1, 0, -.44, 0, 1), F(.15, .3, .24, -.25, .13, 0, 1), F(.15, .3, .24, .25, .13, 0, 1), F(.15, .12, .14, -.25, -.06, 0, 1), F(.15, .12, .14, .25, -.06, 0, 1), F(1, .13, .46, 0, .345, 0, 1), F(1, .07, .54, 0, .445, 0, 1), F(1, .1, .5, 0, .53, 0, 2, .5)]);
     G.cope = merge([F(1, .09, .62, 0, .5, 0, 1, -.05), F(1, .08, .56, 0, .585, 0, 2, -.02)]);
@@ -268,23 +272,24 @@ window.ARCH = (function () {
   }
   // window glass: dark reflective panes with frost creeping up from each sash; vertex colour = interior light
   function glassMat() {
-    const m = new T.MeshStandardMaterial({ color: 0x0b0e16, roughness: .07, metalness: .9, envMapIntensity: 1.4 });
+    const m = new T.MeshStandardMaterial({ color: 0x0b0e16, roughness: .07, metalness: .9, envMapIntensity: .38 });
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;varying vec3 vGN;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvGP=(modelMatrix*vec4(transformed,1.)).xyz;vGN=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;varying vec3 vGN;\n' + NOISE)
         .replace('#include <color_fragment>', `vec2 gp=vec2(abs(vGN.x)>.5?vGP.z:vGP.x,vGP.y);vec2 gf=fract(gp);float gid=ah(floor(gp)+floor(vGP.xz*.25));
-        float gfr=abs(vGN.y)>.5?0.:smoothstep(.5,.0,gf.y+(an(gp*7.)-.5)*.55-gid*.25)*.85;
-        gfr=max(gfr,smoothstep(.78,1.,an(gp*2.3+gid*9.))*.5);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.56,.68),gfr);`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.9,gfr);')
+        float gfr=abs(vGN.y)>.5?0.:smoothstep(.32,.0,gf.y+(an(gp*7.)-.5)*.4-gid*.12)*.7;
+        gfr=max(gfr,smoothstep(.8,1.,an(gp*2.3+gid*9.))*.3);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.07,.1),gfr);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness+.1*an(gp*3.7),.95,gfr);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metalness*(1.-gfr);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         #ifdef USE_COLOR
-        float gl=(.35+.65*smoothstep(-.2,1.,gf.y))*(.6+.4*an(gp*2.1+gid*5.));
+        float gl=(.5+.5*smoothstep(-.2,1.,gf.y))*(.8+.2*an(gp*2.1+gid*5.));
         gl*=mix(1.,.72+.28*sin(gp.x*38.+gid*6.),step(gid,.45));
         gl*=mix(1.,.45+.55*step(.5,fract(gp.y*11.)),step(.8,gid));
-        totalEmissiveRadiance=vColor*gl*(1.15+.5*gfr);
-        #endif`);
+        totalEmissiveRadiance=vColor*gl*(.5+.2*gfr);
+        #endif`)
+        .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=(gl_FragColor.rgb-totalEmissiveRadiance)*mix(1.,.14,gfr)+totalEmissiveRadiance;\n#include <tonemapping_fragment>');
     };
     m.customProgramCacheKey = () => 'archGlass';
     return m;
@@ -315,18 +320,18 @@ window.ARCH = (function () {
       else s.fragmentShader = fs.replace('#include <color_fragment>', `#include <color_fragment>
       fEm=vec3(0.);
       if(vWN.y>.5)diffuseColor.rgb=${SNOW}*.9;
-      else if(abs(vWN.y)<.35){float al=abs(vWN.x)>abs(vWN.z)?vWP.z:vWP.x;float H=vBh.x,sd=vBh.y,y=vWP.y;float k;
+      else if(abs(vWN.y)<.35){float al=abs(vWN.x)>abs(vWN.z)?vWP.z:vWP.x;float H=floor(vBh.x+.5),sd=floor(vBh.y+.5),y=vWP.y;float k;
        float lotc=floor(al/6.);float lh=fh(vec2(lotc,sd));vec3 wall=diffuseColor.rgb*(.7+.6*lh)*(.85+.3*fh(floor(vec2(al*.7,y*.5))+sd));
        vec3 trim=mix(vec3(.5,.48,.43),vec3(.05,.055,.07),step(.5,fh(vec2(lotc,sd+3.))));
        vec3 col=wall;
        if(y<H-1.&&y>4.){vec2 uv=vec2(al*.5,y*.25);vec2 cell=floor(uv);float w=fbox(uv,vec2(.25,.25),vec2(.75,.75),k);float r=fh(cell+sd);
-        float lit=mix(step(.955,r),.045,k),brd=mix(step(r,.16),.16,k);
+        float lit=mix(step(.965,r),.035,k),brd=mix(step(r,.16),.16,k);
         vec3 pane=mix(vec3(.02,.025,.04),vec3(.16,.115,.07),brd);col=mix(wall,pane,w);
-        col=mix(col,vec3(.4,.39,.36),fbox(uv+vec2(0.,.2),vec2(.2,.0),vec2(.8,.08),k)*(1.-k)); // sills
+        col=mix(col,vec3(.3,.29,.27),fbox(uv,vec2(.2,.78),vec2(.8,.84),k)*(1.-k)); // stone heads
         fEm=w*lit*mix(vec3(1.,.62,.32),vec3(.55,.7,1.),step(.985,r))*.9;}
        else if(y<=4.){float aw=max(fwidth(y),1e-4);float bandm=smoothstep(3.-aw,3.+aw,y);vec2 uv=vec2(al/6.,y*.25);
         float w=fbox(uv,vec2(.1,.22),vec2(.72,.74),k);float sl=mix(step(.8,lh),.2,k);
-        col=mix(wall*.7,vec3(.02,.025,.04),w);fEm=w*sl*mix(vec3(1.,.72,.45),vec3(.6,.85,1.),step(.93,lh))*.6;
+        col=mix(wall*.7,vec3(.02,.025,.04),w);fEm=w*sl*mix(vec3(1.,.72,.45),vec3(.6,.85,1.),step(.93,lh))*.3*(.5+.5*fract(y*.5));
         col=mix(col,trim,bandm);}
        else{col=mix(vec3(.3,.29,.27),${SNOW},smoothstep(H-.35,H-.1,y));}
        float aw2=max(fwidth(y),1e-4);col*=1.-.5*smoothstep(H-1.25-aw2,H-1.,y)*(1.-smoothstep(H-1.,H-1.+aw2,y)); // shadow under the cornice
@@ -342,8 +347,8 @@ window.ARCH = (function () {
     const given = cssHex(bd.colour);
     if (given != null) COL.set(given).multiplyScalar(.5);
     else if (mat === 'concrete' || mat === 'glass' || mat === 'stone' || H > 22) COL.setRGB(.2, .2, .22).multiplyScalar(.7 + sd * .6);
-    else { const t = pk(BRICKS, sd); COL.set(t); COL.setRGB(COL.r * .3, COL.g * .15, COL.b * .11) }
-    for (let i = 0; i < n; i++) { c[i * 3] = COL.r; c[i * 3 + 1] = COL.g; c[i * 3 + 2] = COL.b; bh[i * 2] = H; bh[i * 2 + 1] = sd * 100 }
+    else { const t = pk(BRICKS, sd); COL.set(t); COL.setRGB(COL.r * .2, COL.g * .1, COL.b * .078) }
+    for (let i = 0; i < n; i++) { c[i * 3] = COL.r; c[i * 3 + 1] = COL.g; c[i * 3 + 2] = COL.b; bh[i * 2] = H; bh[i * 2 + 1] = Math.floor(sd * 100) }
     g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setAttribute('bh', new T.BufferAttribute(bh, 2)); return g;
   }
 

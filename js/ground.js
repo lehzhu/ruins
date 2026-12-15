@@ -1,7 +1,8 @@
 /* Scrawl: Ruins of the Six - dynamic ground surfaces (three.js r128, plain script, no modules).
  *
  *   await Ground.init({ renderer, scene, THREE, texBase: 'assets/tex/', aurl: p => p });
- *   mesh.material = Ground.material('road');            // 'road' | 'sidewalk' | 'snow' | 'plaza' | 'cobble' | 'park' | 'curb'
+ *   mesh.material = Ground.material('road');            // 'road' | 'sidewalk' | 'snow' | 'plaza' | 'curb' | 'cobble' | 'park'
+ *   ('cobble' and 'park' have no texture sets of their own yet: they reuse the paver and snow sets, retinted.)
  *   Ground.stamp(x, z, 'foot', 0.16, heading);          // 'foot' | 'scorch' | 'blood' | 'clear' | 'tyre' | 'drag' | 'hit'
  *   Ground.update(dt, player.position);                 // once per frame, before the main render
  *
@@ -15,7 +16,7 @@
  *   A road mesh with neither just gets no ruts.
  *
  * Trail maps (what Ground.stamp draws into), RGBA8: R snow pressed down, G snow removed, B soot, A blood.
- *   near: 1024 x 1024 over 32 m (3.1 cm per texel), follows the player, scrolls in whole texels.
+ *   near: 1024 x 1024 over 24 m (2.3 cm per texel), follows the player, scrolls in whole texels.
  *   far : 512 x 512 over the whole map (opts.worldRadius, default 128 m: 50 cm per texel), fixed.
  *   Stamps are also kept in a ring buffer and redrawn into the near map when the player comes back.
  */
@@ -32,7 +33,7 @@
   var U = {
     gTN: { value: null }, gTF: { value: null },   // near / far trail maps
     gTrN: { value: null }, gTrF: { value: null }, // xy = world centre, z = 1 / span in metres
-    gNz: { value: null },                         // tiling noise
+    gTe: { value: 1.25 / 1024 }, gNz: { value: null },                         // tiling noise
     gSnow: { value: 0.55 },                       // global accumulation 0..1
     gWetK: { value: 1 },                          // global wetness 0..1
     gCity: { value: null }                        // city glow colour that bleeds into wet ground
@@ -41,11 +42,11 @@
   // per-kind look. set: base texture set. s: tiles per metre. bias: added to snow cover. wet/pud: how wet it gets
   // where the snow is gone and how readily it puddles.
   var KINDS = {
-    road:     { set: 'asphalt_02',        s: 0.28, tint: [0.78, 0.79, 0.84], bias: -0.75, wet: 1.0,  pud: 1.0,  rough: 1.0, ns: 1.0,  road: true, dirty: 0.55 },
-    sidewalk: { set: 'concrete_pavement', s: 0.52, tint: [0.50, 0.51, 0.54], desat: 0.5, bias: -0.10, wet: 0.7,  pud: 0.45, rough: 1.0, ns: 1.0,  dirty: 0.25 },
-    plaza:    { set: 'concrete_pavement', s: 0.26, tint: [0.46, 0.47, 0.52], desat: 0.6, bias: -0.05, wet: 0.75, pud: 0.6,  rough: 0.95, ns: 1.0, dirty: 0.2 },
-    curb:     { set: 'concrete_floor_03', s: 0.9,  tint: [0.42, 0.43, 0.46], desat: 0.85, bias: -0.05, wet: 0.6,  pud: 0.0,  rough: 1.0, ns: 0.8,  dirty: 0.2 },
-    snow:     { set: 'snow_03',           s: 0.27, tint: [0.30, 0.30, 0.32], bias: 0.55,  wet: 0.55, pud: 0.25, rough: 1.0, ns: 0.8,  dirty: 0.0, noSlush: true },
+    road:     { set: 'asphalt_02',        s: 0.28, tint: [0.52, 0.53, 0.57], desat: 0.6, bias: -0.75, wet: 1.0,  pud: 1.0,  rough: 1.0, ns: 1.0,  road: true, dirty: 0.55 },
+    sidewalk: { set: 'concrete_pavement', s: 0.52, tint: [0.72, 0.73, 0.76], desat: 0.75, bias: -0.32, wet: 0.6,  pud: 0.25, rough: 1.0, ns: 1.0,  dirty: 0.25 },
+    plaza:    { set: 'concrete_pavement', s: 0.26, tint: [0.62, 0.63, 0.68], desat: 0.6, bias: -0.25, wet: 0.75, pud: 0.6,  rough: 0.95, ns: 1.0, dirty: 0.2 },
+    curb:     { set: 'concrete_floor_03', s: 0.9,  tint: [0.5, 0.51, 0.55], desat: 0.95, bias: -0.2, wet: 0.25, pud: 0.0,  rough: 1.0, ns: 0.8,  dirty: 0.2 },
+    snow:     { set: 'snow_03',           s: 0.27, tint: [0.30, 0.30, 0.32], bias: 0.55,  wet: 0.3,  pud: 0.1,  rough: 1.0, ns: 0.8,  dirty: 0.0, noSlush: true },
     // optional kinds: no dedicated texture sets yet, they reuse the ones above with a different tint and scale
     cobble:   { set: 'concrete_pavement', s: 0.95, tint: [0.62, 0.40, 0.34], bias: -0.10, wet: 0.9,  pud: 0.7,  rough: 0.95, ns: 1.3, dirty: 0.3 },
     park:     { set: 'snow_03',           s: 0.22, tint: [0.34, 0.36, 0.27], bias: 0.75,  wet: 0.4,  pud: 0.2,  rough: 1.0, ns: 0.9,  dirty: 0.0, noSlush: true }
@@ -104,9 +105,9 @@
 
   // ---------------------------------------------------------------- ground material
   var FRAG_PARS = [
-    'uniform sampler2D gD,gN,gA,gSD,gSN,gLD,gNz,gTN,gTF;',
+    'uniform sampler2D gD,gN,gA,gSN,gLD,gNz,gTN,gTF;',
     'uniform vec3 gTrN,gTrF,gCity,gTint,gSnowTint;',
-    'uniform float gSnow,gWetK,gS,gSS,gBias,gWet,gPudK,gRough,gNs,gBump,gDirty,gDesat,gEnvDry,gEnvWet,gIbl;',
+    'uniform float gTe,gSnow,gWetK,gS,gSS,gBias,gWet,gPudK,gRough,gNs,gBump,gDirty,gDesat,gEnvDry,gEnvWet,gIbl;',
     'uniform vec2 gDir,gOrg;uniform float gHWu;',
     'varying vec3 vWP;varying vec3 vWN;varying vec2 vRoad;',
     'float gAO=1.,gWetF=0.,gPudF=0.;vec3 gNw=vec3(0.,1.,0.);',
@@ -126,6 +127,10 @@
     'vec2 gte=abs(gtn-.5);float gIn=1.-smoothstep(.43,.495,max(gte.x,gte.y));',
     'gte=abs(gtf-.5);float gIf=1.-smoothstep(.47,.5,max(gte.x,gte.y));',
     'vec4 gT=mix(texture2D(gTF,gtf)*gIf,texture2D(gTN,gtn),gIn)*gUp;',
+    // two more near taps 1.5 texels away: slope of the pressed-in snow (smooth, unlike screen-space derivatives)
+    'vec2 gTx=texture2D(gTN,gtn+vec2(gTe,0.)).rg,gTz=texture2D(gTN,gtn+vec2(0.,gTe)).rg;',
+    'float gP0=min(1.,gT.r*.85+gT.g);',
+    'vec2 gDP=(vec2(min(1.,gTx.r*.85+gTx.g),min(1.,gTz.r*.85+gTz.g))-gP0)*gIn*gUp/(gTe/gTrN.z);',
     'float gPress=gT.r,gClear=gT.g,gSc=gT.b,gBl=smoothstep(.12,.55,gT.a);',
     // road: lateral position gives wheel ruts and the ploughed bank at the kerb
     '#ifdef G_ROAD',
@@ -137,9 +142,9 @@
     ' float gHas=step(.5,gHW);',
     ' float gEdge=gHW-abs(gLat);',
     ' float gNL=max(1.,floor(gHW*2./3.4+.5));float gLW=gHW*2./max(gNL,1.);',
-    ' float gM=(fract((gLat+gHW)/max(gLW,.01))-.5)*gLW+(gNA.g-.5)*.5;',
-    ' float gRut=(1.-smoothstep(.14,.52,abs(abs(gM)-.82)))*gHas;',
-    ' gRut*=.5+.5*smoothstep(.25,.6,gNA.g);',
+    ' float gM=(fract((gLat+gHW)/max(gLW,.01))-.5)*gLW+(gNA.g-.5)*.5+(gNA.r-.5)*.9;',
+    ' float gRut=(1.-smoothstep(.12,mix(.3,.8,gNB.g),abs(abs(gM)-.82)))*gHas;',
+    ' gRut*=.25+.75*smoothstep(.25,.6,gNA.b);',
     ' float gBank=(1.-smoothstep(.15,1.7,gEdge+(gNB.r-.5)*.8))*gHas;',
     '#else',
     ' float gRut=0.,gBank=0.;',
@@ -150,34 +155,36 @@
     '#ifdef G_NOSLUSH',
     ' vec3 gLd=gBd;',
     '#else',
-    ' vec3 gLd=gLin(texture2D(gLD,gW*.37).rgb);',
+    ' vec3 gLd=gLin(texture2D(gLD,gW*gSS).rgb);',
     '#endif',
     // lumps of the trampled-snow photo break up every snow edge
     'float gLm=smoothstep(.06,.38,dot(gLd,vec3(.333)));',
     // snow cover: global level + noise at three scales, minus ruts and whatever the trail map removed
-    'float gCov=gSnow*1.65-.6+gBias+(gNA.r-.5)*.9+(gNB.r-.5)*.55+(gLm-.5)*.4+gBank*.85-gRut*(.75+.5*gNB.g);',
-    'float gC2=gCov-gPress*.42-gClear*3.-gSc*2.;',
+    'float gCovS=gSnow*1.65-.6+gBias+(gNA.r-.5)*.9+(gNB.r-.5)*.55+gBank*.85-gRut*(.75+.5*gNB.g);',
+    'float gCov=gCovS+(gLm-.5)*.4;',
+    'float gTr=gPress*.42+gClear*3.+gSc*2.;',
+    'float gC2=gCov-gTr,gC2s=gCovS-gTr;',
     'float gSn=smoothstep(.0,.16,gC2)*gUp;',
     'float gTh=clamp(gC2,0.,1.3);',
     'float gSl=clamp(smoothstep(-.45,.0,gC2+(gLm-.5)*.25)*(1.-gSn),0.,1.)*gUp;',
     // wet ground and puddles where the snow is gone
     'float gEx=1.-gSn;',
-    'gWetF=clamp(gWetK*gWet*(.4+(.55-gNB.r)*1.5+gSl*.7+gRut*.5),0.,1.)*gEx*(1.-gSc)*gUp;',
-    'gPudF=gWetK*gPudK*gEx*(1.-gSc)*gUp*smoothstep(.42,.31,gNB.r*.55+gNA.g*.45-gRut*.05-gClear*.02);',
-    'gPudF*=1.-.7*gSl*gLm;',
+    'gWetF=clamp(gWetK*gWet*(.55+(.55-gNB.r)*1.5+gSl*.7+gRut*.5),0.,1.)*gEx*(1.-gSc)*gUp;',
+    'gPudF=gWetK*gPudK*gEx*(1.-gSc)*gUp*smoothstep(.46,.36,gNB.r*.55+gNA.g*.45-gRut*.05-gClear*.02);',
+    'gPudF*=(1.-.7*gSl*gLm)*(1.-gPress);',
     // parallax: push the snow texture away from the eye where it is pressed in
     'float gDep=gSn*gPress*gTh*.11;',
     'vec2 gSU=(gW-gV.xz/max(gV.y,.3)*gDep)*gSS;',
     'vec3 gSnn=texture2D(gSN,gSU).xyz*2.-1.;',
-    'vec3 gSd=mix(vec3(.72),gLin(texture2D(gSD,gSU).rgb)*1.9,.3);',
+    'vec3 gSd=vec3(.9+.1*gLm);',
     'gBd=mix(gBd,vec3(dot(gBd,vec3(.3,.5,.2))),gDesat);',
     'vec3 gBase=gBd*gTint*(.82+.36*gNA.b);',
-    'gBase*=mix(1.,.5,gWetF);gBase*=mix(1.,.45,gPudF);',
+    'gBase*=mix(1.,.6,gWetF);gBase*=mix(1.,.45,gPudF);',
     'vec3 gSlC=mix(gBase*.75,gSnowTint*.5,gLm*gLm);',
     'gBase=mix(gBase,gSlC,gSl);',
     'vec3 gSC=gSd*gSnowTint*(.9+.2*gNA.g);',
-    'gSC=mix(gSC,vec3(.13,.12,.115),gDirty*.8*clamp(gRut+gPress*.6+(1.-smoothstep(.2,.7,gC2))*.5,0.,1.));',
-    'gSC*=mix(vec3(1.),vec3(.5,.56,.68),gPress);',
+    'gSC=mix(gSC,vec3(.1,.095,.09),gDirty*(.25+.5*(1.-gLm))*clamp(gRut+gPress*.6+(1.-smoothstep(.2,.7,gC2))*.5,0.,1.));',
+    'gSC*=mix(vec3(1.),vec3(.46,.47,.5),gPress);',
     'vec3 gCol=mix(gBase,gSC,gSn);',
     'gCol*=1.-.9*gSc;',
     'gCol=mix(gCol,mix(vec3(.09,.003,.003),vec3(.36,.012,.014),gSn),gBl*.94);',
@@ -185,18 +192,23 @@
     'gAO=mix(mix(gBa.r,1.,.25),1.,gSn)*(1.-.4*gPress*gSn);',
     // sparkle: a few snow grains face the light
     'vec4 gSp=texture2D(gNz,gW*2.37);',
-    'float gSpk=smoothstep(.94,1.,gSp.a)*gSn*(1.-gPress);',
+    'float gSpk=smoothstep(.975,1.,gSp.a)*gSn*(1.-gPress);',
     'float gRf=gRough*gBa.g;',
-    'gRf=mix(gRf,gRf*.34+.04,gWetF);gRf=mix(gRf,.03,gPudF);gRf=mix(gRf,.5,gSl*gLm*(1.-gPudF));',
-    'gRf=mix(gRf,mix(.86,.5,gPress),gSn);gRf=mix(gRf,.22,gSpk);gRf=mix(gRf,.96,gSc);gRf=mix(gRf,.2,gBl*.8);',
+    'gRf=mix(gRf,gRf*.4+.07,gWetF);gRf=mix(gRf,.03,gPudF);gRf=mix(gRf,.5,gSl*gLm*(1.-gPudF));',
+    'gRf=mix(gRf,mix(.88,.72,gPress),gSn);gRf=mix(gRf,.22,gSpk);gRf=mix(gRf,.96,gSc);gRf=mix(gRf,.2,gBl*.8);',
     // normal: height of the snow layer (screen-space derivatives, no extra samples) + detail normal maps
-    'float gH=gSn*(gTh*.1*(1.-.85*gPress)+gNB.b*.02+gNB.g*.06+gNA.b*.16)+gSl*gLm*.012-gPudF*.004;',
+    // (uses the cover without the photo lumps: derivatives of anything that sharp turn to speckle)
+    'float gCn=gCovS-gSc*2.,gSm=smoothstep(-.1,.45,gCn)*gUp;',
+    'float gH=gSm*(clamp(gCn,0.,1.3)*.1+.012+gNB.b*.02+gNB.g*.06+gNA.b*.16);',
     'vec3 gdx=dFdx(vWP),gdy=dFdy(vWP);',
     'vec3 gR1=cross(gdy,gNg),gR2=cross(gNg,gdx);float gDet=dot(gdx,gR1);',
     'vec3 gGr=sign(gDet)*(dFdx(gH)*gR1+dFdy(gH)*gR2);',
     'float gBk=gBump*clamp(.05/(length(gdx)+length(gdy)),0.,1.);',
     'gNw=normalize(abs(gDet)*gNg-gGr*gBk);',
-    'vec2 gDn=gBn.xy*gNs*(1.-gSn)*(1.-gPudF)*(1.-.5*gSl)+gSnn.xy*gSn*1.3*(1.-.5*gPress)+(gSp.rg-.5)*gSpk*1.6;',
+    'float gDk=gSm*(clamp(gCn,0.,1.3)*.1+.02);',
+    'vec2 gFg=clamp(gDP*gDk,-.6,.6)*gBump;',
+    'gNw=normalize(gNw+vec3(gFg.x,0.,gFg.y));',
+    'vec2 gDn=gBn.xy*gNs*(1.-gSn)*(1.-gPudF)*(1.-.5*gSl)+gSnn.xy*gSn*.28*(1.-.6*gPress)+(gSp.rg-.5)*gSpk*1.6;',
     'gNw=normalize(gNw+vec3(gDn.x,0.,gDn.y)*gUp);'
   ].join('\n');
 
@@ -205,7 +217,7 @@
     var o = {}; var k;
     for (k in K) o[k] = K[k];
     for (k in (opts || {})) o[k] = opts[k];
-    var base = TX[o.set] || TX.asphalt_02, snow = TX.snow_02, slush = TX.snow_03;
+    var base = TX[o.set] || TX.asphalt_02, slush = TX.snow_03;
     var useDir = !!(o.road && o.dir);
     var m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 1 });
     m.extensions = { derivatives: true };
@@ -213,11 +225,11 @@
     var tint = o.tint instanceof T.Color ? o.tint : (Array.isArray(o.tint) ? new T.Color(o.tint[0], o.tint[1], o.tint[2]) : new T.Color(o.tint));
     var uni = {
       gD: { value: base.d }, gN: { value: base.n }, gA: { value: base.a },
-      gSD: { value: snow.d }, gSN: { value: snow.n }, gLD: { value: slush.d },
-      gTint: { value: tint }, gSnowTint: { value: new T.Color(0.27, 0.30, 0.37) }, gDesat: { value: o.desat || 0 },
-      gS: { value: o.s }, gSS: { value: 0.9 }, gBias: { value: o.bias }, gWet: { value: o.wet }, gPudK: { value: o.pud },
+      gSN: { value: slush.n }, gLD: { value: slush.d },
+      gTint: { value: tint }, gSnowTint: { value: new T.Color(0.27, 0.31, 0.40) }, gDesat: { value: o.desat || 0 },
+      gS: { value: o.s }, gSS: { value: 0.37 }, gBias: { value: o.bias }, gWet: { value: o.wet }, gPudK: { value: o.pud },
       gRough: { value: o.rough }, gNs: { value: o.ns }, gBump: { value: o.bump === undefined ? 1 : o.bump }, gDirty: { value: o.dirty },
-      gEnvDry: { value: o.env === undefined ? 0.3 : o.env }, gEnvWet: { value: o.envWet === undefined ? 0.4 : o.envWet }, gIbl: { value: o.ibl === undefined ? 0.3 : o.ibl },
+      gEnvDry: { value: o.env === undefined ? 0.05 : o.env }, gEnvWet: { value: o.envWet === undefined ? 0.28 : o.envWet }, gIbl: { value: o.ibl === undefined ? 0.08 : o.ibl },
       gDir: { value: new T.Vector2(1, 0) }, gOrg: { value: new T.Vector2(0, 0) }, gHWu: { value: o.halfWidth || 3.5 }
     };
     if (useDir) { uni.gDir.value.set(o.dir[0], o.dir[1]).normalize(); if (o.origin) uni.gOrg.value.set(o.origin[0], o.origin[1]); }
@@ -246,7 +258,7 @@
   }
 
   // ---------------------------------------------------------------- trail maps
-  var NEAR = 1024, NEAR_SPAN = 32, SNAP_TEXELS = 32;
+  var NEAR = 1024, NEAR_SPAN = 24, SNAP_TEXELS = 32;
   var FAR = 512, FAR_SPAN = 256;
   var rtA, rtB, rtF, fsScene, fsCam, fsQuad, copyMat, fadeMat, stampMat, stampGeo, stampMesh, stampScene;
   var nearC = { x: 0, z: 0 }, farC = { x: 0, z: 0 };
@@ -259,12 +271,12 @@
 
   // name: [shape, press, clear, soot, blood, default radius]
   var TYPES = {
-    foot:   [1, 1.0, 0.0, 0.0, 0.0, 0.16],
+    foot:   [1, 1.0, 0.0, 0.0, 0.0, 0.18],
     tyre:   [2, 0.9, 0.3, 0.0, 0.0, 0.14],
     clear:  [0, 1.0, 1.0, 0.0, 0.0, 0.5],
     scorch: [3, 1.0, 1.0, 1.0, 0.0, 1.5],
     blood:  [4, 0.12, 0.0, 0.0, 1.0, 0.4],
-    drag:   [5, 0.85, 0.35, 0.0, 0.0, 0.25],
+    drag:   [5, 0.85, 0.12, 0.0, 0.0, 0.25],
     hit:    [0, 1.0, 1.0, 0.45, 0.0, 0.09]
   };
 
@@ -318,11 +330,11 @@
         ' vec2 p=vP;float sh=vSh.x,sd=vSh.y;float d=length(p);float m=0.,mi=0.;',
         ' if(sh<.5){', // soft round blob
         '  m=1.-smoothstep(.5,1.,d+(n(p*3.+sd)-.5)*.35);mi=m;',
-        ' }else if(sh<1.5){', // boot print: sole + heel with a gap at the arch and a few lugs
-        '  vec2 q=vec2(p.x*2.3,p.y);',
-        '  float d1=length((q-vec2(.08*(sd-.5),.3))/vec2(.86,.66)),d2=length((q-vec2(0.,-.66))/vec2(.7,.3));',
-        '  m=max(1.-smoothstep(.72,1.,d1),1.-smoothstep(.7,1.,d2));',
-        '  m*=.78+.22*smoothstep(.3,.5,abs(fract(p.y*4.5)-.5)*2.);mi=m;',
+        ' }else if(sh<1.5){', // boot print: sole + heel with a gap at the arch
+        '  vec2 q=vec2(p.x*1.9,p.y);',
+        '  float d1=length((q-vec2(.1*(fract(sd)-.5),.3))/vec2(.86,.66)),d2=length((q-vec2(0.,-.66))/vec2(.7,.3));',
+        '  m=max(1.-smoothstep(.76,1.,d1),1.-smoothstep(.74,1.,d2));',
+        '  m*=.9+.1*n(p*vec2(3.,6.)+sd);mi=m;',
         ' }else if(sh<2.5){', // tyre: a band with chevron tread, continuous along y
         '  float b=1.-smoothstep(.72,.98,abs(p.x));',
         '  m=b*(.62+.38*smoothstep(.35,.55,abs(fract(p.y*2.+abs(p.x)*1.4)-.5)*2.));mi=m*(1.-smoothstep(.3,.8,abs(p.x)));',
@@ -569,8 +581,7 @@
       var loader = new T.TextureLoader();
       return Promise.all([
         loadSet(loader, base, 'asphalt_02', 'dna'), loadSet(loader, base, 'concrete_pavement', 'dna'),
-        loadSet(loader, base, 'concrete_floor_03', 'dna'), loadSet(loader, base, 'snow_03', 'dna'),
-        loadSet(loader, base, 'snow_02', 'dn')
+        loadSet(loader, base, 'concrete_floor_03', 'dna'), loadSet(loader, base, 'snow_03', 'dna')
       ]).then(function () { ready = Ground.ready = true; return Ground; });
     },
 
@@ -657,7 +668,9 @@
     },
 
     /** Debug: the two trail textures. */
-    trailTextures: function () { return { near: rtA.texture, far: rtF.texture }; }
+    trailTextures: function () { return { near: rtA.texture, far: rtF.texture }; },
+    /** Debug: near trail render target and its world centre. */
+    trailState: function () { return { near: rtA, far: rtF, centre: [nearC.x, nearC.z], span: NEAR_SPAN }; }
   };
   window.Ground = Ground;
 })();
