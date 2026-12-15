@@ -45,6 +45,7 @@ h2{font-size:28px;line-height:1.1;margin:0 0 12px}
 .row{display:flex;gap:var(--s1);flex-wrap:wrap;align-items:center}
 button{font:700 17px 'Chakra Petch',sans-serif;min-height:46px;padding:0 22px;border:1px solid transparent;background:var(--red);color:#fff;cursor:pointer}
 button.alt{background:transparent;border-color:var(--line);color:var(--ink)}
+button.danger{background:transparent;border-color:#5a2a30;color:#ff8a94}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .loop{display:flex;align-items:center;gap:6px;margin:14px 0;flex-wrap:wrap}
@@ -104,10 +105,10 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 </div></div>
 
 <div class="panel" id="paused"><div class="card">
-<h2>Paused</h2>
+<h2 id="pauseh">Paused</h2>
 <p class="note" id="carry"></p>
 <div class="row"><button id="resume" type="button">Resume</button><button class="alt" id="opt2" type="button">Settings</button></div>
-<div class="row" style="margin-top:28px;justify-content:flex-end"><button class="alt" id="restart" type="button" style="border-color:#5a2a30;color:#ff8a94">Restart run</button></div>
+<div class="row" style="margin-top:28px;justify-content:flex-end"><button class="danger" id="restart" type="button">Restart run</button></div>
 </div></div>
 
 <div class="panel" id="settings"><div class="card">

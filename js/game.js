@@ -10,6 +10,7 @@ let seed = 1337; const srnd = () => (seed = (seed * 16807) % 2147483647) / 21474
 
 // ---------------------------------------------------------------- settings
 const RMOT = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AURL = p => (window.ASSET_URLS && window.ASSET_URLS[p]) || p;
 const DEF = { sens: 1, fov: 78, vol: .8, inv: 0, gfx: 'high' };
 let S = Object.assign({}, DEF); try { Object.assign(S, JSON.parse(localStorage.getItem('scrawl6-settings') || '{}')) } catch (e) {}
 const saveS = () => { try { localStorage.setItem('scrawl6-settings', JSON.stringify(S)) } catch (e) {} };
@@ -375,7 +376,7 @@ function facadeMat(kind) {
 function loadSkyline() {
   return new Promise(async res => {
     try {
-      const r = await fetch('assets/city/skyline.glb'); const total = +r.headers.get('Content-Length') || LOAD.bytesTotal; LOAD.bytesTotal = total;
+      const r = await fetch(AURL('assets/city/skyline.glb')); const total = +r.headers.get('Content-Length') || LOAD.bytesTotal; LOAD.bytesTotal = total;
       const rd = r.body.getReader(), chunks = []; for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); LOAD.bytes += value.length; prog(`Loading the skyline… ${(LOAD.bytes / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`) }
       const buf = new Uint8Array(LOAD.bytes); let o = 0; chunks.forEach(c => { buf.set(c, o); o += c.length });
       await MeshoptDecoder.ready;
@@ -578,11 +579,12 @@ addEventListener('mouseup', e => { if (e.button === 0) firing = false });
 R.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function lock() { try { const r = R.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} }
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === R.domElement; if (locked && wantPlay) { wantPlay = false; show(null); state = 'play' } else if (!locked && state === 'play') pause() });
-addEventListener('keydown', e => { if (e.code === 'Escape' && state === 'pause' && $('paused').classList.contains('on')) resume() });
-function pause() { state = 'pause'; firing = false; $('carry').textContent = `${P.shards} shard${P.shards === 1 ? '' : 's'} carried · ${scrap} scrap`; $('resume').textContent = 'Resume'; show('paused') }
+addEventListener('keydown', e => { if (e.code === 'Escape' && state === 'pause' && $('paused').classList.contains('on') && performance.now() - pausedAt > 600) resume() });
+function pause() { state = 'pause'; firing = false; $('carry').textContent = `${P.shards} shard${P.shards === 1 ? '' : 's'} carried · ${scrap} scrap`; $('resume').textContent = 'Resume'; $('pauseh').textContent = 'Paused'; pausedAt = performance.now(); show('paused') }
+let pausedAt = 0;
 function show(id) { ['title', 'lex', 'paused', 'settings', 'end'].forEach(p => $(p).classList.toggle('on', p === id)); const f = $(id) && $(id).querySelector('button:not([disabled]),input'); if (f) setTimeout(() => f.focus(), 30) }
 let wantPlay = false;
-function resume() { wantPlay = true; lock(); setTimeout(() => { if (wantPlay && !locked) { $('resume').textContent = 'Click to resume'; if (state !== 'pause') { state = 'pause'; show('paused') } } }, 600) }
+function resume() { wantPlay = true; lock(); const fromLex = state === 'lex'; setTimeout(() => { if (wantPlay && !locked) { $('resume').textContent = fromLex ? 'Start' : 'Click to resume'; $('pauseh').textContent = fromLex ? 'Ready' : 'Paused'; $('carry').textContent = fromLex ? '' : $('carry').textContent; if (state !== 'pause') { state = 'pause'; pausedAt = performance.now(); show('paused') } } }, 600) }
 $('resume').onclick = resume;
 $('restart').onclick = () => { const b = $('restart'); if (b.dataset.arm) { location.reload(); return } b.dataset.arm = 1; b.textContent = 'Restart? Click again'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'Restart run' }, 3000) };
 $('again').onclick = () => location.reload();
@@ -1006,10 +1008,10 @@ function frame(t) {
 // ---------------------------------------------------------------- boot
 async function boot() {
   resize(); applyGfx(); state = 'loading'; requestAnimationFrame(frame);
-  const env = new Promise(res => { LOAD.total++; new T.RGBELoader().setDataType(T.UnsignedByteType).load('assets/hdr/modern_buildings_night_1k.hdr', h => { const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
+  const env = new Promise(res => { LOAD.total++; new T.RGBELoader().setDataType(T.UnsignedByteType).load(AURL('assets/hdr/modern_buildings_night_1k.hdr'), h => { const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   const distP = fetch('data/district.json').then(r => r.json());
-  const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(`assets/people/scavenger-${k}.glb`, g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
+  const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(AURL(`assets/people/scavenger-${k}.glb`), g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const libP = Promise.all(['nouns-01', 'nouns-02', 'nouns-03', 'nouns-04', 'nouns-05', 'nouns-06', 'nouns-07', 'nouns-08', 'nouns-09', 'nouns-10', 'weapons'].map(f => fetch(`data/assets/${f}.json`).then(r => r.json()).catch(() => [])));
   const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP]);
   const TX = { brick: tx[0], conc: tx[1], snow: tx[2], asph: tx[3], metal: tx[4] };
