@@ -14,32 +14,21 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #view{position:fixed;inset:0}
 #view canvas{display:block;width:100%;height:100%}
 .hud{position:fixed;pointer-events:none;text-shadow:0 0 6px rgba(0,0,0,.9)}
-#cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
-#cross:before,#cross:after{content:'';position:absolute;background:var(--cyan)}
-#cross:before{left:10px;top:0;width:2px;height:22px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
-#cross:after{top:10px;left:0;height:2px;width:22px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%)}
-#obj{left:16px;top:14px;max-width:min(460px,70vw)}
-#obj b{color:var(--red);font-weight:700;font-size:20px;display:block;line-height:1.1}
-#stats{right:16px;top:14px;text-align:right;font-weight:600}
-#stats span{color:var(--cyan)}
-#bars{left:16px;bottom:16px;width:min(260px,40vw);display:grid;gap:6px;font-size:14px}
-.bar{height:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);position:relative}
-.bar i{position:absolute;inset:0;width:100%;background:var(--red)}
-#wb i{background:var(--cyan)}
-#slots{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px}
-.slot{width:112px;padding:6px 8px;border:1px solid rgba(45,226,230,.35);background:rgba(5,8,20,.6);font-size:13px;line-height:1.2;position:relative}
-.slot.on{border-color:var(--red);box-shadow:0 0 12px rgba(255,42,61,.5)}
-.slot em{font:15px 'Permanent Marker',cursive;font-style:normal;display:block;color:var(--ink)}
-.slot small{color:var(--dim)}
-.slot u{position:absolute;left:0;bottom:0;height:3px;background:var(--amber);text-decoration:none}
-#prompt{left:50%;top:58%;transform:translateX(-50%);font-weight:600;background:rgba(5,8,20,.7);padding:6px 14px;border:1px solid var(--cyan);display:none;text-align:center}
-#prog{left:50%;top:40%;transform:translateX(-50%);width:280px;display:none;text-align:center;font-weight:700;color:var(--red)}
-#prog .bar i{background:var(--red)}
-#feed{right:16px;bottom:16px;display:grid;gap:4px;justify-items:end;font-size:14px;max-width:46vw}
-#feed div{background:rgba(5,8,20,.65);padding:3px 10px;border-right:3px solid var(--cyan)}
-#feed div.bad{border-color:var(--red)}
-#frost{inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(170,210,255,.55));opacity:0}
-#hurt{inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(255,30,50,.6));opacity:0}
+#cross{left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px}
+#cross:before{content:'';position:absolute;left:22px;top:22px;width:4px;height:4px;border-radius:50%;background:rgba(232,241,255,.85)}
+#cross circle{fill:none;stroke:var(--red);stroke-width:3;stroke-dasharray:113;stroke-dashoffset:113;transform:rotate(-90deg);transform-origin:center}
+.fx{inset:0;opacity:0;background-size:100% 100%}
+#hurt{background:radial-gradient(ellipse at center,transparent 50%,rgba(200,0,20,.55))}
+#seen{background:radial-gradient(ellipse at center,transparent 62%,rgba(255,42,61,.35))}
+#volt{background:radial-gradient(ellipse at center,transparent 58%,rgba(45,226,230,.45))}
+#glow{background:radial-gradient(ellipse at center,transparent 55%,rgba(255,150,60,.4))}
+#pick{background:radial-gradient(ellipse at center,transparent 50%,rgba(45,226,230,.6))}
+#blood.low{animation:beat 1s infinite}
+@keyframes beat{50%{filter:brightness(1.5)}}
+@media(prefers-reduced-motion:reduce){#blood.low{animation:none}}
+#prompt{left:50%;top:calc(50% + 44px);transform:translateX(-50%);display:none;align-items:center;gap:8px;font-weight:600;font-size:15px}
+#prompt k{min-width:26px;height:26px;font-size:14px}
+#say{left:50%;bottom:9%;transform:translateX(-50%);font:22px 'Permanent Marker',cursive;color:#fff;opacity:0;transition:opacity .4s;text-align:center;max-width:80vw}
 .panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,4,10,.78);padding:16px;overflow:auto}
 .panel.on{display:flex}
 .card{max-width:640px;width:100%;background:#0a0d1c;border:1px solid #23305a;padding:clamp(18px,4vw,32px);box-shadow:0 0 0 1px rgba(255,42,61,.25),0 20px 60px rgba(0,0,0,.6)}
@@ -69,20 +58,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 k{display:grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border:1px solid #3a4670;border-bottom-width:3px;background:#121733;font-weight:700}
 k:empty{visibility:hidden}k.wide{min-width:74px}
 .grp small{color:var(--dim);font-size:13px}.r{color:var(--red)}.c{color:var(--cyan)}
-@media(max-width:700px){.slot{width:84px;font-size:12px}#stats{font-size:14px}}
 </style>
 </head>
 <body>
 <div id="view"></div>
-<div class="hud" id="frost"></div><div class="hud" id="hurt"></div>
-<div class="hud" id="cross"></div>
-<div class="hud" id="obj"><b>Night 1 · Spadina &amp; Queen</b><span id="objt">Shards → extraction (north)</span></div>
-<div class="hud" id="stats">Shards <span id="sh">0</span> · Scrap <span id="sc">0</span> · Drones downed <span id="dk">0</span></div>
-<div class="hud" id="bars"><div>Health</div><div class="bar" id="hb"><i></i></div><div>Warmth</div><div class="bar" id="wb"><i></i></div></div>
-<div class="hud" id="slots"></div>
-<div class="hud" id="prompt"></div>
-<div class="hud" id="prog"><div id="progt">Inscribing</div><div class="bar"><i></i></div></div>
-<div class="hud" id="feed"></div>
+<div class="hud fx" id="frost"></div><div class="hud fx" id="blood"></div><div class="hud fx" id="hurt"></div><div class="hud fx" id="seen"></div><div class="hud fx" id="volt"></div><div class="hud fx" id="glow"></div><div class="hud fx" id="pick"></div>
+<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><circle id="ring" cx="24" cy="24" r="18"/></svg></div>
+<div class="hud" id="prompt"><k>E</k><span></span></div>
+<div class="hud" id="say"></div>
 
 <div class="panel on" id="title"><div class="card">
 <h1>Scrawl: <span>Ruins of the Six</span></h1>
@@ -353,7 +336,7 @@ function noise(p,r){drones.forEach(d=>{if(d.g.position.distanceTo(p)<r){d.alert=
 function shoot(from,dir,speed,col,dmg,owner,opt){const m=mk(new T.BoxGeometry(.06,.06,.7),basic(col),from.x,from.y,from.z);m.lookAt(from.clone().add(dir));scene.add(m);shots.push(Object.assign({m,v:dir.clone().multiplyScalar(speed),dmg,owner,l:3},opt||{}))}
 function tracer(a,b,col){const geo=new T.BufferGeometry().setFromPoints([a,b]);const l=new T.Line(geo,new T.LineBasicMaterial({color:col}));scene.add(l);setTimeout(()=>{scene.remove(l);geo.dispose()},60)}
 
-function hurt(n,why){P.hp-=n;$('hurt').style.opacity=.9;if(P.hp<=0)die(why)}
+function hurt(n,why){P.hp-=n;$('hurt').style.opacity=Math.min(1,+$('hurt').style.opacity+.6);if(P.hp<=0)die(why)}
 function entHit(o,d,max){let best=null;
  drones.forEach(e=>{if(e.dead)return;const t=raySphere(o,d,e.g.position,.75);if(t!==null&&t<max&&(!best||t<best.t))best={t,e,k:'d'}});
  rivals.forEach(e=>{if(e.dead)return;const t=raySphere(o,d,e.g.position.clone().add(V(0,1.1,0)),.65);if(t!==null&&t<max&&(!best||t<best.t))best={t,e,k:'r'}});
@@ -373,7 +356,7 @@ function place(){if(scrap<1){msg('No scrap. Shoot walls to salvage some.','bad')
 
 // ---------------- items in use ----------------
 let inscribe=null;
-function showHeld(){if(held){cam.remove(held);held=null}const it=P.inv[P.sel];if(it&&!ITEMS[it.id].passive){held=model(it.id);held.position.set(-.3,-.28,-.5);cam.add(held)}slots()}
+function showHeld(){if(held){cam.remove(held);held=null}const it=P.inv[P.sel];if(it&&state==='play')msg(ITEMS[it.id].name);if(it&&!ITEMS[it.id].passive){held=model(it.id);held.position.set(-.3,-.28,-.5);cam.add(held)}slots()}
 function useItem(){const it=P.inv[P.sel];if(!it)return msg('Empty slot. Earn items at Chalk Shrines.','bad');const D=ITEMS[it.id];if(D.passive)return msg(`${D.name} is always on.`);if(it.cd>0)return;
  const o=eye(),d=look();let used=true;
  switch(it.id){
@@ -415,15 +398,30 @@ function give(id){const D=ITEMS[id];if(D.passive){P.parka=true}const ex=P.inv.fi
  if(ex&&D.uses){ex.n+=D.uses}else if(!ex){const it={id,n:D.uses||0,cd:0};if(P.inv.length>=4)P.inv[P.sel]=it;else{P.inv.push(it);P.sel=P.inv.length-1}}showHeld()}
 
 // ---------------- HUD ----------------
-function slots(){$('slots').innerHTML=[0,1,2,3].map(i=>{const it=P.inv[i];if(!it)return `<div class="slot${i===P.sel?' on':''}"><small>${i+1} · empty</small></div>`;const D=ITEMS[it.id];
- return `<div class="slot${i===P.sel?' on':''}"><small>${i+1} · ${D.passive?'passive':D.uses?'×'+it.n:'F to use'}</small><em>${esc(D.name)}</em>${D.cd&&it.cd>0?`<u style="width:${it.cd/D.cd*100}%"></u>`:''}</div>`}).join('')}
-const feed=$('feed');function msg(t,c){const d=document.createElement('div');d.textContent=t;if(c)d.className=c;feed.appendChild(d);while(feed.children.length>5)feed.firstChild.remove();setTimeout(()=>d.remove(),6000)}
+function slots(){}
+let sayT=0;function msg(t){const e=$('say');e.textContent=t;e.style.opacity=1;clearTimeout(sayT);sayT=setTimeout(()=>e.style.opacity=0,2600)}
 
 function die(why){if(state==='end')return;state='end';try{document.exitPointerLock()}catch(e){}$('endt').textContent='Lost in the snow';$('endd').textContent=`${why} The ${P.shards} shard${P.shards===1?'':'s'} you carried are gone. Drones downed: ${P.kills}. Words written: ${P.words.join(', ')||'none'}.`;$('end').classList.add('on')}
 function extract(){state='end';try{document.exitPointerLock()}catch(e){}let best=0;try{best=+localStorage.getItem('scrawl6-best')||0;if(P.shards>best)localStorage.setItem('scrawl6-best',P.shards)}catch(e){}
  $('endt').textContent='Extracted';$('endd').textContent=`You rode the flare out with ${P.shards} signal shard${P.shards===1?'':'s'}${P.shards>best?' (a new best)':best?` (best: ${best})`:''}. Drones downed: ${P.kills}. Words written: ${P.words.join(', ')}.`;$('end').classList.add('on')}
 $('again').onclick=()=>location.reload();
 $('go').onclick=()=>{$('title').classList.remove('on');openLex('free')};
+
+
+function fx(id,v){const e=$(id);const t=(+v).toFixed(2);if(e.style.opacity!==t)e.style.opacity=t}
+function ringP(f){$('ring').style.strokeDashoffset=(113*(1-Math.min(1,f))).toFixed(1)}
+function edgeTex(kind){const w=480,h=270,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h),D=im.data;
+ const N=32,G=[];for(let i=0;i<(N+1)*(N+1);i++)G.push(Math.random());const sm=t=>t*t*(3-2*t);
+ const vn=(x,y)=>{x=(x%1)*N;y=(y%1)*N;const xi=x|0,yi=y|0,xf=sm(x-xi),yf=sm(y-yi),i=yi*(N+1)+xi,a=G[i],b=G[i+1],c=G[i+N+1],d=G[i+N+2];return a+(b-a)*xf+(c-a)*yf+(a-b-c+d)*xf*yf};
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/w,v=y/h,r=Math.hypot((u-.5)*2,(v-.5)*2);
+  const n=vn(u,v)*.5+vn(u*2.3+.1,v*2.3+.3)*.3+vn(u*5.1+.7,v*5.1+.2)*.2;let A,R,Gc,B;
+  if(kind==='frost'){const f=r-.9+(n-.5)*.6;A=Math.max(0,Math.min(.9,f*2.6));const fine=vn(u*9.7+.3,v*9.7+.6);A=Math.min(1,A*(.75+fine*.5));R=210+fine*45;Gc=228+fine*27;B=255}
+  else{const dr=vn(u*7.3+.5,.37);const top=v<.25&&dr>.6?(.25-v)*(dr-.6)*9:0;const f=r-.95+(n-.5)*.7+top;A=Math.max(0,Math.min(.92,f*2.2));R=55+n*80;Gc=n*6;B=6+n*8}
+  const k=(y*w+x)*4;D[k]=R;D[k+1]=Gc;D[k+2]=B;D[k+3]=A*255}
+ g.putImageData(im,0,0);
+ if(kind==='frost'){g.strokeStyle='rgba(235,245,255,.35)';g.lineWidth=1;for(let i=0;i<70;i++){let side=i%4,x=side===0?0:side===1?w:Math.random()*w,y=side<2?Math.random()*h:side===2?0:h;let a=Math.atan2(h/2-y,w/2-x)+rnd(-.6,.6),L=rnd(20,70);g.beginPath();g.moveTo(x,y);for(let j=0;j<4;j++){x+=Math.cos(a)*L/4;y+=Math.sin(a)*L/4;g.lineTo(x,y);a+=rnd(-.5,.5)}g.stroke()}}
+ return c.toDataURL()}
+$('frost').style.backgroundImage=`url(${edgeTex('frost')})`;$('blood').style.backgroundImage=`url(${edgeTex('blood')})`;
 
 // ---------------- main loop ----------------
 let last=performance.now(),tt=0,exT=0,surged=false,diffT=0;
@@ -449,7 +447,6 @@ function update(dt){
  const nearHeat=heat.some(h=>h.p.distanceTo(p)<h.r)||dyn.some(l=>l.intensity>0&&l.position.distanceTo(p)<5);
  if(nearHeat)P.warm=Math.min(100,P.warm+12*dt);else if(P.soak<=0)P.warm-=(P.parka?.32:.8)*dt;
  if(P.warm<=0){P.warm=0;hurt(3*dt,'The cold took you.')}
- $('frost').style.opacity=Math.max(0,(40-P.warm)/40).toFixed(2);
  $('hurt').style.opacity=Math.max(0,+$('hurt').style.opacity-dt*1.5);
  // snow follows player
  const a=sg.attributes.position.array;for(let i=0;i<SN;i++){a[i*3+1]-=dt*(1.4+(i%5)*.2);a[i*3]+=Math.sin(tt+i)*dt*.3;if(a[i*3+1]<0)a[i*3+1]+=30}sg.attributes.position.needsUpdate=true;snow.position.set(p.x,0,p.z);
@@ -497,22 +494,26 @@ function update(dt){
  for(let i=CHUNK.length-1;i>=0;i--){const c=CHUNK[i];c.l-=dt;if(c.m.position.y>.5){c.v.y-=20*dt;c.m.position.add(c.v.clone().multiplyScalar(dt));c.m.rotation.x+=c.r.x*dt;c.m.rotation.z+=c.r.z*dt;if(c.m.position.y<.5){c.m.position.y=.5;if(c.m.position.distanceTo(P.p)<1.4)hurt(4,'Crushed by falling concrete.')}}if(c.l<=0){scene.remove(c.m);CHUNK.splice(i,1)}}
  let any=false;for(let i=0;i<CH;i++){const d=chipD[i];if(d.l<=0)continue;any=true;d.l-=dt;d.v.y-=18*dt;d.p.add(d.v.clone().multiplyScalar(dt));if(d.p.y<.1){d.p.y=.1;d.v.multiplyScalar(.4)}M4.makeTranslation(d.p.x,d.p.y,d.p.z);chips.setMatrixAt(i,d.l>0?M4:ZERO)}if(any)chips.instanceMatrix.needsUpdate=true;
  // shards
- SH.forEach(s=>{if(s.taken)return;s.m.rotation.y+=dt*2;s.m.position.y+=Math.sin(tt*3)*.003;if(s.m.position.distanceTo(p.clone().add(V(0,1,0)))<1.5){s.taken=1;scene.remove(s.m);P.shards++;msg('Signal shard recovered.')}});
+ SH.forEach(s=>{if(s.taken)return;s.m.rotation.y+=dt*2;s.m.position.y+=Math.sin(tt*3)*.003;if(s.m.position.distanceTo(p.clone().add(V(0,1,0)))<1.5){s.taken=1;scene.remove(s.m);P.shards++;$('pick').style.opacity=1}});
  // dynamic lights from flares
  dyn.forEach(l=>{if(l.life!==undefined){l.life-=dt;l.intensity=l.life>0?1.6+Math.random()*.4:0;if(l.life<=0)l.life=undefined}});
  // interactables
  INT.forEach(s=>{if(s.cd>0)s.cd-=dt;if(s.spark)s.spark.visible=s.cd<=0&&Math.random()<.6;if(s.rings)s.rings.forEach((r,i)=>r.rotation.z+=dt*(i?-1:1)*(s.spent?.2:1.2))});
  let near=null,nd=9;INT.forEach(s=>{const dd=s.p.distanceTo(p);if(dd<s.r&&dd<nd){nd=dd;near=s}});P.near=near;
- const pr=$('prompt');if(near&&!inscribe){pr.style.display='block';pr.textContent=near.label()}else pr.style.display='none';
+ const pr=$('prompt'),lb=near&&!inscribe?near.label():'';if(lb.startsWith('E · ')){pr.style.display='flex';pr.lastChild.textContent=lb.slice(4).split(/[:(]/)[0].trim()}else pr.style.display='none';
  // inscription hold
- if(inscribe){const s=inscribe.s;if(s.p.distanceTo(p)>6){inscribe=null;msg('You left the shrine. The inscription breaks.','bad');$('prog').style.display='none'}else{inscribe.t+=dt;$('prog').style.display='block';$('progt').textContent='Inscribing: stay near the shrine';$('prog').querySelector('i').style.width=(inscribe.t/10*100)+'%';
-  if(inscribe.t>=10){s.spent=1;s.l.intensity=.3;inscribe=null;$('prog').style.display='none';openLex('shrine')}}}
+ if(inscribe){const s=inscribe.s;if(s.p.distanceTo(p)>6){inscribe=null;msg('You left the shrine. The inscription breaks.','bad');ringP(0)}else{inscribe.t+=dt;ringP(inscribe.t/10);
+  if(inscribe.t>=10){s.spent=1;s.l.intensity=.3;inscribe=null;ringP(0);openLex('shrine')}}}
  // extraction
- if(p.distanceTo(EX)<4){if(!surged){surged=true;msg('Extraction flare lit. Hold for 8 seconds.','bad');for(let i=0;i<2;i++){const d=makeDrone(V(EX.x+rnd(-30,30),16,EX.z+30));d.alert=12;d.last.copy(P.p)}}exT+=dt;$('prog').style.display='block';$('progt').textContent=P.shards?'Extracting':'Extracting (empty-handed)';$('prog').querySelector('i').style.width=(exT/8*100)+'%';if(exT>=8)extract()}
- else if(exT>0){exT=0;if(!inscribe)$('prog').style.display='none'}
+ if(p.distanceTo(EX)<4){if(!surged){surged=true;msg('Extraction flare lit. Hold for 8 seconds.','bad');for(let i=0;i<2;i++){const d=makeDrone(V(EX.x+rnd(-30,30),16,EX.z+30));d.alert=12;d.last.copy(P.p)}}exT+=dt;ringP(exT/8);if(exT>=8)extract()}
+ else if(exT>0){exT=0;if(!inscribe)ringP(0)}
  // HUD
- $('hb').firstChild.style.width=Math.max(0,P.hp)+'%';$('wb').firstChild.style.width=P.warm+'%';$('sh').textContent=P.shards;$('sc').textContent=scrap;$('dk').textContent=P.kills;
- $('objt').textContent=(P.over>0?`Overcharged ${Math.ceil(P.over)}s · `:'')+(P.soak>0?`Warm ${Math.ceil(P.soak)}s · `:'')+`Extraction flare: ${dirTo(EX)}`;
+ // screen-edge effects replace the HUD
+ const seen=drones.some(d=>!d.dead&&d.see&&d.see.pl);
+ fx('frost',Math.min(1,Math.max(0,(65-P.warm)/55)));
+ fx('blood',Math.min(1,Math.max(0,(75-P.hp)/65))**.8);$('blood').classList.toggle('low',P.hp<30);
+ fx('hurt',Math.max(0,+$('hurt').style.opacity-dt*1.8));fx('pick',Math.max(0,+$('pick').style.opacity-dt*1.5));
+ fx('seen',seen?.55+Math.sin(tt*8)*.25:0);fx('volt',P.over>0?.35+Math.random()*.35:0);fx('glow',nearHeat||P.soak>0?.6:0);
  if(Math.floor(tt*4)!==Math.floor((tt-dt)*4))slots();
 }
 function burn(p){const l=dyn.find(l=>!l.intensity);if(l){l.position.copy(p).add(V(0,.6,0));l.life=20;l.intensity=1.8}chip(p,0xff7a2a,8)}
