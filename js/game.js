@@ -399,7 +399,7 @@ function loadSkyline() {
 }
 const BEACONS = [];
 let ENVT = null;
-function envAll() { if (!ENVT) return; scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m && m.isMeshStandardMaterial && !m.envMap && (m.metalness > .45 || m.roughness < .2)) { m.envMap = ENVT; m.needsUpdate = true } }) }) }
+function envAll() { if (!ENVT) return; scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m && m.isMeshStandardMaterial && !m.envMap && (m.metalness > .45 || m.roughness < .2)) { m.envMap = ENVT; if (m.metalness > .45 && m.roughness > .15) m.envMapIntensity = Math.min(m.envMapIntensity, .35); m.needsUpdate = true } }) }) }
 
 // snow: two layers of soft flakes that follow the camera
 const flakeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c) })();
@@ -487,7 +487,7 @@ function pmat(m, c) {
   const k = m + c; if (PMAT[k]) return PMAT[k];
   const col = new T.Color(); try { col.set(c || '#888') } catch (e) { col.set('#888') }
   const R0 = { matte: [.85, 0], metal: [.32, .95], wood: [.7, 0], glass: [.05, .1], cloth: [.95, 0], rubber: [.9, 0], skin: [.55, 0], fur: [1, 0], stone: [.9, 0], plastic: [.4, 0], glow: [.5, 0] }[m] || [.8, 0];
-  const mat = new T.MeshStandardMaterial({ color: col, roughness: R0[0], metalness: R0[1], envMapIntensity: .8, transparent: m === 'glass', opacity: m === 'glass' ? .5 : 1 });
+  const mat = new T.MeshStandardMaterial({ color: col, roughness: R0[0], metalness: R0[1], envMapIntensity: .35, transparent: m === 'glass', opacity: m === 'glass' ? .5 : 1 });
   if (ENVT && (m === 'metal' || m === 'glass')) mat.envMap = ENVT;
   if (m === 'glow') { mat.emissive = col.clone(); mat.emissiveIntensity = 2.5; mat.toneMapped = false }
   return PMAT[k] = mat;
@@ -653,7 +653,24 @@ function human(coat) {
   const gunM = add(new T.BoxGeometry(.06, .09, .5), cm(0x15161a), .32, 1.2, -.3); arms[1].rotation.x = -1.2;
   return { G, legs, arms };
 }
-function makeRival(p) { const h = human(pick([0x5a2430, 0x2c4a5a, 0x4a3a22, 0x3d3d44])); h.G.position.copy(p); scene.add(h.G); const r = Object.assign(h, { hp: 6, dir: rnd(0, 7), t: rnd(1, 4), cd: 2, carry: 0, dead: 0, see: false, lt: 0, stun: 0, ph: 0 }); rivals.push(r); return r }
+const PEOPLE = [];
+function personModel() {
+  if (!PEOPLE.length) return null;
+  const src = pick(PEOPLE), m = T.SkeletonUtils.clone(src), bones = {}; m.position.y = src.userData.lift || 0;
+  m.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); if (/casualsuit/.test(o.material.name)) o.material.color.multiplyScalar(rnd(.55, .9)) } } });
+  // knit toque + scarf (rigid, on the head and neck bones)
+  const knit = new T.MeshStandardMaterial({ color: pick([0x7a2420, 0x2a3a4a, 0x3a3a2a, 0x5a4a3a, 0x222226]), roughness: 1 });
+  if (bones.head) { const tq = new T.Mesh(new T.SphereGeometry(.105, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55), knit); tq.position.set(0, .115, -.005); tq.scale.set(1, 1.05, 1.12); tq.castShadow = true; bones.head.add(tq); const cuff = new T.Mesh(new T.TorusGeometry(.098, .018, 8, 24), knit); cuff.rotation.x = Math.PI / 2; cuff.position.set(0, .085, -.005); cuff.scale.z = 1.1; bones.head.add(cuff) }
+  if (bones.neck_01) { const sc = new T.Mesh(new T.TorusGeometry(.07, .035, 10, 24), new T.MeshStandardMaterial({ color: pick([0x8a2a22, 0x3a4a3a, 0x8a7a5a, 0x2a2a3a]), roughness: 1 })); sc.rotation.x = Math.PI / 2; sc.position.set(0, .02, .005); sc.castShadow = true; bones.neck_01.add(sc) }
+  if (bones.hand_r) { const gn = new T.Mesh(new T.BoxGeometry(.035, .06, .28), new T.MeshStandardMaterial({ color: 0x16171b, roughness: .5, metalness: .7 })); gn.position.set(0, -.06, .08); bones.hand_r.add(gn) }
+  if (bones.upperarm_l) bones.upperarm_l.rotation.z = -1.15; if (bones.upperarm_r) bones.upperarm_r.rotation.z = 1.15;
+  return { m, bones };
+}
+function makeRival(p) {
+  const pm = personModel();
+  if (pm) { const G = new T.Group(); G.add(pm.m); G.position.copy(p); scene.add(G); const b = pm.bones;
+    const r = { G, bones: b, legs: [b.thigh_l, b.thigh_r], calves: [b.calf_l, b.calf_r], arms: [b.upperarm_l, b.upperarm_r], hp: 6, dir: rnd(0, 7), t: rnd(1, 4), cd: 2, carry: 0, dead: 0, see: false, lt: 0, stun: 0, ph: 0, real: true }; rivals.push(r); return r }
+ const h = human(pick([0x5a2430, 0x2c4a5a, 0x4a3a22, 0x3d3d44])); h.G.position.copy(p); scene.add(h.G); const r = Object.assign(h, { hp: 6, dir: rnd(0, 7), t: rnd(1, 4), cd: 2, carry: 0, dead: 0, see: false, lt: 0, stun: 0, ph: 0 }); rivals.push(r); return r }
 function makeCoon(p) {
   const G = new T.Group(); G.position.copy(p); scene.add(G); const fur = cm(0x6c6670), light = cm(0x9a939c), dark = cm(0x221e22);
   const add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; G.add(o); return o };
@@ -938,7 +955,8 @@ function update(dt) {
       const st = V(Math.sin(rv.dir), 0, Math.cos(rv.dir)).multiplyScalar(2.6 * dt), np = pos.clone().add(st);
       if (solid(Math.floor(np.x), 0, Math.floor(np.z)) || solid(Math.floor(np.x), 1, Math.floor(np.z)) || Math.hypot(np.x, np.z) > RMAX - 5) rv.t = 0; else { pos.copy(np); rv.G.rotation.y = rv.dir; walking = true }
       SH.forEach(s => { if (!s.taken && s.m.position.distanceTo(pos.clone().add(V(0, 1.2, 0))) < 1.4) { s.taken = 1; scene.remove(s.m); rv.carry++; msg('A rival grabbed a shard.') } }) }
-    rv.ph += dt * (walking ? 7 : 0); rv.legs[0].rotation.x = Math.sin(rv.ph) * .5; rv.legs[1].rotation.x = -Math.sin(rv.ph) * .5; rv.arms[0].rotation.x = -Math.sin(rv.ph) * .4 });
+    rv.ph += dt * (walking ? 7 : 0); rv.legs[0].rotation.x = Math.sin(rv.ph) * .5; rv.legs[1].rotation.x = -Math.sin(rv.ph) * .5; rv.arms[0].rotation.x = -Math.sin(rv.ph) * .4;
+    if (rv.real) { rv.calves[0].rotation.x = Math.max(0, -Math.sin(rv.ph)) * .8; rv.calves[1].rotation.x = Math.max(0, Math.sin(rv.ph)) * .8; rv.arms[1].rotation.x = rv.see ? -1.35 : Math.sin(rv.ph) * .4; if (rv.bones.spine_02) rv.bones.spine_02.rotation.y = rv.see ? .25 : 0 } });
   coons.forEach(c => { c.t -= dt; if (c.t <= 0) { c.t = rnd(1, 4); c.dir = rnd(0, 7) } const np = c.g.position.clone().add(V(Math.sin(c.dir), 0, Math.cos(c.dir)).multiplyScalar(1.3 * dt)); if (!solid(Math.floor(np.x), 0, Math.floor(np.z)) && Math.hypot(np.x, np.z) < RMAX - 5) { c.g.position.copy(np); c.g.rotation.y = c.dir } else c.t = 0 });
   for (let i = decoys.length - 1; i >= 0; i--) { const dc2 = decoys[i]; dc2.l -= dt; dc2.m.rotation.y += dt * 3; if (dc2.l <= 0) { chip(dc2.p, 0x77707a, 10); scene.remove(dc2.m); decoys.splice(i, 1) } }
   // projectiles
@@ -982,8 +1000,9 @@ async function boot() {
   const env = new Promise(res => { LOAD.total++; new T.RGBELoader().setDataType(T.UnsignedByteType).load('assets/hdr/modern_buildings_night_1k.hdr', h => { const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   const distP = fetch('data/district.json').then(r => r.json());
+  const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(`assets/people/scavenger-${k}.glb`, g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const libP = Promise.all(['nouns-01', 'nouns-02', 'nouns-03', 'nouns-04', 'nouns-05', 'nouns-06', 'nouns-07', 'nouns-08', 'nouns-09', 'nouns-10', 'weapons'].map(f => fetch(`data/assets/${f}.json`).then(r => r.json()).catch(() => [])));
-  const [tx, dist, lib] = await Promise.all([TXP, distP, libP]);
+  const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP]);
   const TX = { brick: tx[0], conc: tx[1], snow: tx[2], asph: tx[3], metal: tx[4] };
   lib.flat().forEach(a => { if (a && a.word && !LIB.has(a.word)) LIB.set(a.word, a) });
   MATS = [triMat(TX.brick, { scale: .55, snow: 1 }), triMat(TX.conc, { scale: .45, snow: 1, nstr: .8 }), glassMat(), triMat(TX.snow, { scale: .4, snow: 0, rough: .9, nstr: .5 }), triMat(TX.metal, { scale: .5, snow: .8, metal: 1, rough: 1 })];
