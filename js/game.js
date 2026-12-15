@@ -399,7 +399,7 @@ function loadSkyline() {
 }
 const BEACONS = [];
 let ENVT = null;
-function envAll() { if (!ENVT) return; scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m && m.isMeshStandardMaterial && !m.envMap && (m.metalness > .45 || m.roughness < .2)) { m.envMap = ENVT; if (m.metalness > .45 && m.roughness > .15) m.envMapIntensity = Math.min(m.envMapIntensity, .35); m.needsUpdate = true } }) }) }
+function envAll() { if (!ENVT) return; scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m && m.isMeshStandardMaterial && !m.envMap && !m.userData.noEnv && (m.metalness > .45 || m.roughness < .2)) { m.envMap = ENVT; if (m.metalness > .45 && m.roughness > .15) m.envMapIntensity = Math.min(m.envMapIntensity, .35); m.needsUpdate = true } }) }) }
 
 // snow: two layers of soft flakes that follow the camera
 const flakeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c) })();
@@ -604,12 +604,13 @@ const VM = new T.Group(); cam.add(VM);
 const gun = new T.Group(); VM.add(gun); gun.position.set(.24, -.24, -.46);
 { const m = (c, r, me) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: me, envMapIntensity: 1 });
   const add = (g, mat, x, y, z) => { const o = new T.Mesh(g, mat); o.position.set(x, y, z); gun.add(o); return o };
-  const steel = m(0x26282e, .35, .9), poly = m(0x15161a, .7, 0), glove = m(0x2b2620, .9, 0), cuff = m(0x6b2a22, .95, 0);
+  const steel = m(0x2a2c32, .38, .85), poly = m(0x121316, .7, 0), glove = m(0x2b2620, .9, 0), cuff = m(0x6b2a22, .95, 0); [steel, poly, glove, cuff].forEach(x => x.userData.noEnv = true);
   add(new T.BoxGeometry(.034, .046, .2), steel, 0, .02, -.02); add(new T.BoxGeometry(.03, .03, .17), poly, 0, -.012, -.01);
   add(new T.BoxGeometry(.03, .1, .05), poly, 0, -.07, .06).rotation.x = .25; add(new T.CylinderGeometry(.008, .008, .05, 8), steel, 0, .022, -.14).rotation.x = Math.PI / 2;
   const strip = new T.MeshBasicMaterial({ color: new T.Color(.4, 2.4, 2.5), toneMapped: false }); add(new T.BoxGeometry(.035, .004, .12), strip, 0, .045, -.02);
   const hand = add(new T.BoxGeometry(.07, .08, .09), glove, 0, -.075, .075); hand.rotation.x = .25; add(new T.CylinderGeometry(.04, .045, .12, 10), cuff, .01, -.11, .15).rotation.x = 1.2;
   gun.traverse(o => { if (o.isMesh) o.renderOrder = 10 }) }
+const breath = new T.Sprite(new T.SpriteMaterial({ map: flakeTex, color: 0xb8c4d8, transparent: true, opacity: 0, depthWrite: false })); breath.scale.set(.5, .35, 1); breath.position.set(0, -.12, -.45); breath.renderOrder = 11; cam.add(breath); let breathT = 2;
 const muzzle = new T.Sprite(new T.SpriteMaterial({ map: flakeTex, color: new T.Color(4, 2.6, 1.2), toneMapped: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
 muzzle.scale.set(.18, .18, 1); muzzle.position.set(0, .02, -.2); muzzle.visible = false; gun.add(muzzle);
 let held = null;
@@ -871,7 +872,7 @@ function edgeTex(kind) {
   const vn = (x, y) => { x = (x % 1) * N; y = (y % 1) * N; const xi = x | 0, yi = y | 0, xf = sm(x - xi), yf = sm(y - yi), i = yi * (N + 1) + xi, a = G[i], b = G[i + 1], cc = G[i + N + 1], d = G[i + N + 2]; return a + (b - a) * xf + (cc - a) * yf + (a - b - cc + d) * xf * yf };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h, r = Math.hypot((u - .5) * 2, (v - .5) * 2); const n = vn(u, v) * .5 + vn(u * 2.3 + .1, v * 2.3 + .3) * .3 + vn(u * 5.1 + .7, v * 5.1 + .2) * .2; let A, Rr, Gc, Bb;
     if (kind === 'frost') { const f = r - .9 + (n - .5) * .6; A = clamp(f * 2.6, 0, .9); const fine = vn(u * 9.7 + .3, v * 9.7 + .6); A = Math.min(1, A * (.75 + fine * .5)); Rr = 210 + fine * 45; Gc = 228 + fine * 27; Bb = 255 }
-    else { const dr = vn(u * 7.3 + .5, .37); const top = v < .25 && dr > .6 ? (.25 - v) * (dr - .6) * 9 : 0; const f = r - .95 + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
+    else { const dr = vn(u * 3.1 + .5, .37) * .6 + vn(u * 11.7 + .2, .61) * .4, dl = .08 + vn(u * 2.3 + .9, .2) * .22; const top = v < dl && dr > .62 ? (dl - v) / dl * (dr - .62) * 6 : 0; const f = r - .95 + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
     const k = (y * w + x) * 4; Dd[k] = Rr; Dd[k + 1] = Gc; Dd[k + 2] = Bb; Dd[k + 3] = A * 255 }
   g.putImageData(im, 0, 0);
   if (kind === 'frost') { g.strokeStyle = 'rgba(235,245,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 70; i++) { const side = i % 4; let x = side === 0 ? 0 : side === 1 ? w : Math.random() * w, y = side < 2 ? Math.random() * h : side === 2 ? 0 : h; let a = Math.atan2(h / 2 - y, w / 2 - x) + rnd(-.6, .6), L = rnd(20, 70); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; g.lineTo(x, y); a += rnd(-.5, .5) } g.stroke() } }
@@ -919,6 +920,8 @@ function update(dt) {
   const edge = clamp((dc - (RMAX - 25)) / 25, 0, 1);
   if (nearHeat) P.warm = Math.min(100, P.warm + 12 * dt); else if (P.soak <= 0) P.warm -= ((P.parka ? .3 : .75) + edge * 4) * dt;
   if (P.warm <= 0) { P.warm = 0; P.hp -= 3 * dt; if (P.hp <= 0) die('The cold took you.') }
+  // visible breath in the cold
+  breathT -= dt * (run ? 1.6 : 1); if (breathT <= 0) { breathT = run ? 1.4 : 2.6; breath.material.opacity = clamp((80 - P.warm) / 60, .12, .45); breath.scale.set(.35, .25, 1) } breath.material.opacity = Math.max(0, breath.material.opacity - dt * .35); breath.scale.x += dt * .35; breath.scale.y += dt * .25; breath.position.y = -.12 + (.45 - breath.material.opacity) * .1;
   // snow follows camera
   const a = snowPos; const wind = Math.sin(tt * .3) * 1.2 + 1.4;
   for (let i = 0; i < SN; i++) { a[i * 3 + 1] -= dt * snowVel[i]; a[i * 3] += dt * (wind + Math.sin(tt + i) * .4); if (a[i * 3 + 1] < 0) a[i * 3 + 1] += 40; if (a[i * 3] > 45) a[i * 3] -= 90 } snowG.attributes.position.needsUpdate = true; snow.position.set(p.x, 0, p.z);

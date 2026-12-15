@@ -144,6 +144,24 @@ flowchart LR
 
 Inspired by, never copied from: no characters, vehicles, logos or shots taken from those films.
 
+## Build status
+
+```mermaid
+flowchart LR
+  subgraph Built
+    A[Real Queen & Spadina<br/>OSM footprints + infill] --> B[Destructible PBR voxels<br/>~217k blocks]
+    C[Far skyline<br/>cropped city mesh] --> D[Night lighting<br/>lamps, neon, bloom, shadows]
+    E[1100 lexicon assets] --> F[Generic item behaviours]
+    G[MakeHuman CC0 people] --> H[Skinned rivals]
+  end
+  subgraph Next
+    I[Networked PVP]
+    J[Production art for vetted items]
+    K[Interiors + subway level]
+  end
+  Built --> Next
+```
+
 ## Production stack
 
 ```mermaid
