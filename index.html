@@ -393,7 +393,7 @@ $('lexf').addEventListener('submit',e=>{e.preventDefault();const w=$('lexw').val
  if(!id){$('lexmsg').textContent=`The chalk refuses “${w}”. That word hasn’t been cleared for the Six.`;return}
  const D=ITEMS[id];if(lexMode==='free'&&D.tier>=3){$('lexmsg').textContent=`${D.name} is too heavy for a first word. Earn it at a Chalk Shrine.`;return}
  give(id);const nm=w.toLowerCase();if(!LEX.includes(nm)){LEX.push(nm);try{localStorage.setItem('scrawl6-lex',JSON.stringify(LEX.slice(-40)))}catch(e){}}
- P.words.push(D.name);$('lex').classList.remove('on');state='play';lock();msg(`“${w}” takes shape: ${D.name}. ${D.desc}`)});
+ P.words.push(D.name);$('lex').classList.remove('on');state='play';lock();msg(D.name)});
 function give(id){const D=ITEMS[id];if(D.passive){P.parka=true}const ex=P.inv.find(i=>i.id===id);
  if(ex&&D.uses){ex.n+=D.uses}else if(!ex){const it={id,n:D.uses||0,cd:0};if(P.inv.length>=4)P.inv[P.sel]=it;else{P.inv.push(it);P.sel=P.inv.length-1}}showHeld()}
 
