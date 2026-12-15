@@ -12,8 +12,25 @@
      While the level is active swap the game's MATS for these: MATS = level.voxelMaterials.map((m,i)=>m||MATS[i]) and rebuild chunks.
 
    Everything else (signs, ceiling, rails, train, gates, props) is non-voxel mesh, merged per material.
-   Lighting: at most 8 real PointLights (level.lights) for characters and weapons; the level's own surfaces are lit by up to 24 analytic
-   tube ("segment") lights evaluated inside the station materials, so tubes flicker and die together with the light they cast. */
+   Lighting: at most 8 real PointLights (level.lights) for characters and weapons; the level's own surfaces are lit by up to 32 analytic
+   tube ("segment") lights evaluated inside the station materials, so tubes flicker and die together with the light they cast.
+
+   LEVEL OBJECT
+     spawn {x,y,z,yaw}            enemySpawns [{x,y,z}]        waypoints [{id:'surface',x,y,z,label}]      shopSpots [{x,y,z,kind,face}]
+     navBoxes [{x0,z0,x1,z1,y,name}]   bounds {min,max}        lights [THREE.PointLight] (already in the scene, <= 8)
+     voxelMaterials [5]            env {background, fog:[hex,density], hemisphere:[sky,ground,intensity], exposure}   (suggested scene settings)
+     update(dt, t, actors)         actors = [playerPos, ...otherBodies] ({x,y,z} feet positions; pass the SAME objects every frame)
+     hit(point, normal, force[, radius])   bullet / blast impact -> kind of thing that reacted or null       (also Station.hit)
+     raycast(origin, dir, max)     nearest interactable on a ray -> {dist, point, normal, kind} | null;  shoot(origin, dir, max, force) = both
+     camLift(x, y, z)              0..1 m to add to the camera (and enemy visuals) on stairs: voxel steps are 1 m blocks, the visible flight is smooth
+     bakeEnv(renderer)             call once after the voxel chunk meshes exist: two reflection probes of the level for the wet floors
+     train { state:'away|arriving|opening|stopped|closing|departing|none', arrive(), depart(), auto, x, speed, doors 0..1, rumble 0..1, bounds:Box3 }
+     interactables [...]           doors, turnstiles, hanging signs/lamps, glass, tubes, vending machines, bins, chairs, tables, elevator button, shutters, screens
+     dispose()
+   SOUND EVENTS  onSound(name, pos:Vector3, volume 0..1).  Names: tube_pop tube_buzz glass_crack glass_break glass_tinkle metal_ping door_hit
+     door_push door_creak door_slam turnstile sign_creak sign_snap sign_fall sign_crash vend_hit vend_clunk vend_crash bin_crash chair_clatter
+     table_crash prop_bump prop_rock button_click elevator_ding elevator_door elevator_thud elevator_dead shutter_rattle screen_zap drip
+     train_approach train_horn train_rumble train_screech train_hiss door_chime train_doors train_depart.   Station.makeSynth() plays them all. */
 (function () {
 'use strict';
 const Station = {}, MAXSL = 32;
@@ -56,9 +73,10 @@ function Atlas(size) { const mk = () => { const c = document.createElement('canv
   this.g.fillStyle = '#1a1a1c'; this.g.fillRect(0, 0, size, size); this.x = 0; this.y = 0; this.rowH = 0;
   this.white = this.sign(16, 16, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h) }, 0); const W = this.white, mu = (W[0] + W[2]) / 2, mv = (W[1] + W[3]) / 2; this.white = [mu, mv, mu, mv] }
 // draw(g,w,h) paints a w*h px sign; lit 0..1 = how much of it is self-lit (copied into the emissive map). returns uv rect
-Atlas.prototype.sign = function (w, h, draw, lit) { const pad = 4; if (this.x + w + pad > this.S) { this.x = 0; this.y += this.rowH + pad; this.rowH = 0 } const x = this.x + 2, y = this.y + 2; this.x += w + pad; this.rowH = Math.max(this.rowH, h);
+Atlas.prototype.sign = function (w0, h0, draw, lit, sc) { sc = sc || 1; const w = Math.round(w0 * sc), h = Math.round(h0 * sc), pad = 4, sh = this.shelves || (this.shelves = []); let S0 = null; for (const q of sh) if (h <= q.h && h > q.h * .4 && q.x + w + pad <= this.S) { S0 = q; break }
+  if (!S0) { S0 = { x: 0, y: this.y, h }; this.y += h + pad; sh.push(S0) } const x = S0.x + 2, y = S0.y + 2; S0.x += w + pad;
   if (y + h > this.S) { console.warn('station atlas full'); return this.white }
-  const g = this.g; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore();
+  const g = this.g; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.scale(sc, sc); draw(g, w0, h0); g.restore();
   if (lit) { this.ge.globalAlpha = lit; this.ge.drawImage(this.c, x, y, w, h, x, y, w, h); this.ge.globalAlpha = 1 }
   const S = this.S, i = .5; return [(x + i) / S, 1 - (y + h - i) / S, (x + w - i) / S, 1 - (y + i) / S] };
 Atlas.prototype.tex = function () { const a = new T.CanvasTexture(this.c), b = new T.CanvasTexture(this.e); a.encoding = b.encoding = T.sRGBEncoding; a.anisotropy = b.anisotropy = 8; return [a, b] };
@@ -97,7 +115,7 @@ vec3 sAlb=vec3(1.); float sR=uRough,sM=uMetal; vec2 sTn=vec2(0.); float sFw=max(
 #endif
 #ifdef S_TILE
 if(sUp==0.){vec2 g=suv/uTile.xy;g.x+=uTile.z*floor(g.y)*.5;vec2 id=floor(g),f=fract(g);vec2 e=min(f,1.-f)*uTile.xy;float dd=min(e.x,e.y);
- float gr=(1.-smoothstep(.003,.003+sFw*1.2+.002,dd))*clamp(.009/(sFw+1e-5),0.,1.);
+ float gr=(1.-smoothstep(.0015,.003+sFw,dd))*clamp(.006/(sFw+1e-5),0.,1.);
  float h=sHash(id),gl=dot(sAlb,vec3(.3333));float gm=smoothstep(.12,.5,gl);
  float st=sVn(vec2(suv.x*2.6,suv.y*.3))*.6+sVn(vec2(suv.x*9.,suv.y*.8))*.4;float low=smoothstep(1.1,.0,fract(vWP.y*.2)*5.);
  vec3 col=uTileCol*(.9+.1*h)*mix(.74,1.,gm)*mix(.72,1.,smoothstep(.2,.62,st));
@@ -132,7 +150,7 @@ if(sUp>0.){vec2 f=fract(suv/.06)-.5;float d=length(f);float k=clamp(.02/(sFw+1e-
 #endif
 #ifdef S_WET
 if(sUp>0.){float w=sFbm(vWP.xz*uWet.y)*.65+sFbm(vWP.xz*uWet.y*3.7+9.)*.35;float pud=smoothstep(uWet.x,uWet.x+.1,w)*uWet.z;
- float rp=0.; sAlb*=mix(1.,.5,pud);sR=mix(sR,.035,pud);sTn*=1.-pud*.94;
+ float rp=0.; sAlb*=mix(1.,.5,pud);sR=mix(sR,.09,pud);sTn*=1.-pud*.94;
  float damp=smoothstep(uWet.x-.22,uWet.x,w)*uWet.z;sR=mix(sR,sR*.45,damp);sAlb*=mix(1.,.78,damp);}
 #endif
 diffuseColor.rgb*=sAlb;
@@ -148,7 +166,7 @@ const GL_LIGHTS = `
   vec3 pa=A-vWP;float rab=dot(wR,ab);float ts=clamp((dot(wR,pa)*rab-dot(ab,pa))/max(ab2-rab*rab,1e-4),0.,1.);
   vec3 Ls=A+ab*ts-vWP;float ds=length(Ls);Ls/=max(ds,1e-4);float nl=clamp(dot(wN,Ls),0.,1.);
   if(nl>0.){IncidentLight il;il.direction=Ls;il.color=lc;il.visible=true;float at2=pow2(clamp(1.-ds/(rngv*1.6),0.,1.))/(1.+ds*uSLb[i].w*.5);
-   reflectedLight.directSpecular+=lc*at2*nl*PI*BRDF_Specular_GGX(il,wV,wN,material.specularColor,max(material.specularRoughness,.07));}
+   reflectedLight.directSpecular+=lc*at2*nl*.6*BRDF_Specular_GGX(il,wV,wN,material.specularColor,max(material.specularRoughness,.2));}
  }}`;
 
 function patch(mat, defs, u, SLU) {
@@ -175,7 +193,8 @@ function Rig() { const mk = (C, n) => { const a = []; for (let i = 0; i < n; i++
    mode: 'ok' | 'buzz' | 'flick' | 'dying' | 'dead' | 'pulse' */
 Rig.prototype.seg = function (a, b, col, inten, range, box, mode, fall) { const i = this.segs.length; if (i >= MAXSL) { console.warn('station: too many tube lights'); return this.segs[i - 1] }
   const U = this.U; U.uSLa.value[i].set(a[0], a[1], a[2], range); U.uSLb.value[i].set(b[0], b[1], b[2], fall == null ? .55 : fall); U.uSLmn.value[i].set(box[0], box[1], box[2]); U.uSLmx.value[i].set(box[3], box[4], box[5]);
-  const c = rgb(col), s = { i, a, b, c, inten, range, mode: mode || 'ok', k: -1, kt: 1, glow: [], real: [], on: [], t: Math.random() * 9, hold: 0, alive: 1, n: 0 }; this.segs.push(s); return s };
+  inten *= Rig.K; const c = rgb(col), s = { i, a, b, c, inten, range, mode: mode || 'ok', k: -1, kt: 1, glow: [], real: [], on: [], t: Math.random() * 9, hold: 0, alive: 1, n: 0 }; this.segs.push(s); return s };
+Rig.K = .42;
 Rig.prototype.move = function (s, a, b) { this.U.uSLa.value[s.i].set(a[0], a[1], a[2], s.range); const w = this.U.uSLb.value[s.i].w; this.U.uSLb.value[s.i].set(b[0], b[1], b[2], w) };
 Rig.prototype.update = function (dt, t, sound) { for (const s of this.segs) { let k = 1; const m = s.mode;
     if (m === 'dead') k = 0; else if (m === 'pulse') k = .35 + .65 * Math.pow(.5 + .5 * Math.sin(t * 2.2 + s.i), 2); else if (m === 'buzz') k = .94 + .06 * Math.sin(t * 37 + s.i * 3) * Math.sin(t * 13.3);
@@ -203,7 +222,7 @@ function makeMaterials(aurl, rig, atlasTex, V) {
   const F = V.floors;
   M.finish = std({}, { S_SURF: 1, S_MAPA: 1, S_TILE: 1, S_FLOOR: 1, S_WET: 1 }, U([S.wall, .22, 0, 1, .5], [S[F.B[0]], ...F.B.slice(1)], [S[F.C[0]], ...F.C.slice(1)], { uTile: V.tile, uTileCol: V.tileCol, uGrout: V.grout, uFT: F.joint, uWet: V.wet }));
   M.conc = std({}, { S_SURF: 1, S_MAPA: 1, S_PANEL: 1, S_WET: 1 }, U([S.wall, .3, .35, 1.05, .9, [1.25, 1.25, 1.27]], null, null, { uTile: [2, 2, 0, 0], uWet: [.6, .35, 1, 0] }));
-  M.metal = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.cfloor, .6, 0, .62, .25, [2.1, 2.1, 2.1]], null, null, { uMetal: .7 }));
+  M.metal = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.cfloor, .6, 0, .85, .25, [2.1, 2.1, 2.1]], null, null, { uMetal: .45 }));
   M.steel = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.shutter, .9, .1, .55, .35, [1.5, 1.5, 1.5]], null, null, { uMetal: .9 }));
   M.shutter = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.shutter, .55, .5, .8, 1.2, [1.1, 1.12, 1.15]], null, null, { uMetal: .55 }));
   M.snow = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.snow, .5, .3, 1, .8, [1.5, 1.55, 1.65]]));
@@ -213,19 +232,19 @@ function makeMaterials(aurl, rig, atlasTex, V) {
   M.prop = std({ map: atlasTex[0], emissiveMap: atlasTex[1], emissive: 0xffffff, emissiveIntensity: 1.15, roughness: .55, metalness: .15 });
   M.stain = std({ map: atlasTex[0], roughness: .34, metalness: .85 });
   M.debris = std({ vertexColors: false, roughness: .4, metalness: .3 });
-  M.glass = std({ vertexColors: false, color: 0x9fc4cc, transparent: true, opacity: .22, roughness: .04, metalness: .2, depthWrite: false, side: T.DoubleSide });
+  M.glass = std({ vertexColors: false, color: 0x3a5058, transparent: true, opacity: .22, roughness: .16, metalness: 0, depthWrite: false, side: T.DoubleSide });
   M.glassCrack = std({ vertexColors: false, color: 0xffffff, transparent: true, opacity: .95, map: crackTex(), roughness: .2, metalness: .1, depthWrite: false, side: T.DoubleSide });
   M.glow = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
   M.hazeTex = hazeTex();
   M.haze = new T.MeshBasicMaterial({ map: M.hazeTex, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide });
   // dead digital ad panels: atlas image torn by scanline glitches, blackouts and RGB split
-  M.screen = new T.ShaderMaterial({ uniforms: { uMap: { value: atlasTex[0] }, uTime: uT }, vertexShader: 'attribute vec4 aR;attribute vec3 color;varying vec2 vUv;varying vec4 vR;varying vec3 vC;void main(){vUv=uv;vR=aR;vC=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  M.screen = new T.ShaderMaterial({ extensions: { derivatives: true }, uniforms: { uMap: { value: atlasTex[0] }, uTime: uT }, vertexShader: 'attribute vec4 aR;attribute vec3 color;varying vec2 vUv;varying vec4 vR;varying vec3 vC;void main(){vUv=uv;vR=aR;vC=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: GL_NOISE + `uniform sampler2D uMap;uniform float uTime;varying vec2 vUv;varying vec4 vR;varying vec3 vC;
 void main(){float sd=vC.r*17.;float t=uTime+sd;float tk=floor(t*9.);float big=step(.82,sHash(vec2(tk*.13,sd)));float band=floor(vUv.y*(8.+10.*sHash(vec2(tk,sd+1.))));
  float sh=(sHash(vec2(band,tk+sd))-.5)*.35*big*step(.5,sHash(vec2(band*3.,tk)));vec2 u=vec2(fract(vUv.x+sh),vUv.y);
  float roll=fract(vUv.y-t*.07);vec2 a=vR.xy+(vR.zw-vR.xy)*u;vec2 a2=vR.xy+(vR.zw-vR.xy)*vec2(clamp(u.x+.012+.03*big,0.,1.),u.y);
  vec3 c=vec3(texture2D(uMap,a2).r,texture2D(uMap,a).g,texture2D(uMap,vec2(a.x,a.y)).b);
- float px=.75+.25*sin(vUv.y*vC.g*900.);float dead=step(vC.b,sHash(vec2(floor(t*.6),sd)));float fl=.55+.45*sHash(vec2(tk,sd+4.));
+ float ph=vUv.y*vC.g*150.;float px=mix(.88,.76+.24*sin(ph*6.2832),clamp(1.-fwidth(ph)*2.2,0.,1.));float dead=step(vC.b,sHash(vec2(floor(t*.6),sd)));float fl=.55+.45*sHash(vec2(tk,sd+4.));
  c=c*px*fl*(1.-dead*.93)+vec3(.02,.03,.05)+smoothstep(.96,1.,roll)*.12;c+=big*step(.97,sHash(vec2(band,tk)))*vec3(.5,.1,.6);
  gl_FragColor=vec4(c*1.15,1.);}` });
   // drifting ground fog in the track pit
@@ -233,7 +252,7 @@ void main(){float sd=vC.r*17.;float t=uTime+sd;float tk=floor(t*9.);float big=st
     fragmentShader: GL_NOISE + `uniform float uTime,uGust;uniform vec3 uCol;varying vec3 vP;varying vec2 vUv;
 void main(){vec2 p=vP.xz*vec2(.18,.42)+vP.y*3.;float n=sFbm(p+vec2(uTime*(.06+uGust*.6),uTime*.015))*sFbm(p*2.3-vec2(uTime*.04,-uTime*.03)+5.);
  float a=smoothstep(.1,.42,n)*smoothstep(0.,.18,vUv.y)*smoothstep(1.,.82,vUv.y)*smoothstep(0.,.05,vUv.x)*smoothstep(1.,.95,vUv.x);
- float d=gl_FragCoord.z/gl_FragCoord.w;gl_FragColor=vec4(uCol*(.55+.6*n),a*.5*smoothstep(.4,2.5,d)*smoothstep(70.,25.,d));}` });
+ float d=gl_FragCoord.z/gl_FragCoord.w;gl_FragColor=vec4(uCol*(.35+.5*n),a*.2*smoothstep(.4,3.,d)*smoothstep(70.,25.,d));}` });
   // ambient particles: dust motes in the light, snow drifting in at exits, ceiling drips
   M.pts = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uT, uScale: { value: 520 } }, vertexShader: `attribute vec4 aP;attribute vec3 aB;uniform float uTime,uScale;varying vec4 vC;
 void main(){vec3 p=position;float t=uTime*aP.y+aP.z*37.;float a=1.;vec3 c=vec3(.75,.82,.95);float sz=aP.w;
@@ -356,7 +375,7 @@ Station.build = function (o) {
       update(dt, t, actors) { if (this.dead || this.hp > 1) return; for (const q of actors) if (q.x > box.min.x - .3 && q.x < box.max.x + .3 && q.z > box.min.z - .3 && q.z < box.max.z + .3 && q.y + 1.5 > box.min.y && q.y < box.max.y) { this.shatter(v3(q.x, q.y + 1, q.z)); break } } }); return a }
 
   /* knock-over props: 'vend' vending machine, 'bin' trash can, 'chair', 'table'.  Rock when nudged, topple when hit hard, spill contents */
-  const KDEF = { vend: { w: .95, h: 1.86, d: .78, mass: 5, cols: [0xc8202a, 0x2a62c8, 0xd8d8dc, 0xe0a020, 0x20a060], n: 14, snd: 'vend_crash' }, bin: { w: .5, h: .95, d: .5, mass: 1, cols: [0xd8d4c8, 0x8a6a40, 0xc8202a, 0x3a3a3a, 0xe8e8e8, 0x2a62c8], n: 12, snd: 'bin_crash' },
+  const KDEF = { vend: { w: .95, h: 1.86, d: .78, mass: 3.2, cols: [0xc8202a, 0x2a62c8, 0xd8d8dc, 0xe0a020, 0x20a060], n: 14, snd: 'vend_crash' }, bin: { w: .5, h: .95, d: .5, mass: 1, cols: [0xd8d4c8, 0x8a6a40, 0xc8202a, 0x3a3a3a, 0xe8e8e8, 0x2a62c8], n: 12, snd: 'bin_crash' },
     chair: { w: .45, h: .85, d: .45, mass: .5, cols: [], n: 0, snd: 'chair_clatter' }, table: { w: .8, h: .74, d: .8, mass: 1.6, cols: [0xe8e8e8, 0x8a6a40, 0xc8202a], n: 5, snd: 'table_crash' } };
   function addKnock(kind, x, y, z, yaw, col) { const K = KDEF[kind], g = new T.Group(), inner = new T.Group(); g.add(inner); g.position.set(x, y, z); root.add(g); const w = K.w / 2, dd = K.d / 2, h = K.h;
     const m = part(b => {
@@ -372,7 +391,7 @@ Station.build = function (o) {
         if (kind === 'vend') { spill(v3(x, y + .25, z).addScaledVector(v3(Math.sin(yaw || 0), 0, Math.cos(yaw || 0)), dd + .1), { x: Math.sin(yaw || 0) * .4, z: Math.cos(yaw || 0) * .4 }, 1, K.cols, .06, .07, 1.6); sound('vend_clunk', p, .8) } else if (K.n) spill(v3(x, y + h, z), { y: .6 }, 1, K.cols, .04, .09, 1.6) },
       update(dt, t, actors) { if (this.down) return; for (const q of actors) { const dx = x - q.x, dz = z - q.z, d2 = dx * dx + dz * dz; if (d2 < (rad + .42) * (rad + .42) && q.y - y > -.6 && q.y - y < h) { const pv = prevA.get(q); if (pv) { const sp = Math.hypot(q.x - pv[0], q.z - pv[1]) / Math.max(dt, 1e-3); if (sp > 1.5 && this.th < .05 && this.om < .2) { this.knock(dx, dz, sp * .34); sound(kind === 'vend' ? 'vend_hit' : 'prop_bump', this.pos, .6) } } } prevA.set(q, [q.x, q.z]) }
         if (!this.dir || (this.th === 0 && this.om === 0)) return; const crit = Math.atan2(rad, h / 2);
-        this.om += (this.th > crit ? 11 * Math.sin(this.th) + 2 : -9) * dt; this.th += this.om * dt;
+        this.om += (this.th > crit ? 11 * Math.sin(this.th) + 2 : -5) * dt; this.th += this.om * dt;
         if (this.th <= 0) { this.th = 0; if (this.om < -.8) sound('prop_rock', this.pos, .5); this.om = this.om < -.8 ? -this.om * .3 : 0 }
         if (this.th >= Math.PI / 2) { this.th = Math.PI / 2; if (this.om > 1.2 && !this.b1) { this.b1 = true; this.om *= -.22 } else { this.down = true; this.om = 0 } if (!this.sp) { this.sp = true; sound(K.snd, this.pos, 1); const top = base.clone().addScaledVector(this.dir, h * .9); top.y += .25; if (K.n) spill(top, { x: this.dir.x * .7, z: this.dir.z * .7, y: .2 }, K.n, K.cols, .05, .1, 2.4); sparks(top, kind === 'vend' ? 12 : 0) } }
         inner.parent.quaternion.setFromAxisAngle(this.ax, this.th); if (this.down) this.box.setFromObject(g) } }); return a }
@@ -383,10 +402,10 @@ Station.build = function (o) {
   SG.vend = A.sign(256, 500, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a1030'); gr.addColorStop(1, '#0a1626'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#05070a'; g.fillRect(14, 70, w - 70, h - 170);
     const cs = ['#d0222c', '#2a66d0', '#e0e0e4', '#e6a820', '#22a866', '#b030c0']; for (let r = 0; r < 5; r++) { g.fillStyle = '#1a2230'; g.fillRect(14, 70 + r * 66 + 56, w - 70, 6); for (let c = 0; c < 6; c++) { if (R() < .22) continue; g.fillStyle = cs[Math.floor(R() * 6)]; g.fillRect(22 + c * 29, 70 + r * 66 + 14, 20, 42); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(24 + c * 29, 70 + r * 66 + 16, 4, 38) } }
     txt(g, 'COLD DRINKS', w / 2, 36, 30, '#f4f6ff', 'center', 800); g.fillStyle = '#10141a'; g.fillRect(w - 50, 90, 38, 150); g.fillStyle = '#35e07a'; g.fillRect(w - 44, 100, 26, 12); for (let i = 0; i < 9; i++) { g.fillStyle = '#2a3038'; g.fillRect(w - 44 + (i % 3) * 9, 124 + Math.floor(i / 3) * 10, 7, 7) }
-    g.fillStyle = '#05070a'; g.fillRect(30, h - 80, w - 100, 50); grime(g, w, h, R, 30, .25) }, .75);
+    g.fillStyle = '#05070a'; g.fillRect(30, h - 80, w - 100, 50); grime(g, w, h, R, 30, .25) }, .75, .75);
   SG.bin = A.sign(96, 96, (g, w, h) => { g.fillStyle = '#3f464e'; g.fillRect(0, 0, w, h); txt(g, 'WASTE', w / 2, h / 2, 24, '#d8dadc', 'center') }, 0);
   const bandSign = (name, l1, l2, dir) => A.sign(1024, 80, (g, w, h) => { g.fillStyle = '#14161a'; g.fillRect(0, 0, w, h); if (l1) { arrow(g, 40, h / 2, 34, dir || Math.PI, '#f2f2f2'); txt(g, l1, 78, 24, 26, '#f2f2f2', 'left', 700); txt(g, l2, 78, 56, 26, '#f2f2f2', 'left', 400) }
-    txt(g, name, 700, h / 2 + 2, 50, '#f4f4f4', 'center', 700); g.fillStyle = V.triCss; g.beginPath(); g.moveTo(950, 62); g.lineTo(976, 14); g.lineTo(1002, 62); g.fill(); grime(g, w, h, R, 20, .18) }, .12);
+    txt(g, name, 700, h / 2 + 2, 50, '#f4f4f4', 'center', 700); g.fillStyle = V.triCss; g.beginPath(); g.moveTo(950, 62); g.lineTo(976, 14); g.lineTo(1002, 62); g.fill(); grime(g, w, h, R, 20, .18) }, .12, .85);
   SG.band = bandSign(V.name, V.way[0], V.way[1]); SG.band2 = bandSign(V.name, V.way2[0], V.way2[1], 0);
   SG.plate = A.sign(384, 104, (g, w, h) => { g.fillStyle = '#e9e9e6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); txt(g, V.name.toUpperCase(), w / 2, h / 2 + 3, 58, '#111', 'center', 800); grime(g, w, h, R, 30, .2) }, .04);
   SG.num = [1, 2, 3, 4, 5, 6].map(n => A.sign(64, 96, (g, w, h) => { g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, w, h); txt(g, '' + n, w / 2, h / 2 + 4, 72, '#e8e8e8', 'center', 400) }, .05));
@@ -398,34 +417,37 @@ Station.build = function (o) {
   SG.vent = A.sign(128, 96, (g, w, h) => { g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, w, h); for (let y = 8; y < h - 6; y += 9) { g.fillStyle = '#1a1b1c'; g.fillRect(8, y, w - 16, 4); g.fillStyle = '#c8cacc'; g.fillRect(8, y + 4, w - 16, 2) } grime(g, w, h, R, 20, .3) }, 0);
   SG.panel = A.sign(96, 128, (g, w, h) => { g.fillStyle = '#8f9396'; g.fillRect(0, 0, w, h); g.strokeStyle = '#4a4d50'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#e8c21a'; g.fillRect(30, 20, 36, 26); txt(g, '!', 48, 34, 22, '#111', 'center', 800); g.fillStyle = '#2a2c2e'; g.fillRect(70, 60, 10, 18); grime(g, w, h, R, 14, .3) }, 0);
   SG.call = A.sign(64, 128, (g, w, h) => { g.fillStyle = '#a9adb1'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5c6064'; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#16181b'; g.beginPath(); g.arc(w / 2, 46, 15, 0, 7); g.fill(); g.fillStyle = '#17489a'; g.fillRect(16, 84, 32, 30); txt(g, '↕', w / 2, 100, 24, '#fff', 'center') }, 0);
-  const way = (lines, wpx) => A.sign(wpx || 640, 128, (g, w, h) => { g.fillStyle = '#101216'; g.fillRect(0, 0, w, h); g.fillStyle = AC; g.fillRect(0, 0, w, 10); lines.forEach((L, i) => { const y = 44 + i * 50; if (L[0] != null) arrow(g, 40, y, 34, L[0], '#f2f2f2'); txt(g, L[1], 76, y + 2, 34, '#f2f2f2', 'left', i ? 400 : 700) }) }, .55);
+  const way = (lines, wpx) => A.sign(wpx || 640, 128, (g, w, h) => { g.fillStyle = '#101216'; g.fillRect(0, 0, w, h); g.fillStyle = AC; g.fillRect(0, 0, w, 10); lines.forEach((L, i) => { const y = 44 + i * 50; if (L[0] != null) arrow(g, 40, y, 34, L[0], '#f2f2f2'); txt(g, L[1], 76, y + 2, 34, '#f2f2f2', 'left', i ? 400 : 700) }) }, .55, .8);
   SG.wayUp = way([[-Math.PI / 2, 'Exit  ·  Street'], [-Math.PI / 2, 'Elevator']]); SG.waySurf = way([[0, 'Street level'], [0, V.street]]); SG.wayTrains = way([[Math.PI, 'Trains'], [Math.PI, V.way[1] || 'Platform']]);
   SG.wayWalk = way([[0, 'Underground walkway'], [0, 'Exit to street']]); SG.fares = way([[null, 'Fares'], [null, 'Collector on duty: NO']], 512);
-  const shop = (name, sub, bg, fg, lit) => A.sign(640, 96, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); txt(g, name, 28, h / 2 - (sub ? 10 : 0), 46, fg, 'left', 800); if (sub) txt(g, sub, 30, h - 20, 18, fg, 'left', 400); grime(g, w, h, R, 16, .2) }, lit);
+  const shop = (name, sub, bg, fg, lit) => A.sign(640, 96, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); txt(g, name, 28, h / 2 - (sub ? 10 : 0), 46, fg, 'left', 800); if (sub) txt(g, sub, 30, h - 20, 18, fg, 'left', 400); grime(g, w, h, R, 16, .2) }, lit, .7);
   SG.shops = [shop('KOVA COFFEE', 'espresso · pastry', '#20140c', '#f0c890', .7), shop('NORTHLIGHT PHARMACY', null, '#0c2a22', '#d8fff0', .5), shop('SIX NOODLE', 'hand pulled · open late', '#5a0c10', '#ffe9c0', .8), shop('TUCK SHOP', 'news · lotto · transit fares', '#10182a', '#e8ecff', .25),
     shop('DRY CLEAN + KEYS', null, '#e4e0d4', '#1a1a1a', .15), shop('VOLT MOBILE', 'repairs while you wait', '#1a0826', '#ff7ad8', .8), shop('HARBOUR GRILL', 'burgers · poutine', '#261a08', '#ffc23a', .6), shop('GREENHOUSE SALADS', null, '#0e2410', '#bff0a0', .3)];
   const ad = (bg0, bg1, big, small, fg) => A.sign(256, 448, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, bg0); gr.addColorStop(1, bg1); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalAlpha = .18; for (let i = 0; i < 9; i++) { g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * w, R() * h, 20 + R() * 90, 0, 7); g.fill() } g.globalAlpha = 1;
-    big.split('|').forEach((s, i) => txt(g, s, 20, 110 + i * 62, 56, fg, 'left', 800)); small.split('|').forEach((s, i) => txt(g, s, 22, h - 90 + i * 26, 20, fg, 'left', 400)); g.fillStyle = fg; g.fillRect(20, 40, 60, 8) }, 0);
+    big.split('|').forEach((s, i) => txt(g, s, 20, 110 + i * 62, 56, fg, 'left', 800)); small.split('|').forEach((s, i) => txt(g, s, 22, h - 90 + i * 26, 20, fg, 'left', 400)); g.fillStyle = fg; g.fillRect(20, 40, 60, 8) }, 0, .75);
   SG.ads = [ad('#ff2a8a', '#3a0a5a', 'STAY|INSIDE', 'curfew 21:00|city of toronto notice', '#fff'), ad('#0a2a4a', '#06b0c0', 'HEAD|COUNT|TONIGHT', 'report to your line|bring your tag', '#f4ffff'), ad('#f0b020', '#b02a10', 'WARM|UP', 'shelter level B2|follow the lights', '#1a0a04'), ad('#101018', '#5a1a8a', 'FLOCK|WITH|US', 'homo techno|line 2 · line 4', '#ff9ae0'), ad('#e8e8ea', '#9aa0a8', 'COAL|ASH|BONE', 'ration schedule|week 51', '#16181c')];
   SG.map = A.sign(384, 256, (g, w, h) => { g.fillStyle = '#e6e4dc'; g.fillRect(0, 0, w, h); g.lineWidth = 7; g.lineCap = 'round'; [['#e8c21a', [[40, 200], [40, 70], [190, 70], [190, 200]]], ['#1f9a50', [[20, 150], [364, 150]]], ['#b0308a', [[190, 70], [350, 70]]], ['#2a7ad0', [[300, 30], [300, 230]]]].forEach(([c, p]) => { g.strokeStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.fillStyle = '#fff'; p.forEach(q => { g.beginPath(); g.arc(q[0], q[1], 5, 0, 7); g.fill(); g.stroke() }) });
-    txt(g, 'SYSTEM MAP', 16, 22, 20, '#222', 'left', 800); g.fillStyle = 'rgba(160,20,20,.85)'; g.font = '800 44px ' + FONT; g.save(); g.translate(60, 190); g.rotate(-.2); g.fillText('NO SERVICE', 0, 0); g.restore(); grime(g, w, h, R, 40, .25) }, .05);
+    txt(g, 'SYSTEM MAP', 16, 22, 20, '#222', 'left', 800); g.fillStyle = 'rgba(160,20,20,.85)'; g.font = '800 44px ' + FONT; g.save(); g.translate(60, 190); g.rotate(-.2); g.fillText('NO SERVICE', 0, 0); g.restore(); grime(g, w, h, R, 40, .25) }, .05, .75);
   SG.dest = A.sign(256, 48, (g, w, h) => { g.fillStyle = '#060606'; g.fillRect(0, 0, w, h); txt(g, V.dest, w / 2, h / 2 + 2, 34, '#ffa51e', 'center', 800) }, 1);
   SG.carNo = A.sign(96, 40, (g, w, h) => { g.fillStyle = '#c9ccd0'; g.fillRect(0, 0, w, h); txt(g, '5391', w / 2, h / 2 + 2, 28, '#16181b', 'center', 800) }, 0);
   SG.nameBig = A.sign(768, 128, (g, w, h) => { g.fillStyle = V.nameBg; g.fillRect(0, 0, w, h); txt(g, V.name.toUpperCase(), w / 2, h / 2 + 4, 92, V.nameFg, 'center', 800); grime(g, w, h, R, 40, .2) }, .03);
   SG.menu = [0, 1].map(i => A.sign(384, 160, (g, w, h) => { g.fillStyle = '#0b0d12'; g.fillRect(0, 0, w, h); txt(g, i ? 'COMBO  1  2  3' : 'TODAY', 14, 24, 26, '#ffd27a', 'left', 800); for (let r = 0; r < 5; r++) { g.fillStyle = r % 2 ? '#c8d0e0' : '#ffffff'; g.fillRect(14, 52 + r * 21, 150 + R() * 120, 8); g.fillStyle = '#ffd27a'; g.fillRect(w - 70, 52 + r * 21, 44, 8) } }, 0));
   SG.subway = A.sign(640, 110, (g, w, h) => { g.fillStyle = '#101216'; g.fillRect(0, 0, w, h); g.fillStyle = AC; g.fillRect(0, h - 12, w, 12); txt(g, 'SUBWAY', 28, h / 2 - 4, 64, '#f2f2f2', 'left', 800); txt(g, 'CLOSED', w - 28, h / 2 - 4, 40, '#ff3b30', 'right', 800) }, .5);
 
+  SG.city = A.sign(640, 280, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#05060c'); gr.addColorStop(.7, '#141026'); gr.addColorStop(1, '#2a1430'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16; i++) { const bw = 24 + R() * 50, bh = 60 + R() * 190, x = R() * w; g.fillStyle = `rgb(${8 + R() * 10 | 0},${9 + R() * 10 | 0},${16 + R() * 14 | 0})`; g.fillRect(x, h - bh, bw, bh); for (let k = 0; k < bh * bw / 90; k++) { if (R() < .6) continue; g.fillStyle = ['#ffd9a0', '#9fd8ff', '#ff5ab8', '#fff2d0'][Math.floor(R() * 4)]; g.globalAlpha = .25 + R() * .6; g.fillRect(x + 3 + Math.floor(R() * (bw - 6) / 5) * 5, h - bh + 4 + Math.floor(R() * (bh - 8) / 7) * 7, 3, 4) } g.globalAlpha = 1 }
+    for (let i = 0; i < 26; i++) { const c = ['255,80,180', '80,200,255', '255,170,70', '255,60,50'][Math.floor(R() * 4)], x = R() * w, y = h * (.55 + R() * .45), r = 6 + R() * 22, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${c},.55)`); rg.addColorStop(1, `rgba(${c},0)`); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2) } }, .85, .8);
   // ---------------- lights
-  const real = (x, y, z, col, inten, dist, seg) => { if (REAL.length >= 8) return null; const l = new T.PointLight(col, inten, dist, 1.6); l.position.set(x, y, z); root.add(l); REAL.push(l); if (seg) seg.real.push([l, inten]); return l };
+  const real = (x, y, z, col, inten, dist, seg) => { if (REAL.length >= 8) return null; inten *= .5; const l = new T.PointLight(col, inten, dist, 1.6); l.position.set(x, y, z); root.add(l); REAL.push(l); if (seg) seg.real.push([l, inten]); return l };
   const COOL = [.78, .9, 1.0];
   const glowQuad = (x, y, z, s, col, k) => { for (const yaw of [0, Math.PI / 2]) B.quad('haze', x, y, z, s, s, yaw, HZ_GLOW, [col[0] * k, col[1] * k, col[2] * k]); B.quad('haze', x, y, z, s, s, 0, HZ_GLOW, [col[0] * k, col[1] * k, col[2] * k], -Math.PI / 2) };
   /* a run of fluorescent fixtures along x (or z with ax:'z').  Fixtures are grouped into tube-light segments of `seg` metres; mode(i) picks ok/flick/dying/dead per segment.
      Every tube is shootable: it pops, goes dark and takes its share of the light with it. */
-  function tubeRow(s0, s1, y, c, opt) { opt = opt || {}; const ax = opt.ax || 'x', pitch = opt.pitch || 1.5, len = opt.len || 1.2, col = opt.col || COOL, P = (s, yy, cc) => ax === 'x' ? [s, yy, cc] : [cc, yy, s], segL = opt.seg || 16, cuts = opt.cuts || Array.from({ length: Math.max(1, Math.round((s1 - s0) / segL)) + 1 }, (q, i, A) => i / (A.length - 1)), nSeg = cuts.length - 1, out = [];
+  function tubeRow(s0, s1, y, c, opt) { opt = opt || {}; const ax = opt.ax || 'x', pitch = opt.pitch || 1.5, len = opt.len || 1.2, col = opt.col || COOL, P = (s, yy, cc) => ax === 'x' ? [s, yy, cc] : [cc, yy, s], segL = opt.seg || 16, nS0 = Math.max(1, Math.round((s1 - s0) / segL)), cuts = opt.cuts || Array.from({ length: nS0 + 1 }, (q, i) => i / nS0), nSeg = cuts.length - 1, out = [];
     for (let i = 0; i < nSeg; i++) { const a = s0 + (s1 - s0) * cuts[i], b = s0 + (s1 - s0) * cuts[i + 1], mode = opt.mode ? opt.mode(i) : 'ok', n = Math.max(1, Math.floor((b - a) / pitch));
       const S = rig.seg(P(a + .4, y - .05, c), P(b - .4, y - .05, c), col, opt.inten || 1.5, opt.range || 9, opt.box, mode, opt.fall); const mid = P((a + b) / 2, y, c); S.pos = v3(mid[0], mid[1], mid[2]); S.n = S.n0 = n; out.push(S);
       for (let j = 0; j < n; j++) { const m = a + (b - a) * (j + .5) / n, h = len / 2; let g, hb;
-        if (opt.panel) { const w = opt.panel; g = ax === 'x' ? B.box('glow', m - h, y - .012, c - w / 2, m + h, y, c + w / 2, [col[0] * 1.25, col[1] * 1.25, col[2] * 1.25]) : B.box('glow', c - w / 2, y - .012, m - h, c + w / 2, y, m + h, [col[0] * 1.25, col[1] * 1.25, col[2] * 1.25]);
+        if (opt.panel) { const w = opt.panel; g = ax === 'x' ? B.box('glow', m - h, y - .012, c - w / 2, m + h, y, c + w / 2, [col[0] * .95, col[1] * .95, col[2] * .95]) : B.box('glow', c - w / 2, y - .012, m - h, c + w / 2, y, m + h, [col[0] * .95, col[1] * .95, col[2] * .95]);
           hb = ax === 'x' ? bx3(m - h, y - .1, c - w / 2, m + h, y + .1, c + w / 2) : bx3(c - w / 2, y - .1, m - h, c + w / 2, y + .1, m + h) }
         else { const q0 = P(m - h, y + .0, c - .08), q1 = P(m + h, y + .07, c + .08); B.box('paint', q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0xc9cdd2); const t0 = P(m - h + .03, y - .045, c - .025), t1 = P(m + h - .03, y, c + .025);
           g = B.box('glow', t0[0], t0[1], t0[2], t1[0], t1[1], t1[2], [col[0] * 2.1, col[1] * 2.1, col[2] * 2.1]); hb = bx3(q0[0], y - .1, q0[2], q1[0], y + .1, q1[2]) }
@@ -439,7 +461,7 @@ Station.build = function (o) {
   const ACC = V.accent, RED = [2.2, .16, .1], BLUE = [.22, .45, 2.3];
   function bench(x, y, z, len) { B.box('steel', x - len / 2, y + .42, z - .22, x + len / 2, y + .47, z + .22, 0x8a8e94); B.box('steel', x - len / 2, y + .47, z + .17, x + len / 2, y + .86, z + .22, 0x8a8e94); for (const s of [-1, 1]) { B.box('steel', x + s * (len / 2 - .15) - .03, y, z - .2, x + s * (len / 2 - .15) + .03, y + .42, z + .2, 0x5a5e64) } }
   function cctv(x, y, z, yaw) { B.box('paint', x - .03, y - .22, z - .03, x + .03, y, z + .03, 0xd0d2d4); const dx = Math.sin(yaw), dz = Math.cos(yaw); B.box('paint', x - .07 + dx * .1, y - .34, z - .07 + dz * .1, x + .07 + dx * .1, y - .22, z + .07 + dz * .1, 0xe0e2e4); B.box('glow', x + dx * .18 - .015, y - .3, z + dz * .18 - .015, x + dx * .18 + .015, y - .27, z + dz * .18 + .015, [1.8, .1, .08]) }
-  function emergency(x, y, z, box, mode, noLight) { B.box('paint', x - .1, y - .06, z - .1, x + .1, y, z + .1, 0x2a2c2e); const g = B.box('glow', x - .07, y - .15, z - .07, x + .07, y - .06, z + .07, [RED[0] * 1.2, RED[1], RED[2]]); glowQuad(x, y - .12, z, 1.0, RED, .22); if (noLight) return null; const s = rig.seg([x, y - .2, z], [x + .01, y - .2, z], RED, 1.5, 9, box, mode || 'pulse', .35); s.glow.push(g); s.pos = v3(x, y, z); return s }
+  function emergency(x, y, z, box, mode, noLight) { B.box('paint', x - .1, y - .06, z - .1, x + .1, y, z + .1, 0x2a2c2e); const g = B.box('glow', x - .07, y - .15, z - .07, x + .07, y - .06, z + .07, [RED[0] * 1.2, RED[1], RED[2]]); glowQuad(x, y - .12, z, 1.0, RED, .22); if (noLight) return null; const s = rig.seg([x, y - .2, z], [x + .01, y - .2, z], RED, .9, 8, box, mode || 'pulse', .4); s.glow.push(g); s.pos = v3(x, y, z); return s }
   function litter(x0, z0, x1, z1, y, n) { for (let i = 0; i < n; i++) { const x = lerp(x0, x1, R()), z = lerp(z0, z1, R()), s = .05 + R() * .12, a = R() * 3; B.add('prop', GBOX, new T.Matrix4().compose(v3(x, y + .012, z), new T.Quaternion().setFromEuler(new T.Euler(0, a, 0)), v3(s * 1.6, .012 + R() * .03, s)), [0xb8b4a8, 0x6a5a40, 0x8a2a2a, 0x3a4a6a, 0xd8d8d0][Math.floor(R() * 5)], null, W0) } }
   function snowPile(x0, z0, x1, z1, y, h, n) { for (let i = 0; i < n; i++) { const x = lerp(x0, x1, R()), z = lerp(z0, z1, R()), r = .3 + R() * .7, hh = h * (.3 + R() * .7); B.add('snow', new T.SphereGeometry(1, 8, 5, 0, 6.283, 0, 1.5708), new T.Matrix4().compose(v3(x, y - .01, z), new T.Quaternion(), v3(r, hh, r * (.7 + R() * .6))), 0xffffff) } }
   function posterFrame(x, y, z, yaw, uv, w, h) { const dx = Math.sin(yaw), dz = Math.cos(yaw); B.quad('prop', x + dx * .012, y, z + dz * .012, w + .12, h + .12, yaw, W0, 0x1c1e22); B.quad('prop', x + dx * .02, y, z + dz * .02, w, h, yaw, uv, 0x9a9a9a) }
@@ -477,7 +499,7 @@ Station.build = function (o) {
     B.box('yellow', -L, 1, 0, L, 1.014, .62, 0xffffff); B.box('paint', -L, .78, -.03, L, 1.0, 0, 0x2a2a2c); B.box('conc', -L, .0, -.02, L, .78, .0, 0x3a3a3a);
     // far wall
     if (!P.old) { B.box('paint', -L, 2.86, -4, L, 3.04, -3.985, 0x0a0a0c); B.box('glow', -L, 3.04, -4, L, 3.15, -3.975, [ACC[0] * .62, ACC[1] * .62, ACC[2] * .62]); B.box('paint', -L, 3.15, -4, L, 3.2, -3.985, 0x0a0a0c);
-      rig.seg([-L + 1, 3.1, -3.7], [L - 1, 3.1, -3.7], ACC, .5, 4.2, pbox, 'ok', .9);
+      rig.seg([-L + 1, 3.1, -3.7], [L - 1, 3.1, -3.7], ACC, .3, 3.4, pbox, 'ok', .9);
       for (let x = -L + 9; x < L; x += 16.5) { B.quad('prop', x, 2.15, -3.985, 1.55, .42, 0, SG.plate); B.box('glow', x + 6 - .03, 1.62, -4, x + 6.03, 1.68, -3.97, [2.4, .9, .1]) }
       for (let x = -L + 3; x < L; x += 22) B.quad('prop', x, 1.55, -3.985, .3, .4, 0, SG.danger) }
     else { for (let x = -L + 8; x < L - 3; x += 13) { B.quad('prop', x, 2.75, -3.985, 3.2, .53, 0, SG.nameBig); posterFrame(x + 6.5, 2.35, -4, 0, SG.ads[Math.floor(R() * SG.ads.length)], 1.25, 2.1) }
@@ -486,8 +508,8 @@ Station.build = function (o) {
     const modeA = i => P.modes[i % P.modes.length];
     if (!P.old) { B.box('paint', -L, 3.5, .3, L, 4.12, .42, 0x15171b); B.box('glow', -L, 4.12, .285, L, 4.19, .435, [ACC[0] * .6, ACC[1] * .6, ACC[2] * .6]); for (let x = -L + 2; x < L; x += 4) B.box('paint', x - .03, 4.19, .33, x + .03, CY, .39, 0xcfd2d6);
       for (let x = -L + 7; x < L - 4; x += 13.6) { B.quad('prop', x, 3.8, .424, 6.6, .5, 0, SG.band); B.quad('prop', x, 3.8, .296, 6.6, .5, Math.PI, SG.band2) }
-      P.rows = tubeRow(-L + .5, L - .5, 4.32, .98, { cuts: P.cuts, mode: modeA, inten: 1.55, range: 10, box: pbox, hazeK: .06 });
-      tubeRow(-L + 3, L - 3, 4.34, 5.6, { seg: 31, pitch: 5.2, mode: i => P.modes2[i % P.modes2.length], inten: 1.0, range: 8, box: pbox, haze: 1.4, hazeK: .035 });
+      P.rows = tubeRow(-L + .5, L - .5, 4.32, .98, { cuts: P.cuts, mode: modeA, inten: 1.2, range: 10, box: [-L - 1, -1, -1.3, L + 1, CY + .5, W + .2], hazeK: .035 });
+      tubeRow(-L + 3, L - 3, 4.34, 5.6, { seg: 31, pitch: 5.2, mode: i => P.modes2[i % P.modes2.length], inten: .8, range: 8, box: pbox, haze: 1.4, hazeK: .02 });
       for (let px = -L; px < L; px += 4) { const gone = R() < .07; for (let z = 1.42; z < W - .12; z += .135) { if (gone && R() < .8) continue; if ((z > 5.45 && z < 5.75)) continue; B.box('steel', px + .02, 4.36, z, px + 3.98, 4.47, z + .05, 0xa9adb3) } B.box('paint', px - .03, 4.47, 1.4, px + .03, 4.52, W - .1, 0x18191b) }
       B.box('paint', -L, 4.82, 1.3, L, 4.84, W, 0x050506) }
     else { for (let x = -L + 1.5; x < L; x += 3) B.box('conc', x - .22, CY - .5, -4, x + .22, CY, W, 0x8a8c8e, [.75, 1]);
@@ -579,7 +601,7 @@ Station.build = function (o) {
   function concourse(G) { const wc = G.wallCol, y = 6, mid = (G.sx0 + G.sx1) / 2, mbox = [G.mx0 - 1.2, 5.5, 7.8, G.mx1 + 1.2, 9.6, G.mz1 + 1.2], sbox = [G.sx0 - 1.2, .4, 7.5, G.sx1 + 1.2, 9.6, 20.5];
     vfill(G.mx0, 5, 9, G.mx1 - 1, 5, G.mz1 - 1, VT.BRICK, 0xffffff); vfill(G.mx0 - 1, 9, 8, G.mx1, 9, G.mz1, VT.CONC, 0x6a6c70);
     vfill(G.mx0 - 1, 6, 8, G.mx1, 8, 8, VT.BRICK, wc); vfill(G.mx0 - 1, 6, G.mz1, G.mx1, 8, G.mz1, VT.BRICK, wc); vfill(G.mx0 - 1, 6, 9, G.mx0 - 1, 8, G.mz1 - 1, VT.BRICK, wc); vfill(G.mx1, 6, 9, G.mx1, 8, G.mz1 - 1, VT.BRICK, wc);
-    vcarve(G.sx0, 5, 9, G.sx1 - 1, 5, 18); vcarve(G.sx0, 1, 8, G.sx1 - 1, 4, 8); vfill(G.sx0, 0, 9, G.sx1 - 1, 0, 18, VT.BRICK, 0xffffff);
+    vcarve(G.sx0, 5, 9, G.sx1 - 1, 5, 18); vcarve(G.sx0, 1, 8, G.sx1 - 1, 4, 8); vfill(G.sx0, 0, 8, G.sx1 - 1, 0, 18, VT.BRICK, 0xffffff);
     vfill(G.sx0 - 1, 1, 9, G.sx0 - 1, 6, 18, VT.BRICK, wc); vfill(G.sx1, 1, 9, G.sx1, 6, 18, VT.BRICK, wc); vfill(G.sx0, 1, 19, G.sx1 - 1, 4, 19, VT.CONC, 0x5a5c60);
     vfill(G.sx0 - 2, 0, 9, G.sx0 - 2, 4, 9, VT.CONC, 0x333333); // seal behind the wall return
     stairs({ a0: G.sx0, a1: G.sx1, s0: 9, y0: 1, rise: 5, esc: G.esc, snow: G.stairSnow });
@@ -590,7 +612,7 @@ Station.build = function (o) {
     // ceiling + light
     B.box('ceil', G.mx0, 8.72, 9, G.mx1, 8.76, G.mz1, 0xb9bcc0);
     const md = i => G.mezzModes[i % G.mezzModes.length];
-    tubeRow(9.6, 18.6, 8.712, mid, { ax: 'z', seg: 9, pitch: 2.4, panel: .6, mode: () => G.stairMode, inten: 1.7, range: 12, box: sbox, fall: .32, haze: 2.4, hazeK: .05 });
+    tubeRow(9.6, 18.6, 8.712, mid, { ax: 'z', seg: 9, pitch: 2.4, panel: .6, mode: () => G.stairMode, inten: 2.5, range: 12, box: sbox, fall: .32, haze: 2.4, hazeK: .05 });
     const r1 = tubeRow(G.mx0 + 1, G.mx1 - 1, 8.712, 21.3, { seg: 40, pitch: 2.4, panel: .6, mode: md, inten: 1.4, range: 9, box: mbox, haze: 1.5, hazeK: .035 });
     tubeRow(G.mx0 + 1, G.mx1 - 1, 8.712, G.mz1 - 2.3, { seg: 40, pitch: 2.4, panel: .6, mode: i => md(i + 1), inten: 1.4, range: 9, box: mbox, haze: 1.5, hazeK: .035 });
     real((G.mx0 + G.mx1) / 2, 8.2, 22, 0xc4dcff, .9, 16, r1[0]); real(mid, 5.2, 13, 0xc4dcff, .8, 14);
@@ -618,7 +640,7 @@ Station.build = function (o) {
       addHang(G.mx1 - 6, 8.7, 24.5, Math.PI / 2, 2.6, .52, .35, SG.wayWalk, { uvBack: SG.wayUp, floor: 6, zone: 'mezz' }) }
     addHang(mid, 8.7, 19.6, 0, 2.6, .52, .3, SG.wayTrains, { uvBack: SG.wayUp, floor: 6, zone: 'mezz' });
     cctv(G.mx0 + 1, 8.7, 20, Math.PI * .25); bench(G.mx0 + 3.4, 6, G.mz1 - .5, 2.2); litter(G.mx0, 19, G.mx1, G.mz1, 6, 22); drip(G.mx0 + 4.7, 8.7, 23.6, 2.7); drip(mid + .8, 8.7, 14, 6.5);
-    if (G.elevX) { elevator(G.elevX, 1, 8, -1, true, [G.elevX - 4, .5, 4, G.elevX + 4, 4.5, 10.5]); vfill(G.elevX - 2, 1, 9, G.elevX + 1, 4, 10, VT.CONC, 0x55585c); vcarve(G.elevX - 1, 1, 8, G.elevX, 2, 9); B.quad('prop', G.elevX + 3.6, 2.6, 7.99, 1.5, 1.5, Math.PI, W0, 0xd9a514, 0, Math.PI / 4); elevator(G.elevX, 6, 9, 1, false) }
+    if (G.elevX) { elevator(G.elevX, 1, 8, -1, true, [G.elevX - 4, .5, 4, G.elevX + 4, 4.5, 10.5]); vfill(G.elevX - 2, 1, 9, G.elevX + 1, 4, 10, VT.CONC, 0x55585c); vcarve(G.elevX - 1, 1, 8, G.elevX, 2, 9); vfill(G.elevX - 1, 0, 8, G.elevX, 0, 9, VT.CONC, 0x55585c); B.quad('prop', G.elevX + 3.6, 2.6, 7.99, 1.5, 1.5, Math.PI, W0, 0xd9a514, 0, Math.PI / 4); elevator(G.elevX, 6, 9, 1, false) }
     // ---- corridor
     const x0 = G.mx1 + 1, x1 = G.cx1, z0 = G.cz0, z1 = G.cz1, zc = (z0 + z1) / 2, cbox = [x0 - 2, 5.5, z0 - 1.2, x1 + 1, 9.6, z1 + 1.2], wc2 = G.corrCol;
     vcarve(G.mx1, 6, z0, G.mx1, 8, z1 - 1); vfill(G.mx1, 5, z0, G.mx1, 5, z1 - 1, VT.BRICK, 0xffffff);
@@ -637,7 +659,7 @@ Station.build = function (o) {
       zb('stain', bx - .1, 6, 0, bx, 8.04, .09, 0x8c9096, [.6, 1], W0); zb('stain', bx + 4, 6, 0, bx + 4.1, 8.04, .09, 0x8c9096, [.6, 1], W0);
       if (kind === 'shutter') { const up = R() < .3 ? .25 + R() * .5 : 0; zb('shutter', bx, 6 + up, .02, bx + 4, 8.04, .06, 0xb4b8be, [.7, 1]); zb('steel', bx, 6 + up, .02, bx + 4, 6.09 + up, .08, 0x5a5e64); if (up) zb('prop', bx, 6, .0, bx + 4, 6 + up, .012, 0x030303, null, W0);
         reg({ kind: 'shutter', box: bx3(bx, 6, Z(0), bx + 4, 8.04, Z(.1)), pos: v3(bx + 2, 7, zf), hit(p, nn, f) { sound('shutter_rattle', p, clamp(.5 + f * .2, 0, 1)); sparks(p, 5, nn) } }) }
-      else { vcarve(bx, 6, zw, bx + 3, 7, zw); vfill(bx - 1, 6, zw - dz, bx + 4, 8, zw - dz, VT.CONC, 0x242628); const D = d => zf - dz * d; B.box('paint', bx, 6, D(.98), bx + 4, 6.02, D(0), 0x2a2622);
+      else { vcarve(bx, 6, zw, bx + 3, 7, zw); vfill(bx, 5, zw, bx + 3, 5, zw, VT.CONC, 0x55585c); vfill(bx - 1, 6, zw - dz, bx + 4, 8, zw - dz, VT.CONC, 0x242628); const D = d => zf - dz * d; B.box('paint', bx, 6, D(.98), bx + 4, 6.02, D(0), 0x2a2622);
         const lit = R() < G.shopLit; if (lit) { const c = [[2.1, .25, 1.2], [.4, 1.5, 1.9], [2.0, 1.2, .4]][Math.floor(R() * 3)]; B.box('glow', bx + .2, 7.9, D(.3), bx + 3.8, 7.94, D(.26), c); glowQuad(bx + 2, 7.5, D(.4), 2.6, c, .09) }
         for (let j = 0; j < 4; j++) { const sx = bx + .35 + j * 1.0 + R() * .2, hh = .4 + R() * 1.0, c = [0x8a6a4a, 0x3a4a5a, 0x7a2a3a, 0x9a9a8a, 0x2a2a2a][Math.floor(R() * 5)]; B.box('prop', sx, 6.02, D(.75), sx + .5, 6.02 + hh, D(.4), c, [.5, 1], W0); if (R() < .5) B.box('prop', sx + .1, 6.02 + hh, D(.7), sx + .4, 6.3 + hh, D(.45), lit ? 0xd8d0c0 : 0x5a5650, null, W0) }
         B.box('stain', bx + 1.97, 6, Z(-.04), bx + 2.03, 8.0, Z(.03), 0x8c9096, null, W0); addGlass(bx + .02, 6.04, Z(-.02), bx + 1.96, 7.98, Z(-.005)); addGlass(bx + 2.04, 6.04, Z(-.02), bx + 3.98, 7.98, Z(-.005)) } }
@@ -649,7 +671,7 @@ Station.build = function (o) {
     const a0 = z0 + 1, a1 = z1 - 1, ex = x1 + 6, dx = x1 + 10, ebox = [x1 - 6, 5.5, z0 - .2, dx + 4, 12.6, z1 + .2];
     vfill(x1, 6, z0, dx - 1, 11, z0, VT.BRICK, wc2); vfill(x1, 6, z1 - 1, dx - 1, 11, z1 - 1, VT.BRICK, wc2); vfill(x1, 5, a0, ex - 1, 5, a1 - 1, VT.BRICK, 0xffffff); vfill(ex, 6, a0, dx - 1, 7, a1 - 1, VT.CONC, 0x55585c); vfill(ex, 8, a0, dx - 1, 8, a1 - 1, VT.BRICK, 0xffffff);
     vfill(x1, 12, z0, dx, 12, z1 - 1, VT.CONC, 0x6a6c70); vfill(x1 - 1, 10, z0 - 1, x1 - 1, 12, z1, VT.CONC, 0x6a6c70); vfill(dx, 9, z0, dx, 11, z1 - 1, VT.BRICK, wc2); vcarve(dx, 9, a0, dx, 10, a1 - 1);
-    vfill(dx, 8, z0 - 2, dx + 2, 8, z1 + 1, VT.SNOW, 0xffffff); vfill(dx, 6, z0, dx, 7, z1 - 1, VT.CONC, 0x55585c);
+    vfill(dx, 8, z0 - 2, dx + 2, 8, z1 + 1, VT.SNOW, 0xffffff); vfill(dx + 2, 9, z0 - 2, dx + 2, 10, z1 + 1, VT.SNOW, 0xffffff); vfill(dx + 1, 9, z0 - 2, dx + 1, 10, z0 - 2, VT.SNOW, 0xffffff); vfill(dx + 1, 9, z1 + 1, dx + 1, 10, z1 + 1, VT.SNOW, 0xffffff); vfill(dx, 9, z0 - 2, dx, 11, z0 - 1, VT.CONC, 0x55585c); vfill(dx, 9, z1, dx, 11, z1 + 1, VT.CONC, 0x55585c); vfill(dx, 6, z0, dx, 7, z1 - 1, VT.CONC, 0x55585c);
     stairs({ ax: 'x', a0, a1, s0: x1, y0: 6, rise: 3, snow: 16 });
     OUT.navBoxes.push({ x0: x1, z0: a0, x1: ex, z1: a1, y: 6, y1: 9, name: 'exit-stairs' }, { x0: ex, z0: a0, x1: dx + 3, z1: a1, y: 9, name: 'surface' });
     OUT.waypoints.push({ id: 'surface', x: dx + 1.5, y: 9, z: zc, label: 'REACH THE SURFACE' }); OUT.enemySpawns.push({ x: dx + 1.5, y: 9, z: zc });
@@ -657,8 +679,9 @@ Station.build = function (o) {
     B.box('paint', dx, 9, a0 - .04, dx + 1, 11.05, a0 + .03, 0x1a1c1f); B.box('paint', dx, 9, a1 - .03, dx + 1, 11.05, a1 + .04, 0x1a1c1f); B.box('paint', dx, 11, a0, dx + 1, 11.08, a1, 0x1a1c1f);
     B.quad('prop', dx - .01, 11.5, zc, 1.0, .4, -Math.PI / 2, SG.exit); addHang(x1 - 2.5, 8.7, zc, Math.PI / 2, 1.0, .4, .18, SG.exit, { floor: 6, zone: 'corridor', hp: 2 });
     const er = tubeRow(x1 + 1, dx - 1, 11.93, zc, { seg: 9, pitch: 3, mode: () => 'flick', inten: 1.0, range: 9, box: ebox, haze: 0 });
-    const cold = rig.seg([dx + 1.6, 11.2, a0], [dx + 1.6, 11.2, a1], [.5, .68, 1.25], 1.9, 13, ebox, 'buzz', .22); real(dx - 1, 10.6, zc, 0x9db8ff, 1.1, 15);
+    const cold = rig.seg([dx + 1.6, 11.2, a0], [dx + 1.6, 11.2, a1], [.5, .68, 1.25], 1.35, 13, ebox, 'buzz', .22); real(dx - 1, 10.6, zc, 0x9db8ff, 1.1, 15);
     B.quad('haze', dx - 2.2, 10.2, zc, 7, 2.6, 0, HZ_SHAFT, [.05, .07, .13]); B.quad('haze', dx - 2.2, 10.2, zc - .9, 7, 2.6, 0, HZ_SHAFT, [.03, .045, .09]); glowQuad(dx + 2.6, 11.6, zc - 3, 5, [2.2, 1.1, .3], .16); B.box('glow', dx + 2.9, 11.8, zc - 3.1, dx + 3.1, 11.9, zc - 2.9, [2.6, 1.5, .5]);
+    B.quad('prop', dx + 2.99, 13.4, zc, 22, 9.6, -Math.PI / 2, SG.city, 0x6a6a6a);
     snowIn(dx - 7, 11.9, a0, dx + 3, a1, 5.6, 170, -2.6, 0); snowIn(dx, 12.5, z0 - 2, dx + 3, z1 + 2, 4, 90, -1, .4);
     snowPile(ex - .5, a0 + .1, dx + .8, a1 - .1, 9, .22, 12); snowPile(dx + .6, z0 - 1.5, dx + 2.9, z1 + 1, 9, .3, 14); snowPile(x1 + 3, a0 + .1, ex, a1 - .1, 8, .1, 0);
     if (G.stairSnow) snowIn(G.sx0 + .3, 8.6, 9.5, G.sx1 - .3, 18.5, 6, 46, 0, 0);
@@ -711,7 +734,7 @@ Station.build = function (o) {
       for (const zz of [-.7, .7]) gl.box('p', xa + .8, Y1 - .075, zz - .09, xb - .8, Y1 - .05, zz + .09, [1.25, 1.36, 1.5]);
       for (const sz of [-1, 1]) { const zo = sz * HW, zi = sz * (HW - .07), wb = (b, a0, y0, a1, y1, col, gr) => b.box('p', a0, y0, Math.min(zo, zi), a1, y1, Math.max(zo, zi), col, gr), spans = []; let e = xa;
         for (const d of DOORS) { spans.push([e, cx + d - DW / 2]); e = cx + d + DW / 2 } spans.push([e, xb]);
-        for (const [s0, s1] of spans) { wb(sh, s0, Y0, s1, 1.95, SS, [.72, 1]); wb(sh, s0, 3.0, s1, Y1, SS); wb(sh, s0, 1.95, s0 + .14, 3.0, SS); wb(sh, s1 - .14, 1.95, s1, 3.0, SS); sh.box('p', s0, 1.72, zo - .004, s1, 1.9, zo + .004, RD); for (let yy = 1.2; yy < 1.7; yy += .1) sh.box('p', s0, yy, zo - .006, s1, yy + .035, zo + .006, 0x9a9ea4);
+        for (const [s0, s1] of spans) { wb(sh, s0, Y0, s1, 1.95, SS, [.72, 1]); wb(sh, s0, 3.0, s1, Y1, SS); wb(sh, s0, 1.95, s0 + .14, 3.0, SS); wb(sh, s1 - .14, 1.95, s1, 3.0, SS); sh.box('p', s0, 1.72, zo - .004, s1, 1.9, zo + .004, RD); for (let yy = 1.22; yy < 1.65; yy += .16) sh.box('p', s0, yy, zo - .012, s1, yy + .07, zo + .012, 0xa6aab0);
           gs.box('p', s0 + .14, 1.95, sz * (HW - .045), s1 - .14, 3.0, sz * (HW - .03), 0xffffff);
           if (s1 - s0 > 2) { inn.box('p', s0 + .3, Y0 + .02, sz * (HW - .55), s1 - .3, Y0 + .46, sz * (HW - .08), 0x8f1418, [.6, 1]); inn.box('p', s0 + .3, Y0 + .46, sz * (HW - .16), s1 - .3, Y0 + .9, sz * (HW - .08), 0xa0181c) } }
         for (const d of DOORS) { wb(sh, cx + d - DW / 2, 3.1, cx + d + DW / 2, Y1, SS); if (sz < 0) { wb(sh, cx + d - DW / 2, Y0, cx + d + DW / 2, 3.1, 0xa4a8ae, [.75, 1]); for (const q of [-1, 1]) sh.box('p', cx + d + q * .33 - .2, 1.95, zo - .01, cx + d + q * .33 + .2, 2.95, zo + .01, 0x06090b) }
@@ -724,7 +747,7 @@ Station.build = function (o) {
     const add = (b, m) => { const me = new T.Mesh(b.geo('p'), m); me.frustumCulled = false; g.add(me); return me }; add(sh, M.stain); add(inn, M.prop); add(gl, M.glow); const gm = add(gs, M.glass); gm.renderOrder = 6; const mA = add(dA, M.stain), mB = add(dB, M.stain);
     const hz = new Batch(); for (const zz of [-1, 1]) { hz.quad('p', -half - .1, 1.46, zz, 2.2, 2.2, -Math.PI / 2, HZ_GLOW, [.5, .48, .4]); hz.quad('p', -half - 3, 1.3, zz, 6, 1.6, 0, HZ_SHAFT, [.0, .0, .0]) } add(hz, M.haze).renderOrder = 8;
     const head = REAL.length < 8 ? new T.PointLight(0xfff0d0, 0, 26, 1.5) : null; if (head) { head.position.set(-half - 1.6, 1.7, 0); g.add(head); REAL.push(head) }
-    const tbox = [-70, -1, -5.2, 70, 5.6, 9.5], iseg = rig.seg([0, 3.3, zc], [1, 3.3, zc], [.85, .93, 1], 0, 5.5, tbox, 'ok', .5), hseg = rig.seg([0, 1.5, zc], [1, 1.5, zc], [1, .93, .75], 0, 16, tbox, 'ok', .12);
+    const tbox = [-70, -1, -5.2, 70, 5.6, 9.5], iseg = rig.seg([0, 3.3, zc], [1, 3.3, zc], [.85, .93, 1], 0, 5.5, tbox, 'ok', .5), hseg = rig.seg([0, 1.5, zc], [1, 1.5, zc], [1, .93, .75], 0, 13, tbox, 'ok', .3);
     const TR = { state: 'away', x: 200, speed: 0, doors: 0, bounds: new T.Box3(), rumble: 0, auto: false, autoWait: 9, autoDwell: 14, group: g, length: total, stopX, _t: 0, _w: 4, _f: {},
       arrive() { if (TR.state !== 'away') return false; TR.state = 'arriving'; TR._t = 0; TR._f = {}; g.visible = true; sound('train_approach', v3(60, 2, zc), 1); return true },
       depart() { if (TR.state !== 'stopped') return false; TR.state = 'closing'; TR._t = 0; sound('door_chime', v3(stopX, 2, zc + 1.5), 1); return true },
@@ -741,8 +764,8 @@ Station.build = function (o) {
         S.x = X; g.position.set(X, 0, zc); const e = S.doors * S.doors * (3 - 2 * S.doors); mA.position.x = -e * .64; mB.position.x = e * .64; const vis = g.visible, sp = Math.abs(S.speed);
         S.rumble = vis ? clamp(sp / 14, 0, 1) * clamp(1 - Math.abs(X) / 90, 0, 1) : 0; M.steam.uniforms.uGust.value = lerp(M.steam.uniforms.uGust.value, vis ? sp / 18 : 0, Math.min(1, dt * 2));
         if (vis) { S.bounds.min.set(X - half, .2, zc - HW); S.bounds.max.set(X + half, Y1 + .2, zc + HW) } else S.bounds.makeEmpty();
-        const a = clamp(X - half + .6, -64, 64), b = clamp(X + half - .6, -64, 64), on = vis && b - a > 1; iseg.inten = on ? 1.15 : 0; iseg.k = -1; if (on) rig.move(iseg, [a, 3.3, zc], [b, 3.3, zc]);
-        const hx = X - half - 1.5, hon = vis && hx > -66 && hx < 66; hseg.inten = hon ? 1.5 : 0; hseg.k = -1; if (hon) rig.move(hseg, [hx, 1.5, zc - .9], [hx, 1.5, zc + .9]); if (head) head.intensity = hon ? 2.2 : 0;
+        const a = clamp(X - half + .6, -64, 64), b = clamp(X + half - .6, -64, 64), on = vis && b - a > 1; iseg.inten = on ? 1.15 * Rig.K : 0; iseg.k = -1; if (on) rig.move(iseg, [a, 3.3, zc], [b, 3.3, zc]);
+        const hx = X - half - 1.5, hon = vis && hx > -66 && hx < 66; hseg.inten = hon ? .55 * Rig.K : 0; hseg.k = -1; if (hon) rig.move(hseg, [hx, 1.5, zc - .9], [hx, 1.5, zc + .9]); if (head) head.intensity = hon ? 1.1 : 0;
         if (vis && sp > 2) for (const q of IA) if (q.gust && q.zone === 'platform' && Math.random() < dt * 3) q.gust((Math.random() - .3) * sp * .035) } };
     reg({ kind: 'train', box: TR.bounds, pos: v3(stopX, 2, zc), hit(p, nn) { sound('metal_ping', p, .9); sparks(p, 6, nn) } }); return TR }
 
@@ -772,7 +795,7 @@ Station.build = function (o) {
     variant, root, spawn: V.spawn, lights: REAL, train, interactables: IA, voxelCount: nVox, triangles: Math.round(B.tris()),
     bounds: { min: { x: -64, y: 0, z: -10 }, max: { x: 70, y: 13, z: 31 } },
     voxelMaterials: [M.finish, M.conc, null, M.snow, M.metal], materials: M,
-    env: { background: 0x020304, fog: [0x05070b, .011], hemisphere: [0x2c3444, 0x0b0a09, .26], exposure: 1.15, note: 'disable the moon/sun and the street while the level is active' },
+    env: { background: 0x020304, fog: [0x05070b, .011], hemisphere: [0x2c3444, 0x0b0a09, .1], exposure: 1.15, note: 'disable the moon/sun and the street while the level is active' },
     camLift,
     /* per frame. actors: the player position object first, then any other bodies ({x,y,z}, same object each frame). */
     update(dt, t, actors) { dt = Math.min(dt, .1); M.uTime.value = t; const A2 = actors ? (Array.isArray(actors) ? actors : (one[0] = actors, one)) : one.length ? (one.length = 0, one) : one;
@@ -790,31 +813,37 @@ Station.build = function (o) {
     shoot(origin, dir, maxDist, force) { const h = level.raycast(origin, dir, maxDist); if (h) level.hit(h.point, h.normal, force); return h },
     /* reflections: renders two cube probes of the level itself (call after the voxel chunks exist) so wet floors mirror the tubes */
     bakeEnv(renderer, scene) { scene = scene || o.scene; const pm = new T.PMREMGenerator(renderer), out = []; for (const p of V.probe) { const rt = new T.WebGLCubeRenderTarget(256), cc = new T.CubeCamera(.1, 120, rt); cc.position.set(p[0], p[1], p[2]); scene.add(cc); cc.update(renderer, scene); scene.remove(cc); out.push(pm.fromCubemap(rt.texture).texture); rt.dispose() } pm.dispose();
-      envs = out; envZone = -1; for (const m of M.all) { m.envMap = out[0]; m.envMapIntensity = m === M.glass ? 1.6 : 1; m.needsUpdate = true } return out },
+      envs = out; envZone = -1; for (const m of M.all) { m.envMap = out[0]; m.envMapIntensity = m === M.glass ? .5 : .65; m.needsUpdate = true } return out },
     setPointScale(viewportHeightPx, fovDeg) { M.pts.uniforms.uScale.value = viewportHeightPx * .5 / Math.tan((fovDeg || 70) * Math.PI / 360) },
     dispose() { o.scene.remove(root); root.traverse(q => { if (q.geometry) q.geometry.dispose() }) }
   });
+  Station.current = level;
   return level;
 };
+/* conveniences that forward to the level built last: Station.hit(point, normal, force[, radius]), Station.update(dt, t, actors), Station.raycast(origin, dir, max) */
+Station.current = null;
+Station.hit = (p, n, f, r) => Station.current ? Station.current.hit(p, n, f, r) : null;
+Station.update = (dt, t, a) => { if (Station.current) Station.current.update(dt, t, a) };
+Station.raycast = (o, d, m) => Station.current ? Station.current.raycast(o, d, m) : null;
 
 // ------------------------------------------------------------------ variants: one kit, three places
 const bayPat = (i, s) => s ? ['shutter', 'glass', 'shutter', 'screen', 'shutter', 'glass', 'shutter', 'shutter'][i % 8] : ['glass', 'shutter', 'blank', 'shutter', 'glass', 'shutter', 'screen', 'shutter'][i % 8];
 const VARIANTS = Station.variants = {
   bayview: { name: 'Bayview', way: ['Sheppard Subway', 'Westbound to Sheppard-Yonge'], way2: ['Sheppard Subway', 'Eastbound to Don Mills'], street: 'Bayview Ave', dest: 'SHEPPARD-YONGE', accent: [1.9, .12, .85], accentCss: '#c2187f', triCss: '#3fae49', nameBg: '#e9e9e6', nameFg: '#111',
-    split: 3, tile: [1 / 3, 1 / 3, 0, 0], tileCol: [.86, .87, .87], grout: [.25, .25, .24], wet: [.5, .3, 1, 0],
-    floors: { B: ['cfloor', .4, 0, .5, .3, [1.9, 1.92, 1.95]], C: ['mosaic', .3, .2, .45, .3, [1.55, 1.52, 1.46]], joint: [.5, 0, 0, 0] },
-    plat: { L: 34, W: 8, H: 4, old: false, wallCol: 0xffffff, cuts: [0, .3, .38, .72, 1], modes: ['ok', 'flick', 'buzz', 'ok'], modes2: ['buzz', 'dying'], emerg: [[-12, 7.5], [22, 7.5]], skip: [2, 17], cols: [[-23, 2], [-9, 2], [22, 2]], posters: [-27, -15, 20, 28], benches: [-19, 25], bins: [[-13, 7.5], [18.5, 7.5], [-30, 7.4]], vends: [-24.5], hangs: [[-3, 3.6, 'wayUp'], [16, 3.6, 'wayUp']] },
+    split: 3, tile: [1 / 3, 1 / 3, 0, 0], tileCol: [.8, .81, .82], grout: [.4, .41, .41], wet: [.5, .3, 1, 0],
+    floors: { B: ['cfloor', .4, 0, .5, .3, [2.3, 2.33, 2.38]], C: ['mosaic', .3, .2, .45, .3, [1.55, 1.52, 1.46]], joint: [.5, 0, 0, 0] },
+    plat: { L: 34, W: 8, H: 4, old: false, wallCol: 0xffffff, cuts: [0, .3, .38, .72, 1], modes: ['ok', 'flick', 'buzz', 'ok'], modes2: ['buzz', 'dying'], emerg: [[-12, 7.5], [22, 7.5]], skip: [2, 17], cols: [[-23, 2], [-9, 2], [22, 2]], posters: [-27, -15, 20, 28], benches: [-19, 25], bins: [[-13, 7.5], [18.5, 7.5], [-30, 7.4]], vends: [28.5], hangs: [[-3, 3.6, 'wayUp'], [16, 3.6, 'wayUp']] },
     geo: { sx0: 4, sx1: 9, esc: [[4, 6]], elevX: 12, mx0: -4, mx1: 16, mz1: 29, gz: 23, gate: [4, 10], booth: 11, cz0: 24, cz1: 29, cx1: 57, wallCol: 0xffffff, corrCol: 0xf4f4f0, mezzModes: ['ok'], stairMode: 'buzz', corrCuts: [0, .3, .42, .75, 1], corrModes: ['ok', 'flick', 'ok', 'dying'], corrSigns: 2, shopLit: .4, stairSnow: 10, bay: bayPat },
     spawn: { x: -24, y: 1, z: 4, yaw: -Math.PI / 2 }, probe: [[-10, 2.5, 4], [30, 7.5, 26.5]], trainAuto: false },
   line2: { name: 'Chester', way: ['Bloor–Danforth', 'Eastbound to Kennedy'], way2: ['Bloor–Danforth', 'Westbound to Kipling'], street: 'Chester Ave', dest: 'KENNEDY', accent: [2.1, .2, .14], accentCss: '#1f9a50', triCss: '#1f9a50', nameBg: '#efe9d2', nameFg: '#1d5a34',
-    split: 3, tile: [.4, .2, 1, 0], tileCol: [.84, .8, .64], grout: [.16, .15, .13], wet: [.47, .3, 1, 0],
-    floors: { B: ['dtile', .5, .8, .7, .7, [1.7, 1.25, 1.1]], C: ['mosaic', .3, .2, .5, .3, [1.4, 1.38, 1.3]], joint: [0, 0, 0, 0] },
+    split: 3, tile: [.3, .15, 1, 0], tileCol: [.86, .82, .66], grout: [.42, .4, .34], wet: [.47, .3, 1, 0],
+    floors: { B: ['dtile', .5, .65, .75, .7, [3.0, 2.3, 2.05]], C: ['mosaic', .3, .2, .5, .3, [1.4, 1.38, 1.3]], joint: [0, 0, 0, 0] },
     plat: { L: 34, W: 8, H: 4, old: true, wallCol: 0xfff8ea, bands: [[4, 0x4fae70], [1, 0xc8c2b0]], cuts: [0, .22, .3, .6, .7, 1], modes: ['ok', 'flick', 'ok', 'dying', 'buzz'], modes2: ['buzz'], emerg: [[1, 5], [-20, 7.5], [23, 7.5]], skip: [2, 10], cols: [], posters: [-28, -20, -11, 14, 22, 29], benches: [-16, -5, 19], bins: [[-10, 7.5], [13, 7.5], [27, 6]], vends: [-24], hangs: [[-15, 5, 'wayUp'], [11.5, 5, 'wayUp'], [-27, 5, 'wayTrains']] },
     geo: { sx0: 4, sx1: 8, esc: [], elevX: 0, mx0: -2, mx1: 12, mz1: 25, gz: 21, gate: [4, 9], booth: 9, cz0: 20, cz1: 25, cx1: 28, wallCol: 0xfff8ea, corrCol: 0xfff8ea, mezzModes: ['buzz'], stairMode: 'ok', corrCuts: [0, 1], corrModes: ['flick'], corrSigns: 1, shopLit: .3, stairSnow: 14, bay: (i, s) => s ? (i % 2 ? 'blank' : 'shutter') : (i % 2 ? 'shutter' : 'screen') },
     spawn: { x: -22, y: 1, z: 5, yaw: -Math.PI / 2 }, probe: [[-6, 2.5, 5], [18, 7.5, 22.5]], trainAuto: true },
   path: { name: 'Concourse', way: ['Underground walkway', 'Street level'], way2: ['Underground walkway', 'Food court'], street: 'King St W', dest: '', accent: [1.9, .12, .85], accentCss: '#c2187f', triCss: '#c2187f', nameBg: '#e9e9e6', nameFg: '#111',
     split: 3, tile: [1.0, .5, 1, 0], tileCol: [.74, .7, .64], grout: [.3, .28, .25], wet: [.45, .22, 1, 0],
-    floors: { B: ['mosaic', .22, .3, .3, .22, [1.75, 1.66, 1.52]], C: ['mosaic', .22, .3, .3, .22, [1.75, 1.66, 1.52]], joint: [1, 1, 0, 0] },
+    floors: { B: ['mosaic', .22, .3, .3, .22, [2.3, 2.2, 2.05]], C: ['mosaic', .22, .3, .3, .22, [2.3, 2.2, 2.05]], joint: [1, 1, 0, 0] },
     hall: { x0: -22, x1: 14, wallCol: 0xf2ece0, shut: i => [0, .5, 0, 1.2, 0][i % 5], clear: [0, 11], pillars: [[-11, -4], [3, -4]], bins: [[-21.5, 7.5], [13.4, 4.5], [-6, 7.5]], planters: [[-20, 6.9], [10.5, 6.9]], signX: 5.5 },
     geo: { sx0: 2, sx1: 9, esc: [[2, 4], [7, 9]], elevX: 0, mx0: -6, mx1: 16, mz1: 29, gate: null, cz0: 24, cz1: 29, cx1: 57, wallCol: 0xf2ece0, corrCol: 0xf2ece0, mezzModes: ['ok'], stairMode: 'ok', corrCuts: [0, .22, .34, .62, .74, 1], corrModes: ['ok', 'flick', 'ok', 'dying', 'buzz'], corrSigns: 3, shopLit: .7, stairSnow: 0,
       bay: (i, s) => s ? ['glass', 'glass', 'screen', 'glass', 'shutter', 'glass', 'glass', 'blank'][i % 8] : ['glass', 'shutter', 'glass', 'glass', 'screen', 'glass', 'shutter', 'glass'][i % 8] },

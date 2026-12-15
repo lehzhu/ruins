@@ -78,6 +78,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 @keyframes up{to{transform:translateY(-26px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pop{animation:none}}
 @media(prefers-reduced-motion:reduce){#blood.low{animation:none}*{transition:none!important}}
+#lvls{gap:6px;margin:10px 0 4px}#lvls button{padding:6px 12px;font-size:13px;opacity:.6}#lvls button.on{opacity:1;outline:1px solid #ff7a2a}
 </style>
 </head>
 <body>
@@ -98,12 +99,13 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 
 <div class="panel on" id="title"><div class="card">
 <h1>Scrawl: <span>Ruins of the Six</span></h1>
-<div class="loop"><span class="r">Survive waves</span><i></i><span>Earn points</span><i></i><span>Write words at shrines</span><i></i><span>Signal</span><i></i><span>Extract</span></div>
+<div class="loop"><span class="r">Survive waves</span><i></i><span>Earn points</span><i></i><span>T · write a word</span><i></i><span>Reach the surface</span></div>
+<div class="row" id="lvls"><button type="button" class="alt" data-l="bayview">Bayview</button><button type="button" class="alt" data-l="line2">Line 2</button><button type="button" class="alt" data-l="path">PATH</button><button type="button" class="alt" data-l="street">Street</button></div>
 <div class="kb">
 <div class="grp"><div class="row"><k></k><k>W</k><k></k></div><div class="row"><k>A</k><k>S</k><k>D</k></div><small>move</small></div>
 <div class="grp"><k class="wide">Shift</k><small>sprint</small><k class="wide">Space</k><small>jump</small></div>
 <div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">fire</b> · <b class="c">aim</b></small></div>
-<div class="grp"><k>E</k><small>buy · use</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>G</k><small>build</small></div>
+<div class="grp"><k>T</k><small>write</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>G</k><small>build</small></div>
 <div class="grp"><div class="row"><k>1</k><k>2</k><k>3</k><k>4</k><k>5</k></div><small>sidearm · items</small></div>
 </div>
 <div class="bar"><i id="loadbar"></i></div>
@@ -157,6 +159,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <script src="js/arch.js"></script>
 <script src="js/ground.js"></script>
 <script src="js/scrawl.js"></script>
+<script src="js/station.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

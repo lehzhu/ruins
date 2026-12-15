@@ -229,7 +229,10 @@ function flush(all) { const t0 = performance.now(); for (const c of CHK.values()
 const D = {}; // district data + derived
 const SPOTS = { shards: [], lamps: [], signs: [], emitters: [] };
 const BRICKS = [0xffffff, 0xf2e3c4, 0xc7b8a8, 0x9a8f8a, 0xe8d3c0, 0xb5a69a];
-const RMAX = 80, VRAD = 96;
+const LEVELS = ['bayview', 'line2', 'path', 'street'];
+const LEVEL = (() => { const q = new URLSearchParams(location.search).get('level'); let l = q; try { l = l || localStorage.getItem('scrawl6-level') } catch (e) {} return LEVELS.includes(l) ? l : 'bayview' })();
+const UNDER = LEVEL !== 'street'; let LVL = null, SSYN = null, liftK = 0;
+const RMAX = UNDER ? 140 : 80, VRAD = 96;
 
 function pip(x, z, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
 
@@ -485,6 +488,7 @@ function settle(bs) {
     if (drop.length) { drop.forEach(c => { remVox(c.x, c.y, c.z); fallChunk(c) }); if (drop.length > 20) { const mid = drop[Math.floor(drop.length / 2)]; dust(V(mid.x, Math.max(2, mid.y * .5), mid.z), Math.min(10, 3 + Math.sqrt(drop.length) * .4)); msg(`Collapse: ${drop.length} blocks`); noise(V(drop[0].x, drop[0].y, drop[0].z), 60); AU.boom(.6, V(drop[0].x, drop[0].y, drop[0].z)); shake(.5) } } });
 }
 function blast(p, r, gain) {
+  if (LVL) LVL.hit(p, V(0, 1, 0), 3 * r, r * 1.6);
   const bs = new Set(); let n = 0; const R2 = r * r;
   for (let x = Math.floor(p.x - r); x <= Math.floor(p.x + r); x++) for (let y = Math.max(0, Math.floor(p.y - r)); y <= Math.floor(p.y + r); y++) for (let z = Math.floor(p.z - r); z <= Math.floor(p.z + r); z++) {
     if ((x + .5 - p.x) ** 2 + (y + .5 - p.y) ** 2 + (z + .5 - p.z) ** 2 > R2) continue; const c = remVox(x, y, z);
@@ -842,7 +846,7 @@ function makeZombie(p, brute) {
   const Gp = new T.Group(); Gp.add(pm.m); Gp.position.copy(p); if (brute) Gp.scale.setScalar(1.35); scene.add(Gp);
   const b = pm.bones; if (b.upperarm_l) b.upperarm_l.rotation.set(-1.3 + rnd(-.2, .2), 0, -.3); if (b.upperarm_r) b.upperarm_r.rotation.set(-1.2 + rnd(-.2, .2), 0, .3); if (b.head) b.head.rotation.set(rnd(-.1, .3), 0, rnd(-.3, .3));
   const hp = zHP() * (brute ? 7 : 1); const runner = !brute && G.wave >= 4 && Math.random() < Math.min(.55, (G.wave - 3) * .12);
-  pm.m.traverse(o => { if (o.isMesh && /eye/i.test(o.material.name || '')) { o.material.emissive = new T.Color(.5, .05, .03); o.material.color.setRGB(.6, .2, .15) } });
+  pm.m.traverse(o => { if (o.isMesh && /eye/i.test(o.material.name || '')) { o.material.emissive = new T.Color(.6, 2.6, 3); o.material.color.setRGB(.5, .9, 1) } });
   const z = { runner, flinch: 0, G: Gp, b, hp, max: hp, spd: zSpeed() * (brute ? .75 : runner ? 1.75 : rnd(.85, 1.15)), atk: .5, ph: rnd(0, 6), dead: 0, brute, stuck: 0, fall: 0, groan: rnd(2, 8) };
   ZED.push(z); return z;
 }
@@ -850,12 +854,12 @@ function startWave() {
   G.wave++; const n = 5 + G.wave * 3; G.queue = n; G.left = n; G.inter = 0;
   if (G.wave % 5 === 0) { G.queue++; G.left++; G.brute = 1 } else G.brute = 0;
   bannerWave(); AU.waveStart();
-  if (G.wave >= 3 && drones.filter(d => !d.dead).length < Math.min(3, Math.floor(G.wave / 3))) { const a = rnd(0, 6.28); const d = makeDrone(V(Math.cos(a) * 70, 30, Math.sin(a) * 70)); d.alert = 10; d.last.copy(P.p) }
+  if (G.wave >= 3 && drones.filter(d => !d.dead).length < Math.min(3, Math.floor(G.wave / 3))) { const a = rnd(0, 6.28); const d = makeDrone(UNDER ? pick(SPAWNS).clone().add(V(0, 3, 0)) : V(Math.cos(a) * 70, 30, Math.sin(a) * 70)); d.alert = 10; d.last.copy(P.p) }
 }
 function spawnTick(dt) {
   G.sp = (G.sp || 0) - dt; if (G.queue <= 0 || G.sp > 0 || ZED.filter(z => !z.dead).length >= 18) return;
   G.sp = Math.max(.35, 1.6 - G.wave * .08);
-  const far = SPAWNS.filter(s => s.distanceTo(P.p) > 22); const sp = (far.length ? pick(far) : pick(SPAWNS)).clone().add(V(rnd(-2, 2), 0, rnd(-2, 2)));
+  const far = SPAWNS.filter(s => s.distanceTo(P.p) > 22); const sp = (far.length ? pick(far) : pick(SPAWNS)).clone().add(UNDER ? V(rnd(-.4, .4), 0, rnd(-.4, .4)) : V(rnd(-2, 2), 0, rnd(-2, 2)));
   const brute = G.brute && G.queue === 1; if (makeZombie(sp, brute)) G.queue--;
 }
 function killZombie(z, head) { z.dead = 1; z.fall = 0; G.left--; P.kills++; const pts = z.brute ? 500 : head ? 100 : 60; addPts(pts * (P.dbl > 0 ? 2 : 1), head); AU.zdie(z.G.position);
@@ -1043,9 +1047,10 @@ const RLT = 1.9; function reload() { if (P.rl > 0 || P.mag >= P.magMax || P.res 
 function fire() {
   if (P.cd > 0 || P.rl > 0) return; if (P.mag <= 0) { P.cd = .3; AU.click(); reload(); return } P.mag--; P.cd = P.over > 0 ? .16 : .22; const sp1 = .016 * (1 - .8 * P.adsK) + (P.v.lengthSq() > 4 ? .01 : 0); const o = eye(), d = look().add(V(rnd(-sp1, sp1), rnd(-sp1, sp1), rnd(-sp1, sp1))).normalize();
   recoil(.05); muzzleFlash(d); AU.shot(null, false); FX.shell(gun.localToWorld(V(.03, .05, -.04)), cam.quaternion);
-  const h = cast(o, d, 120), e = entHit(o, d, h ? h.t : 120), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : (h ? h.t : 120)));
+  const h = cast(o, d, 120), e0 = entHit(o, d, h ? h.t : 120), sh = LVL && LVL.raycast(o, d, e0 ? e0.t : h ? h.t : 120), e = sh ? null : e0, end = sh ? sh.point.clone() : o.clone().add(d.clone().multiplyScalar(e ? e.t : (h ? h.t : 120)));
+  if (sh) { LVL.hit(sh.point, sh.normal, 1); FX.impact(sh.point, [sh.normal.x, sh.normal.y, sh.normal.z], sh.kind === 'glass' ? 'glass' : 'metal') }
   FX.tracer(muzzleTip(), end);
-  if (e) { e.dir = d; damage(e, P.over > 0 ? 2 : 1) } else if (h) { if (P.over > 0 && !h.g) blast(end, 1.6); else impact(end, h) }
+  if (sh) {} else if (e) { e.dir = d; damage(e, P.over > 0 ? 2 : 1) } else if (h) { if (P.over > 0 && !h.g) blast(end, 1.6); else impact(end, h) }
   noise(P.p, 22);
 }
 let recoilK = 0; function recoil(k) { recoilK = Math.min(.12, recoilK + k); P.pitch = Math.min(1.5, P.pitch + k * .25); P.yaw += rnd(-1, 1) * k * .06; WA.v.z += 26 * k; WA.v.y += 6 * k; WA.rv.x += 190 * k; WA.rv.z += rnd(-1, 1) * 60 * k; WA.rv.y += rnd(-1, 1) * 30 * k; WA.idle = 0; WA.insp = 0 }
@@ -1172,6 +1177,49 @@ function die(why) { if (state === 'end') return; state = 'end'; try { document.e
 function extract() { state = 'end'; try { document.exitPointerLock() } catch (e) {} let best = 0; try { best = +localStorage.getItem('scrawl6-best') || 0; if (P.shards > best) localStorage.setItem('scrawl6-best', P.shards) } catch (e) {}
   $('endt').textContent = 'Extracted'; $('endd').textContent = `Rescued after wave ${G.wave}. Infected killed: ${P.kills} · points ${P.pts}. Words: ${P.words.join(', ') || 'none'}.`; show('end') }
 
+
+// ---------------------------------------------------------------- underground levels (js/station.js): bayview | line2 | path
+function buildUnder() {
+  LVL = Station.build({ T, scene, addVox, VT, aurl: AURL, variant: LEVEL, solid, renderer: R, onSound: (n, q, v) => SSYN && SSYN(n, q, v) });
+  MATS = LVL.voxelMaterials.map((m, i) => m || MATS[i]);
+  const e = LVL.env || {}; if (e.background != null) scene.background = new T.Color(e.background); if (e.fog) scene.fog = new T.FogExp2(e.fog[0], e.fog[1]);
+  if (e.hemisphere) { hemi.color.set(e.hemisphere[0]); hemi.groundColor.set(e.hemisphere[1]); hemi.intensity = e.hemisphere[2] } if (e.exposure) R.toneMappingExposure = e.exposure;
+  moon.intensity = 0; moon.castShadow = false; LP.forEach(l => l.intensity = 0); sky.visible = false;
+  const s = LVL.spawn; SPAWN = V(s.x, s.y, s.z); P.p.copy(SPAWN); P.yaw = s.yaw || 0;
+  LVL.enemySpawns.forEach(q => SPAWNS.push(V(q.x, q.y, q.z)));
+  const w = LVL.waypoints[0]; EX = V(w.x, w.y, w.z);
+  if (LVL.train && LVL.train.state !== 'none') LVL.train.auto = true;
+  $('hobj').textContent = '01 · REACH THE SURFACE';
+}
+const ACT = [];
+function underTick(dt) {
+  ACT.length = 0; ACT.push(P.p); for (const z of ZED) if (!z.dead) ACT.push(z.G.position);
+  LVL.update(dt, tt, ACT);
+  const tr = LVL.train; if (tr && tr.state !== 'none') {
+    if (tr.rumble > .05) shake(Math.max(shakeA, tr.rumble * .35));
+    if (Math.abs(tr.speed) > 2) { const b = tr.bounds; for (const z of ZED) if (!z.dead && b.containsPoint(z.G.position.clone().add(V(0, 1, 0)))) { z.dir = V(Math.sign(tr.speed), .3, 0); damage({ e: z, k: 'z', head: 0 }, 99) }
+      if (b.containsPoint(P.p.clone().add(V(0, 1, 0)))) hurt(200, 'The train.') } }
+  navTick(dt);
+}
+function surface() { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {}
+  $('endt').textContent = 'Surface'; $('endd').textContent = `You climbed out after wave ${G.wave}. Infected: ${P.kills} · points ${P.pts}. Words: ${P.words.join(', ') || 'none'}.`; show('end') }
+// flow field over walkable voxel cells (step up/down 1), rebuilt as the player moves
+const NAV = { m: new Map(), cell: '', t: 0 };
+const walk = (x, y, z) => !solid(x, y, z) && !solid(x, y + 1, z) && solid(x, y - 1, z);
+function navTick(dt) {
+  NAV.t -= dt; const px = Math.floor(P.p.x), pz = Math.floor(P.p.z); let py = Math.round(P.p.y); while (py > 0 && !solid(px, py - 1, pz)) py--;
+  const c = px + ',' + py + ',' + pz; if (NAV.t > 0 || c === NAV.cell) return; NAV.t = .5; NAV.cell = c;
+  const m = new Map(), q = [[px, py, pz]]; m.set(c, null); let qi = 0;
+  while (qi < q.length && q.length < 26000) { const [x, y, z] = q[qi++];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const dy of [0, 1, -1]) { const nx = x + dx, ny = y + dy, nz = z + dz, k = nx + ',' + ny + ',' + nz; if (m.has(k)) continue;
+      if (!walk(nx, ny, nz)) continue; if (dy === 1 && solid(x, y + 2, z)) continue; if (dy === -1 && solid(nx, y + 1, nz)) continue;
+      m.set(k, [x - nx, y - ny, z - nz]); q.push([nx, ny, nz]); break } }
+  NAV.m = m;
+}
+function navDir(pos) { const x = Math.floor(pos.x), z = Math.floor(pos.z); let y = Math.round(pos.y);
+  for (const yy of [y, y + 1, y - 1]) { const d = NAV.m.get(x + ',' + yy + ',' + z); if (d) { const t = V(x + d[0] + .5 - pos.x, 0, z + d[2] + .5 - pos.z); return t.lengthSq() > 1e-4 ? t.normalize() : null } }
+  return null }
+
 // ---------------------------------------------------------------- main loop
 let last = performance.now(), tt = 0, exT = 0, surged = false, diffT = 0, lightT = 0, bob = 0;
 const tmpQ = new T.Quaternion();
@@ -1196,6 +1244,7 @@ function update(dt) {
   P.stepT -= dt * (moving ? (run ? 1.6 : 1) : 0); if (moving && P.stepT <= 0) { P.stepT = .42; AU.step(true); P.foot = -(P.foot || 1); const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); Ground.stamp(P.p.x + cy * P.foot * .11, P.p.z - sy * P.foot * .11, 'foot', .18, Math.atan2(-sy, -cy) + P.foot * .12) }
   shakeA = Math.max(0, shakeA - dt * 1.8); const sh = shakeA * shakeA;
   cam.position.set(p.x + rnd(-1, 1) * sh * .08, p.y + 1.62 + (moving ? Math.sin(bob) * .045 : 0) + rnd(-1, 1) * sh * .08, p.z);
+  if (LVL) { liftK += (LVL.camLift(p.x, p.y, p.z) - liftK) * Math.min(1, dt * 12); cam.position.y += liftK; underTick(dt) }
   recoilK *= Math.exp(-dt * 9); FX.update(dt); Ground.update(dt, P.p);
   for (const z of ZED) { if (z.dead) continue; const zp = z.G.position; if (z.lp) { z.fd = (z.fd || 0) + Math.hypot(zp.x - z.lp.x, zp.z - z.lp.z); if (z.fd > .7 && zp.y < .3) { z.fd = 0; z.ft = -(z.ft || 1); const a = Math.atan2(zp.x - z.lp.x, zp.z - z.lp.z); Ground.stamp(zp.x + Math.cos(a) * z.ft * .12, zp.z - Math.sin(a) * z.ft * .12, 'foot', z.brute ? .24 : .18, a) } z.lp.copy(zp) } else z.lp = zp.clone() }
   P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
@@ -1212,17 +1261,18 @@ function update(dt) {
   if (G.inter > 0) { const b0 = Math.ceil(G.inter); G.inter -= dt; const nw = $('nextw'); nw.textContent = `Next wave in ${Math.max(1, b0)}`; nw.style.opacity = 1; if (G.inter <= 0) { nw.style.opacity = 0; startWave() } } else spawnTick(dt);
   ZED.forEach((z, zi) => { const pos = z.G.position;
     if (z.dead) { z.fall += dt; z.G.rotation.x = -Math.min(1.45, z.fall * 4.5); if (z.fall > 6) { pos.y -= dt * .4 } if (z.fall > 8) { scene.remove(z.G); z.gone = 1 } return }
-    const to = P.p.clone().sub(pos); to.y = 0; const dist = to.length(); to.normalize();
+    const to = P.p.clone().sub(pos); to.y = 0; const dist = to.length(); to.normalize(); if (UNDER) { const nd = navDir(pos); if (nd && dist > 2.2) to.copy(nd) }
     z.G.rotation.y = Math.atan2(to.x, to.z);
     const mv = V(); if (z.stag > 0) z.stag -= dt; else if (dist > 1.1) mv.copy(to).multiplyScalar(z.spd * (dist < 3.5 ? 1.45 : 1) * dt);
     for (const o2 of ZED) { if (o2 === z || o2.dead) continue; const dx = pos.x - o2.G.position.x, dz = pos.z - o2.G.position.z, dd = dx * dx + dz * dz; if (dd < .55 && dd > 1e-4) { mv.x += dx / dd * .03; mv.z += dz / dd * .03 } }
     const nx = pos.x + mv.x, nz = pos.z + mv.z, bx = Math.floor(nx + to.x * .3), bz = Math.floor(nz + to.z * .3);
-    const blocked = solid(bx, 0, bz) || solid(bx, 1, bz) || PCOL.has(key(bx, 0, bz)) || TREES.has(key(bx, 0, bz));
+    const zy = Math.round(pos.y), up = UNDER && solid(bx, zy, bz) && !solid(bx, zy + 1, bz) && !solid(bx, zy + 2, bz) && !solid(Math.floor(pos.x), zy + 2, Math.floor(pos.z));
+    const blocked = UNDER ? (!up && (solid(bx, zy, bz) || solid(bx, zy + 1, bz))) : solid(bx, 0, bz) || solid(bx, 1, bz) || PCOL.has(key(bx, 0, bz)) || TREES.has(key(bx, 0, bz));
     if (!blocked) { pos.x = nx; pos.z = nz; z.stuck = 0 } else {
       const side = V(-to.z, 0, to.x).multiplyScalar((zi % 2 ? 1 : -1) * z.spd * dt), sx = Math.floor(pos.x + side.x + to.x * .3), sz = Math.floor(pos.z + side.z + to.z * .3);
-      if (!solid(sx, 0, sz) && !solid(sx, 1, sz)) { pos.x += side.x; pos.z += side.z }
-      z.stuck += dt; if (z.stuck > 1.5) { z.stuck = 0; const bs = new Set(); for (let y = 0; y < 2; y++) { const c = remVox(bx, y, bz); if (c) { chip(V(bx + .5, y + .5, bz + .5), CHIPC[c.t] || 0x888888, 4); if (c.b >= 0) bs.add(c.b) } } settle(bs); AU.thud(pos) } }
-    pos.y = 0;
+      if (!solid(sx, UNDER ? Math.round(pos.y) : 0, sz) && !solid(sx, UNDER ? Math.round(pos.y) + 1 : 1, sz)) { pos.x += side.x; pos.z += side.z }
+      z.stuck += dt; if (z.stuck > (UNDER ? 4 : 1.5)) { z.stuck = 0; const bs = new Set(); for (let y = 0; y < 2; y++) { const c = remVox(bx, y, bz); if (c) { chip(V(bx + .5, y + .5, bz + .5), CHIPC[c.t] || 0x888888, 4); if (c.b >= 0) bs.add(c.b) } } settle(bs); AU.thud(pos) } }
+    if (UNDER) { let gy = Math.round(pos.y); const cx = Math.floor(pos.x), cz = Math.floor(pos.z); if (up && Math.floor(pos.x) === bx && Math.floor(pos.z) === bz) gy++; while (gy > 0 && !solid(cx, gy - 1, cz)) gy--; while (solid(cx, gy, cz) && gy < 30) gy++; z.gy = gy; pos.y += (gy + LVL.camLift(pos.x, gy, pos.z) - pos.y) * Math.min(1, dt * 10) } else pos.y = 0;
     z.ph += dt * z.spd * 3.2; const zb = z.b; if (zb.thigh_l) { zb.thigh_l.rotation.x = Math.sin(z.ph) * .45; zb.thigh_r.rotation.x = -Math.sin(z.ph) * .45; if (zb.calf_l) zb.calf_l.rotation.x = Math.max(0, -Math.sin(z.ph)) * .7; if (zb.calf_r) zb.calf_r.rotation.x = Math.max(0, Math.sin(z.ph)) * .7 } z.flinch = Math.max(0, z.flinch - dt); if (zb.spine_02) { zb.spine_02.rotation.z = Math.sin(z.ph * .5) * .14; zb.spine_02.rotation.x = .18 + z.flinch * 1.6 } if (zb.head) zb.head.rotation.z = Math.sin(z.ph * .5 + 1) * .2; if (z.runner && zb.upperarm_l) { zb.upperarm_l.rotation.x = -.6 + Math.sin(z.ph) * .9; zb.upperarm_r.rotation.x = -.6 - Math.sin(z.ph) * .9 }
     z.atk -= dt; if (dist < 1.35 && Math.abs(P.p.y - pos.y) < 1.6 && z.atk <= 0) { z.atk = z.brute ? 1.3 : .95; hurt(z.brute ? 28 : 12, z.brute ? 'The brute tore through you.' : 'The infected dragged you down.', pos); AU.punch(pos); if (zb.upperarm_r) zb.upperarm_r.rotation.x = -.4 }
     else if (zb.upperarm_r && z.atk < .6) zb.upperarm_r.rotation.x = -1.2;
@@ -1230,6 +1280,7 @@ function update(dt) {
   for (let i = ZED.length - 1; i >= 0; i--) if (ZED[i].gone) ZED.splice(i, 1);
   for (let i = PUPS.length - 1; i >= 0; i--) { const u = PUPS[i]; u.t -= dt; u.s.position.y = 1 + Math.sin(tt * 3) * .15; if (u.s.position.distanceTo(p.clone().add(V(0, 1, 0))) < 1.6) { if (u.kind === 'ammo') { P.res = P.resMax; P.mag = P.magMax; msg('Max ammo') } else if (u.kind === 'double') { P.dbl = 30; msg('Double points · 30 s') } else { P.hp = 100; msg('Health restored') } AU.done(); u.t = 0 } if (u.t <= 0) { scene.remove(u.s); PUPS.splice(i, 1) } }
   if (G.signal && !G.extractOpen) { G.sigT -= dt; if (G.radioGlow) G.radioGlow.material.color.setRGB(2.6, Math.sin(tt * 6) > 0 ? 1.4 : .2, .2); if (G.sigT <= 0) { G.extractOpen = true; EXB.visible = true; G.exRing.visible = true; msg('Rescue is here. Get to the red flare.'); AU.done() } }
+  if (LVL && G.wave >= 3 && !G.left && Math.hypot(p.x - EX.x, p.z - EX.z) < 3 && Math.abs(p.y - EX.y) < 3) surface();
   const nearHeat = false, edge = 0; P.warm = 100;
   // visible breath in the cold
   breathT -= dt * (run ? 1.6 : 1); if (breathT <= 0) { breathT = run ? 1.4 : 2.6; breath.material.opacity = clamp((80 - P.warm) / 60, .12, .45); breath.scale.set(.35, .25, 1) } breath.material.opacity = Math.max(0, breath.material.opacity - dt * .35); breath.scale.x += dt * .35; breath.scale.y += dt * .25; breath.position.y = -.12 + (.45 - breath.material.opacity) * .1;
@@ -1313,7 +1364,7 @@ function update(dt) {
   $('hp').textContent = P.pts; $('hd').textContent = P.dbl > 0 ? `×2 · ${Math.ceil(P.dbl)} s` : '';
   $('hh').textContent = Math.max(0, Math.round(P.hp)); $('hbar').style.width = Math.max(0, P.hp) + '%';
   const it = P.sel >= 0 && P.inv[P.sel]; if (it) { $('hm').textContent = it.def.uses ? it.n : '∞'; $('hr').textContent = it.def.uses ? it.def.uses : '∞'; $('hwn').textContent = it.def.name } else { $('hm').textContent = P.rl > 0 ? '··' : P.mag; $('hr').textContent = P.res; $('hwn').textContent = P.rl > 0 ? 'Reloading' : P.mag === 0 ? 'Press R to reload' : 'Sidearm' }
-  $('hobj').textContent = G.extractOpen ? 'Get to the red flare' : G.signal ? `Rescue in ${Math.ceil(G.sigT)} s` : G.wave >= 5 ? 'Send the signal at the radio' : 'Survive · signal unlocks at wave 5';
+  $('hobj').textContent = UNDER ? (G.wave >= 3 && !G.left ? '01 · REACH THE SURFACE' : '01 · HOLD THE STATION') : G.extractOpen ? 'Get to the red flare' : G.signal ? `Rescue in ${Math.ceil(G.sigT)} s` : G.wave >= 5 ? 'Send the signal at the radio' : 'Survive · signal unlocks at wave 5';
   $('hs').textContent = '';
   AU.listen(cam);
 }
@@ -1336,6 +1387,7 @@ async function boot() {
   resize(); applyGfx(); state = 'loading'; requestAnimationFrame(frame);
   const env = new Promise(res => { LOAD.total++; tl.load(AURL('assets/hdr/modern_buildings_night_1k_rgbe.png'), h => { h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
+  if (UNDER) window.Ground = { stamp() {}, update() {}, setEnvMap() {}, material() {}, ribbon() {}, init() { return Promise.resolve() } };
   const GRP = Ground.init({ renderer: R, scene, THREE: T, aurl: AURL, worldRadius: 128 });
   const distP = fetch('data/hoods/queen-spadina.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('data/district.json').then(r => r.json()));
   const phIds = [...new Set(Object.values(PHW))];
@@ -1349,23 +1401,24 @@ async function boot() {
   lib.flat().forEach(a => { if (a && a.word && !LIB.has(a.word)) LIB.set(a.word, a) });
   MATS = [ARCH.wallify(triMat(TX.brick, { scale: .55, snow: 1 })), ARCH.wallify(triMat(TX.conc, { scale: .45, snow: 1, nstr: .8 })), glassMat(), triMat(TX.snow, { scale: .4, snow: 0, rough: .9, nstr: .5 }), triMat(TX.metal, { scale: .5, snow: .8, metal: 1, rough: 1 })];
   MATS.forEach(m => m.vertexColors = true);
-  prog('Building Queen & Spadina…');
+  prog(UNDER ? 'Going underground…' : 'Building Queen & Spadina…');
   await new Promise(r => setTimeout(r, 20));
-  buildDistrict(dist); buildStreets(dist, TX); placeSigns(dist); setupWorld();
+  if (UNDER) buildUnder(); else { buildDistrict(dist); buildStreets(dist, TX); placeSigns(dist); setupWorld() }
   await env;
   if (PHM.sidearm) { const sp = PHM.sidearm.clone(true); sp.rotation.y = Math.PI / 2; const wrap = new T.Group(); wrap.add(sp); fitTo(wrap, .2); const bb = new T.Box3().setFromObject(wrap); wrap.position.set(-(bb.min.x + bb.max.x) / 2, .03 - (bb.min.y + bb.max.y) / 2, -.05 - (bb.min.z + bb.max.z) / 2);
     gun.children.forEach(c => { if (c.isMesh) c.visible = false }); { wrap.updateMatrixWorld(true); const lb = gun.userData.lb = new T.Box3().setFromObject(wrap); MZ = V((lb.min.x + lb.max.x) / 2, lb.max.y - .022, lb.min.z - .01); FX.attach(gun, MZ) }
     { const lb = gun.userData.lb; const mm = new T.MeshStandardMaterial({ color: 0x1a1a1c, metalness: .8, roughness: .45 }), mg = new T.BoxGeometry(.022, .075, .034); const home = V((lb.min.x + lb.max.x) / 2, lb.min.y + .03, lb.max.z - (lb.max.z - lb.min.z) * .22); WA.mag = new T.Mesh(mg, mm); WA.mag2 = new T.Mesh(mg, mm); [WA.mag, WA.mag2].forEach(m => { m.userData.home = home; m.visible = false; m.renderOrder = 10; gun.add(m) }) }
     wrap.traverse(o => { if (o.isMesh) { o.renderOrder = 10; o.material.envMapIntensity = .15; o.material.color.multiplyScalar(.6) } }); gun.add(wrap) }
   if (ENVT) Ground.setEnvMap(ENVT);
-  await loadSkyline(); scene.traverse(o => { if (o.isLight) o.layers.enable(FAR) });
-  envAll();
+  if (!UNDER) await loadSkyline(); scene.traverse(o => { if (o.isLight) o.layers.enable(FAR) });
+  envAll(); if (LVL) { flush(true); LVL.bakeEnv(R) }
   prog('Ready.'); $('loadbar').style.width = '100%';
   state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
-$('go').onclick = () => { AU.init(); if (!Scrawl._inited) { Scrawl.init({ T, scene, camera: cam, renderer: R, audio: AU.ctx, audioDest: AU.out }); Scrawl._inited = 1 } resume(); G.inter = 8; showHeld(); tips() };
+$('go').onclick = () => { AU.init(); if (!Scrawl._inited) { Scrawl.init({ T, scene, camera: cam, renderer: R, audio: AU.ctx, audioDest: AU.out }); Scrawl._inited = 1 } if (UNDER && !SSYN) SSYN = Station.makeSynth(AU.ctx, AU.out, () => cam.position); resume(); G.inter = 8; showHeld(); tips() };
 function tips() { const T0 = ['T · write a word']; T0.forEach((t, i) => setTimeout(() => msg(t), 600 + i * 3200)) }
 let objShown = false; function showObjective() { if (objShown) return; objShown = true; const e = $('obj'); e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity .8s'; e.style.opacity = 0 }, 6000) }
+document.querySelectorAll('#lvls button').forEach(b => { b.classList.toggle('on', b.dataset.l === LEVEL); b.onclick = () => { try { localStorage.setItem('scrawl6-level', b.dataset.l) } catch (e) {} const u = new URL(location.href); u.searchParams.set('level', b.dataset.l); location.href = u.toString() } });
 boot();
-window.__g = { cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
+window.__g = { LVL: () => LVL, NAV, navDir: q => navDir(q), cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
