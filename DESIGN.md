@@ -130,6 +130,12 @@ flowchart LR
 ## Art
 
 | | |
+|:-:|:-:|
+| ![Cover: hooded scavenger](assets/art/cover-hooded-scavenger.webp) **Cover.** Red parka, glowing pen as the chalk, raccoon companion, drone searchlights, snowed-in streetcars | ![Flooded subway](assets/art/ref-flooded-subway.webp) **First person.** Fingerless gloves, red surveillance light, teal tunnel fluorescents |
+| ![Rooftop garden](assets/art/ref-rooftop-garden.webp) **Hope.** Rooftop greenhouses and cargo drones: a possible daytime or late-game palette | ![Elevated line](assets/art/ref-elevated-line.webp) **Skyline.** Elevated rail, red tower beacon, blue night |
+
+
+| | |
 |---|---|
 | Danger | red `#FF2A3D` |
 | Value | cyan `#2DE2E6` |
