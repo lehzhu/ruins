@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ground test - Scrawl: Ruins of the Six</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; font: 12px/1.4 system-ui, sans-serif; color: #c8d0e0; }
+  #hud { position: fixed; left: 10px; top: 8px; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="hud">loading...</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../js/ground.js"></script>
+<script>
+/* Keys: WASD move, Q/E down/up, arrows look, F footprints under the camera, B blood, X scorch,
+   [ ] snow level, - = snowfall. URL: ?snow=0.55&fall=0.35&bloom=0 */
+(async function () {
+  const T = THREE, Q = new URLSearchParams(location.search);
+  const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  R.setPixelRatio(1); R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement);
+  const scene = new T.Scene(), FOGC = new T.Color(0x141a2c);
+  scene.fog = new T.FogExp2(FOGC, 0.0062); scene.background = FOGC.clone();
+  const cam = new T.PerspectiveCamera(70, innerWidth / innerHeight, 0.04, 2000);
+
+  // same light rig as the game: dim blue moon + hemisphere, sodium streetlights
+  scene.add(new T.HemisphereLight(0x3a4670, 0x0a0a12, 0.38));
+  const moon = new T.DirectionalLight(0x9fb2e8, 0.42); moon.position.set(-30, 60, 25); moon.castShadow = true;
+  moon.shadow.mapSize.set(1024, 1024); Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 300 });
+  moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.04; scene.add(moon, moon.target);
+
+  const composer = new T.EffectComposer(R);
+  composer.addPass(new T.RenderPass(scene, cam));
+  const bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), 0.75, 0.55, 0.82); composer.addPass(bloom);
+  bloom.enabled = Q.get('bloom') !== '0';
+
+  await Ground.init({ renderer: R, scene, THREE: T, texBase: '../assets/tex/', aurl: p => p, worldRadius: 128,
+    snow: Q.has('snow') ? +Q.get('snow') : 0.55, snowfall: Q.has('fall') ? +Q.get('fall') : 0.35 });
+
+  // night-city reflections: the same HDR the game uses
+  await new Promise(res => new T.TextureLoader().load('../assets/hdr/modern_buildings_night_1k_rgbe.png', h => {
+    h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping;
+    const pm = new T.PMREMGenerator(R); Ground.setEnvMap(pm.fromEquirectangular(h).texture); h.dispose(); pm.dispose(); res();
+  }, undefined, () => res()));
+
+  // layout: a gently bending street running along Z, a plaza on the +X side, open snow everywhere else
+  const road = []; for (let z = -110; z <= 110; z += 10) road.push([Math.sin(z * 0.02) * 3, z]);
+  Ground.makeMesh('snow', [[-200, -200], [200, -200], [200, 200], [-200, 200]], { y: 0 });
+  Ground.street(road, 7, { sidewalk: 3, kerb: 0.15 });
+  Ground.makeMesh('plaza', [[9, -4], [30, -4], [30, 18], [9, 18]], { y: 0.02, kerb: 0.15 });
+
+  // a few dark blocks so the street has walls to bounce light off
+  const wall = new T.MeshStandardMaterial({ color: 0x23201e, roughness: 0.9 });
+  [[-16, -30, 12, 14, 30], [-16, 8, 12, 10, 34], [18, -32, 14, 18, 40], [20, 44, 16, 12, 30], [-17, 52, 12, 20, 36]].forEach(([x, z, w, h, d]) => {
+    const b = new T.Mesh(new T.BoxGeometry(w, h, d), wall); b.position.set(x, h / 2, z); b.castShadow = true; b.receiveShadow = true; scene.add(b);
+  });
+  // streetlights
+  const poleM = new T.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.6, metalness: 0.6 });
+  const bulbM = new T.MeshBasicMaterial({ color: new T.Color(3.2, 1.7, 0.7), toneMapped: false });
+  [[-4.4, -18], [4.6, 2], [-4.2, 24], [4.9, 48]].forEach(([x, z]) => {
+    const s = x < 0 ? 1 : -1;
+    const pole = new T.Mesh(new T.CylinderGeometry(0.07, 0.1, 6.5, 8), poleM); pole.position.set(x, 3.25, z); pole.castShadow = true; scene.add(pole);
+    const arm = new T.Mesh(new T.BoxGeometry(1.8, 0.08, 0.08), poleM); arm.position.set(x + s * 0.9, 6.45, z); scene.add(arm);
+    const bulb = new T.Mesh(new T.BoxGeometry(0.5, 0.08, 0.22), bulbM); bulb.position.set(x + s * 1.7, 6.38, z); scene.add(bulb);
+    const l = new T.PointLight(0xffa04a, 2.6, 26, 2); l.position.set(x + s * 1.7, 6.2, z); scene.add(l);
+  });
+
+  // ---- stamps
+  function walk(x0, z0, x1, z1, stride, radius) {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, a = Math.atan2(ux, uz);
+    for (let d = 0, i = 0; d < L; d += stride || 0.72, i++) {
+      const s = i % 2 ? 1 : -1;
+      Ground.stamp(x0 + ux * d + uz * s * 0.11, z0 + uz * d - ux * s * 0.11, 'foot', radius || 0.16, a + s * 0.12);
+    }
+  }
+  function tyres(x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, a = Math.atan2(ux, uz);
+    for (let d = 0; d < L; d += 0.22) [-0.8, 0.8].forEach(o => Ground.stamp(x0 + ux * d + uz * o, z0 + uz * d - ux * o, 'tyre', 0.14, a));
+  }
+  walk(-7.5, -3, -5.4, 9);            // along the far sidewalk
+  walk(-9.5, 14, 2.6, 5.2);           // out of the snow, over the kerb, across the road
+  walk(5.5, 2, 6.2, 9.5);             // near sidewalk
+  walk(-12, 2, -9.2, 8.5, 0.62);      // a shuffler in the open snow
+  walk(10, 4, 16, 10.5);              // plaza
+  tyres(2.2, -6, -9, 16);             // something drove off the road into the snow
+  Ground.stamp(1.2, 13, 'scorch', 1.8, 0.4);
+  for (let i = 0; i < 9; i++) Ground.stamp(1.2 + Math.cos(i * 2.4) * (1.6 + i * 0.12), 13 + Math.sin(i * 2.4) * (1.6 + i * 0.12), 'hit', 0.07 + (i % 3) * 0.03, 0);
+  Ground.stamp(-5.9, 5.6, 'blood', 0.5, 1.0);
+  Ground.stamp(-5.3, 6.4, 'blood', 0.22, 2.0);
+  Ground.stamp(3.9, 7.8, 'blood', 0.42, 0.3);
+  for (let i = 0; i < 8; i++) Ground.stamp(-6.1 - i * 0.3, 5.7 + i * 0.16, 'drag', 0.26, Math.atan2(-0.3, 0.16));   // dragged body
+  Ground.stamp(-11, 11, 'clear', 0.9, 0);
+
+  // ---- camera
+  const P = { x: 3.4, y: 0.42, z: -1.5, yaw: -0.28, pitch: -0.13 };
+  const VIEWS = {
+    low:    { x: 3.4, y: 0.42, z: -1.5, yaw: -0.28, pitch: -0.13 },
+    street: { x: 1.2, y: 1.62, z: -9, yaw: 0.0, pitch: -0.2 },
+    kerb:   { x: -2.4, y: 0.5, z: 2.5, yaw: -0.95, pitch: -0.3 },
+    steps:  { x: -7.2, y: 0.75, z: 1.2, yaw: 0.12, pitch: -0.42 },
+    scorch: { x: 0.6, y: 1.3, z: 8.2, yaw: 0.1, pitch: -0.42 },
+    top:    { x: -2, y: 16, z: 6, yaw: 0, pitch: -1.5 },
+    snow:   { x: -9.5, y: 0.6, z: 3.5, yaw: 0.25, pitch: -0.35 }
+  };
+  const view = n => Object.assign(P, VIEWS[n] || {});
+  if (Q.has('view')) view(Q.get('view'));
+  const keys = {}; addEventListener('keydown', e => { keys[e.code] = 1; onKey(e.code); }); addEventListener('keyup', e => keys[e.code] = 0);
+  let stepD = 0, stepI = 0;
+  function onKey(c) {
+    if (c === 'KeyB') Ground.stamp(P.x, P.z, 'blood', 0.45, Math.random() * 6);
+    if (c === 'KeyX') Ground.stamp(P.x, P.z, 'scorch', 1.6, Math.random() * 6);
+    if (c === 'BracketLeft') Ground.setSnow(Ground.getSnow() - 0.05);
+    if (c === 'BracketRight') Ground.setSnow(Ground.getSnow() + 0.05);
+    if (c === 'Minus') { fall = Math.max(0, fall - 0.1); Ground.setSnowfall(fall); }
+    if (c === 'Equal') { fall = Math.min(1, fall + 0.1); Ground.setSnowfall(fall); }
+  }
+  let fall = Q.has('fall') ? +Q.get('fall') : 0.35;
+  addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+
+  let last = performance.now(), fps = 60;
+  function frame(t) {
+    const dt = Math.min(0.1, (t - last) / 1000); last = t; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+    const sp = (keys.ShiftLeft ? 9 : 3) * dt, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    P.x += (fx * mz - fz * mx) * sp; P.z += (fz * mz + fx * mx) * sp; P.y = Math.max(0.2, P.y + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * sp);
+    P.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.5; P.pitch += ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt;
+    if (keys.KeyF && (mx || mz)) { stepD += sp; if (stepD > 0.72) { stepD = 0; const s = stepI++ % 2 ? 1 : -1; Ground.stamp(P.x - fz * s * 0.11, P.z + fx * s * 0.11, 'foot', 0.16, Math.atan2(fx, fz) + s * 0.12); } }
+    cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+    moon.target.position.set(P.x, 0, P.z); moon.position.set(P.x - 30, 60, P.z + 25);
+    Ground.update(dt, P);
+    composer.render();
+    document.getElementById('hud').textContent = `snow ${Ground.getSnow().toFixed(2)}  snowfall ${fall.toFixed(1)}  ${fps.toFixed(0)} fps\nWASD/QE/arrows move, F footprints, B blood, X scorch, [ ] snow, - = snowfall`;
+    requestAnimationFrame(frame);
+  }
+  window.__t = { P, view, Ground, R, scene, cam, bloom, walk, tyres };
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; }));
+})().catch(e => { document.getElementById('hud').textContent = 'ERROR ' + e.message; console.error(e); window.__err = e.message; });
+</script>
+</body>
+</html>

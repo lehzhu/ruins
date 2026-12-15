@@ -3,6 +3,7 @@
 | Asset | Source | Licence |
 |---|---|---|
 | `data/district.json` (footprints, roads, rails, trees, shops) | © OpenStreetMap contributors, via [open-city-streets](https://github.com/rami-maalouf/open-city-streets) `scene/toronto.json` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `data/hoods/*.json` (building footprints, heights and materials, roads, sidewalks, streetcar tracks, trees, shops and street furniture), built by `tools/osm.mjs` | © OpenStreetMap contributors, ODbL 1.0, via Overpass API | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `assets/city/skyline.glb` (cropped, rotated, compressed) | [open-city-streets](https://github.com/rami-maalouf/open-city-streets) `deck/bremner.glb` by Rami Maalouf, built from OpenStreetMap data | Code/model: MIT · map data: © OpenStreetMap contributors, ODbL 1.0 |
 | `assets/tex/*` (Red Brick 03, Concrete Wall 004, Asphalt 02, Snow 02, Rusty Metal 02) | [Poly Haven](https://polyhaven.com) | CC0 |
 | `assets/hdr/modern_buildings_night_1k.hdr` | [Poly Haven](https://polyhaven.com/a/modern_buildings_night) | CC0 |
@@ -12,3 +13,15 @@
 | `assets/art/*` (cover art and references) | Supplied by the project owner | Project owner |
 | `data/assets/*.json` (word and weapon proxies) | Generated for this project | Project licence |
 | three.js r128 | [three.js](https://github.com/mrdoob/three.js) | MIT |
+
+## Ground surfaces (`js/ground.js`)
+
+1k diffuse / OpenGL normal / ARM maps, recompressed to JPEG quality 82.
+
+| Asset | Source | Licence |
+|---|---|---|
+| `assets/tex/asphalt_02_{diff,nor,arm}.jpg` (road asphalt; already listed above) | [Poly Haven: Asphalt 02](https://polyhaven.com/a/asphalt_02) | CC0 |
+| `assets/tex/concrete_pavement_{diff,nor,arm}.jpg` (sidewalk and plaza pavers) | [Poly Haven: Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | CC0 |
+| `assets/tex/concrete_floor_03_{diff,nor,arm}.jpg` (kerb stones) | [Poly Haven: Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03) | CC0 |
+| `assets/tex/snow_03_{diff,nor,arm}.jpg` (trampled, dirty snow and slush) | [Poly Haven: Snow 03](https://polyhaven.com/a/snow_03) | CC0 |
+| `assets/tex/snow_02_{diff,nor}.jpg` (fresh snow; already listed above) | [Poly Haven: Snow 02](https://polyhaven.com/a/snow_02) | CC0 |
