@@ -170,6 +170,37 @@ function buildDecor() {
   }
   DECOS.length = 0;
 }
+// interiors: furniture from the lexicon, instanced per part; shops get shelves and stock, homes get beds and tables
+const PROPS = [], FIXT = [];
+function furnish() {
+  const T0 = {}; ['table', 'chair', 'bed', 'desk', 'shelf', 'box', 'television', 'lamp', 'bag', 'computer', 'bottle', 'basket'].forEach(w => { const a = LIB.get(w); if (a && a.parts && a.parts.length) T0[w] = a });
+  const place = {}; Object.keys(T0).forEach(w => place[w] = []);
+  const add = (w, x, y, z, rot) => { if (place[w]) place[w].push([x, y, z, rot]) };
+  B.forEach(b => { if (b.tall || !b.inside.size) return;
+    const shop = b.infill ? Math.random() < .55 : b.wall.length && Math.random() < .5;
+    const floors = [0]; for (let f = 4; f < b.H - 1; f += 4) floors.push(f + 1);
+    const cells = [...b.inside].map(dk).filter(([x, z]) => !(b.stair && z === b.stair.z && x >= b.stair.x - 1 && x < b.stair.x + 5));
+    floors.forEach((fy, fi) => { if (fi > 0 && b.area >= 900) return;
+      if (cells.length) { const [lx, lz] = cells[Math.floor(srnd() * cells.length)]; const cy = fi === 0 ? 3.95 : fy + 2.95; const live = srnd() < .55, cool = srnd() < .4; FIXT.push([lx + .5, cy, lz + .5, live, cool]); if (live) SPOTS.emitters.push({ p: V(lx + .5, cy - .4, lz + .5), c: cool ? 0xbfe0ff : 0xffcf90, i: 2.6, d: 15, flick: cool && srnd() < .35 }) }
+      const free = cells.filter(([x, z]) => !solid(x, fy, z) && !solid(x, fy + 1, z) && (fy === 0 || solid(x, fy - 1, z)));
+      const n = Math.min(free.length, Math.round(Math.sqrt(free.length) * (shop && fi === 0 ? 1.4 : .9)));
+      for (let i = 0; i < n; i++) { const [x, z] = free[Math.floor(srnd() * free.length)]; const rot = Math.floor(srnd() * 4) * Math.PI / 2, r = srnd();
+        const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => solid(x + dx, fy + 1, z + dz));
+        if (shop && fi === 0) { if (wall && r < .5) add('shelf', x + .5, fy, z + .5, rot); else if (r < .75) { add('box', x + .5, fy, z + .5, rot); if (srnd() < .4) add('box', x + .5, fy + .4, z + .5, rot + .4) } else add('basket', x + .5, fy, z + .5, rot) }
+        else { if (r < .14) add('bed', x + .5, fy, z + .5, rot); else if (r < .32) { add('table', x + .5, fy, z + .5, rot); add('chair', x + .5 + Math.cos(rot) * .7, fy, z + .5 + Math.sin(rot) * .7, rot + Math.PI); if (srnd() < .5) add('bottle', x + .5, fy + .78, z + .5, rot) } else if (r < .45) { add('desk', x + .5, fy, z + .5, rot); add('computer', x + .5, fy + .76, z + .5, rot) } else if (r < .55 && wall) add('shelf', x + .5, fy, z + .5, rot); else if (r < .65) add('television', x + .5, fy, z + .5, rot); else if (r < .75) add('lamp', x + .5, fy, z + .5, rot); else if (r < .85) add('bag', x + .5, fy, z + .5, rot); else add('chair', x + .5, fy, z + .5, rot) } } }) });
+  const one = V(1, 1, 1), q = new T.Quaternion(), M2 = new T.Matrix4(), M3 = new T.Matrix4();
+  for (const w in T0) { const list = place[w]; if (!list.length) continue; const a = T0[w];
+    const tmp = buildAsset(a), bb = new T.Box3().setFromObject(tmp), sz = bb.getSize(V(0, 0, 0)), m = Math.max(sz.x, sz.y, sz.z) || 1;
+    const sc = Math.min(1, Math.max(.15, a.size || 1) / m) * (w === 'bed' ? 1 : 1), lift = -bb.min.y * sc;
+    tmp.children.forEach(part => { part.updateMatrix(); const im = new T.InstancedMesh(part.geometry, part.material, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+      list.forEach(([x, y, z, rot], i) => { q.setFromAxisAngle(V(0, 1, 0), rot); M2.compose(V(x, y + lift, z), q, V(sc, sc, sc)); M3.multiplyMatrices(M2, part.matrix); im.setMatrixAt(i, M3) });
+      scene.add(im); list.forEach(([x, y, z], i) => PROPS.push({ p: V(x, y + .4, z), im, i })) });
+  }
+  // ceiling fixtures: lit or dead
+  const fm = new T.InstancedMesh(new T.BoxGeometry(1.1, .05, .22), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), FIXT.length); fm.instanceColor = new T.InstancedBufferAttribute(new Float32Array(FIXT.length * 3), 3);
+  FIXT.forEach(([x, y, z, live, cool], i) => { fm.setMatrixAt(i, M4.makeTranslation(x, y, z)); fm.setColorAt(i, live ? (cool ? COL.setRGB(1.8, 2.3, 2.6) : COL.setRGB(2.6, 2.1, 1.4)) : COL.setRGB(.06, .06, .07)) }); scene.add(fm);
+  console.log('props', Object.values(place).reduce((a, l) => a + l.length, 0), 'fixtures', FIXT.length);
+}
 function remVox(x, y, z) { const dd = DECO.get(key(x, y, z)); if (dd) { dd.forEach(([im, i]) => { im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true }); DECO.delete(key(x, y, z)) }
   return remVox0(x, y, z) }
 function remVox0(x, y, z) { const k = key(x, y, z), c = VOX.get(k); if (!c) return null; const P = POOL[c.t]; P.m.setMatrixAt(c.i, ZERO); P.free.push(c.i); P.dirty = true; VOX.delete(k); if (c.b >= 0) B[c.b].keys.delete(k); return c }
@@ -260,6 +291,7 @@ function buildDistrict(dist) {
   POOL = MATS.map((m, i) => makePool(m, cnt[i] + (i === VT.CONC ? 6000 : i === VT.METAL ? 2500 : 800), i !== VT.GLASS));
   cells.forEach(c => addVox(c[0], c[1], c[2], c[3], c[4], c[5]));
   buildDecor();
+  furnish();
   flush();
 }
 
@@ -463,6 +495,7 @@ function blast(p, r, gain) {
     if ((x + .5 - p.x) ** 2 + (y + .5 - p.y) ** 2 + (z + .5 - p.z) ** 2 > R2) continue; const c = remVox(x, y, z);
     if (c) { n++; if (c.b >= 0) bs.add(c.b); if (n < 40) chip(V(x + .5, y + .5, z + .5), c.t === VT.GLASS ? 0x9fb4c8 : c.t === VT.BRICK ? 0x7a4636 : 0x8c8880, c.t === VT.GLASS ? 4 : 2); if (c.t === VT.GLASS && n < 6) AU.glass(V(x, y, z)) }
   }
+  if (r >= .9) PROPS.forEach(pr => { if (!pr.gone && pr.p.distanceTo(p) < r + .4) { pr.gone = 1; pr.im.setMatrixAt(pr.i, ZERO); pr.im.instanceMatrix.needsUpdate = true; if (n < 60) chip(pr.p, 0x6a5040, 2) } });
   if (gain !== false) scrap = Math.min(99, scrap + Math.ceil(n / 2)); settle(bs); return n;
 }
 function cast(o, d, max) {
@@ -742,7 +775,7 @@ function setupWorld() {
   { const big = B.slice().sort((a, b) => b.area - a.area)[0]; const [x, z] = dk([...big.inside][Math.floor(big.inside.size / 3)]); shrine(V(x + .5, 0, z + .5)) }
   streetcars();
   transformer(freeCell(-60, 8, 1)); transformer(freeCell(70, -10, 1));
-  vent(freeCell(-30, 0, 1)); vent(freeCell(40, 2, 1)); vent(freeCell(2, 60, 1)); vent(freeCell(-2, -70, 1));
+  vent(freeCell(SPAWN.x + 14, SPAWN.z + 3, 1)); vent(freeCell(40, 2, 1)); vent(freeCell(2, 60, 1)); vent(freeCell(-2, -70, 1));
   cooler(freeCell(-90, 12, 1)); cooler(freeCell(95, -12, 1));
   for (let i = 0; i < 4; i++) makeDrone(V(rnd(-120, 120), rnd(22, 32), rnd(-120, 120)));
   for (let i = 0; i < 3; i++) makeRival(freeCell(rnd(-100, 100), rnd(-100, 100), 2));
@@ -966,7 +999,11 @@ function update(dt) {
   BEACONS.forEach((b, i) => b.visible = Math.sin(tt * 1.6 + i * 1.3) > -.3);
   SIGNS.forEach(s => { if (s.flick) s.m.color.setScalar(Math.random() < .93 ? 2.2 : .3) });
   // nearest lights
-  lightT -= dt; if (lightT <= 0) { lightT = .35; const em = SPOTS.emitters.map(e => [e, e.p.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]).slice(0, LP.length); LP.forEach((l, i) => { const e = em[i]; if (e) { l.position.copy(e[0].p); l.color.setHex(e[0].c); l.intensity = e[0].i; l.distance = e[0].d } else l.intensity = 0 }) }
+  lightT -= dt; if (lightT <= 0) { lightT = .35; const em = SPOTS.emitters.map(e => [e, e.p.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]).slice(0, LP.length); LP.forEach((l, i) => { const e = em[i]; if (e) { l.position.copy(e[0].p); l.color.setHex(e[0].c); l.intensity = e[0].i; l.distance = e[0].d; l.userData.e = e[0] } else { l.intensity = 0; l.userData.e = null } }) }
+  LP.forEach(l => { const e = l.userData.e; if (e && e.flick) l.intensity = Math.random() < .88 ? e.i : .1 });
+  // eye adaptation: brighter exposure under a roof
+  let roof = false; for (let yy = Math.floor(p.y) + 2; yy < Math.floor(p.y) + 9 && !roof; yy++) if (solid(Math.floor(p.x), yy, Math.floor(p.z))) roof = true;
+  R.toneMappingExposure += ((roof ? 2.1 : 1.15) - R.toneMappingExposure) * Math.min(1, dt * 1.2);
   moon.position.set(p.x - 40, 90, p.z + 30); moon.target.position.set(p.x, 0, p.z);
   // drones
   diffT += dt; if (diffT > 75) { diffT = 0; if (drones.filter(d => !d.dead).length < 12) { makeDrone(V(rnd(-130, 130), 34, rnd(-130, 130))); msg('Another drone joins the sweep.') } }
@@ -1031,10 +1068,13 @@ function update(dt) {
   AU.listen(cam);
 }
 
+let perfAcc = 0, perfN = 0, perfDone = false;
+function perfCheck(ms) { if (perfDone || S.gfx !== 'high' || ms <= 0 || ms > 1000) return; perfAcc += ms; perfN++; if (perfAcc > 8000) { const fps = 1000 * perfN / perfAcc; if (fps < 28) { perfDone = true; S.gfx = 'low'; saveS(); applyGfx(); msg(`Switched to Fast graphics (${Math.round(fps)} fps). Change it in Settings.`) } else perfDone = true } }
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
-  if (state === 'play') update(dt);
+  if (state === 'play') { update(dt); perfCheck(t - (frame.prev || t)) }
   else if (state === 'title' || state === 'loading') { const a = t / 26000; cam.position.set(Math.cos(a) * 40, 14, Math.sin(a) * 40); cam.lookAt(0, 8, 0) }
+  frame.prev = t;
   sky.material.uniforms.uT.value = t / 1000; grade.uniforms.uT.value = t / 1000;
   flush(); composer.render(); requestAnimationFrame(frame);
 }
@@ -1061,7 +1101,7 @@ async function boot() {
   state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
 $('go').onclick = () => { AU.init(); openLex('free') };
-let objShown = false; function showObjective() { if (objShown) return; objShown = true; $('obj').style.opacity = 1; setTimeout(() => $('obj').style.opacity = 0, 6000) }
+let objShown = false; function showObjective() { if (objShown) return; objShown = true; const e = $('obj'); e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity .8s'; e.style.opacity = 0 }, 6000) }
 boot();
 window.__g = { INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
