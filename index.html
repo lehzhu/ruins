@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .hud{position:fixed;pointer-events:none}
 .fx{inset:0;opacity:0;background-size:100% 100%}
 #hurt{background:radial-gradient(ellipse at center,transparent 50%,rgba(200,0,20,.55))}
-#spot{inset:0}#spot i{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px;border-radius:50%;border-top:5px solid #ffb347;opacity:0;filter:drop-shadow(0 0 6px #ffb347)}#spot i:after{content:"";position:absolute;left:50%;top:-16px;margin-left:-8px;border:8px solid transparent;border-bottom:10px solid #ffb347}
+#spot{inset:0}#spot i{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px;border-radius:50%;border-top:6px solid #ffb347;opacity:0;filter:drop-shadow(0 0 6px #ffb347)}#spot i:after{content:"";position:absolute;left:50%;top:-16px;margin-left:-8px;border:8px solid transparent;border-bottom:10px solid #ffb347}
 #volt{background:radial-gradient(ellipse at center,transparent 58%,rgba(45,226,230,.45))}
 #glow{background:radial-gradient(ellipse at center,transparent 55%,rgba(255,150,60,.4))}
 #pick{background:radial-gradient(ellipse at center,transparent 50%,rgba(45,226,230,.6))}
@@ -23,8 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #dir{inset:0}#dir i{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;border-radius:50%;border-top:6px solid rgba(255,40,60,.85);opacity:0;transition:opacity .6s}
 #cross{left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px}
 #cross:before{content:'';position:absolute;left:21px;top:21px;width:6px;height:6px;border-radius:50%;background:#f4f7ff;box-shadow:0 0 0 1.5px rgba(0,0,0,.85)}
-#cross circle.trk{stroke:rgba(255,255,255,.18);stroke-dasharray:none;stroke-dashoffset:0;stroke-width:1.5}
-#cross circle{fill:none;stroke:var(--red);stroke-width:3;stroke-dasharray:113;stroke-dashoffset:113;transform:rotate(-90deg);transform-origin:center}
+
 #hit{left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .15s}
 #hit:before,#hit:after{content:'';position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#fff;transform:rotate(45deg)}#hit:after{transform:rotate(-45deg)}
 #hit.kill:before,#hit.kill:after{background:var(--red)}
@@ -74,7 +73,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <div id="view"></div>
 <div class="hud fx" id="frost"></div><div class="hud fx" id="blood"></div><div class="hud fx" id="hurt"></div><div class="hud fx" id="volt"></div><div class="hud fx" id="glow"></div><div class="hud fx" id="pick"></div>
 <div class="hud" id="dir"><i></i></div><div class="hud" id="spot"><i></i></div>
-<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><circle class="trk" id="trk" cx="24" cy="24" r="18" style="opacity:0"/><circle id="ring" cx="24" cy="24" r="18"/></svg></div>
+<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><g transform="rotate(-90 24 24)"><circle id="trk" cx="24" cy="24" r="18" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="6" style="opacity:0"/><circle id="ring" cx="24" cy="24" r="18" fill="none" stroke="#ff2a3d" stroke-width="4" stroke-dasharray="113" stroke-dashoffset="113"/></g></svg></div>
 <div class="hud" id="hit"></div>
 <div class="hud" id="prompt"><k>E</k><span></span></div>
 <div class="hud" id="say"></div>

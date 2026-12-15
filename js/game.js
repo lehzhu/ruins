@@ -503,6 +503,11 @@ const AU = {
   chitter(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); for (let i = 0; i < 5; i++) this.tone(d, t + i * .07, .06, rnd(1800, 2600), rnd(1200, 2000), .08, 'square') },
   ui(ok) { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .12, ok ? 880 : 220, ok ? 1320 : 160, .12, 'triangle') },
   chalk() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) this.noise(this.out, t + i * .06, .08, 5000, 2500, 4, .12, 'bandpass'); this.tone(this.out, t + .4, .8, 220, 660, .15, 'sine') },
+  spotted(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.tone(d, t, .18, 520, 700, .22, 'sawtooth'); this.tone(d, t + .16, .28, 780, 1040, .22, 'sawtooth') },
+  tick(f) { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .12, 300 + f * 500, 320 + f * 520, .12, 'triangle') },
+  done() { if (!this.ctx) return; const t = this.ctx.currentTime; [523, 659, 784].forEach((f, i) => this.tone(this.out, t + i * .05, 1.1, f, f, .12, 'triangle')) },
+  beat() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .12, 70, 45, .55); this.tone(this.out, t + .18, .12, 62, 40, .4) },
+  shiver() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) this.noise(this.out, t + i * .07, .06, 1400, 700, 2, .07, 'bandpass') },
   hum(p) { if (!this.ctx) return null; const c = this.ctx, o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = rnd(170, 210); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; const g = c.createGain(); g.gain.value = .05; const pn = this.pan(p); o.connect(f); f.connect(g); g.connect(pn); o.start(); return { o, pn, g } },
   listen(cam) { if (!this.ctx) return; const l = this.ctx.listener, p = cam.position, f = V(0, 0, -1).applyQuaternion(cam.quaternion), u = V(0, 1, 0).applyQuaternion(cam.quaternion);
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z) } }
@@ -716,7 +721,7 @@ function makeCoon(p) {
 
 // ---------------------------------------------------------------- world spots
 function freeCell(x, z, r) { for (let k = 0; k < 400; k++) { const a = k * 2.399, d = Math.sqrt(k) * (r || 1.2); const px = Math.floor(x + Math.cos(a) * d), pz = Math.floor(z + Math.sin(a) * d); if (Math.hypot(px, pz) < RMAX - 4 && !solid(px, 0, pz) && !solid(px, 1, pz) && !solid(px, 2, pz) && !TREES.has(key(px, 0, pz))) return V(px + .5, 0, pz + .5) } return V(x, 0, z) }
-let EX = V(0, 0, 140), SPAWN = V(-130, 0, 0);
+let EXB = null, EX = V(0, 0, 140), SPAWN = V(-130, 0, 0);
 function roadPoint(name, far) { const r = D.data.roads.filter(r => r.n === name).flatMap(r => r.pts).filter(p => Math.hypot(p[0], p[1]) < RMAX - 12); if (!r.length) return null; r.sort((a, b) => far(b) - far(a)); return r[0] }
 
 function setupWorld() {
@@ -724,7 +729,7 @@ function setupWorld() {
   const s = roadPoint('Spadina Avenue', p => p[1]) || roadPoint('Spadina Avenue', p => -p[1]); EX = freeCell(s ? s[0] : 0, s ? s[1] : 140, 1);
   P.p.copy(SPAWN); P.yaw = Math.atan2(-(0 - SPAWN.x), -(0 - SPAWN.z)) + Math.PI; P.yaw = Math.atan2(SPAWN.x, SPAWN.z);
   // extraction flare beam
-  const b = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 120, 24, 1, true), new T.MeshBasicMaterial({ color: new T.Color(2.4, .2, .3), transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending })); b.position.set(EX.x, 60, EX.z); scene.add(b);
+  EXB = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 120, 24, 1, true), new T.MeshBasicMaterial({ color: new T.Color(2.4, .2, .3), transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending })); EXB.position.set(EX.x, 60, EX.z); scene.add(EXB);
   const r = new T.Mesh(new T.RingGeometry(3.6, 4, 48), new T.MeshBasicMaterial({ color: new T.Color(3, .3, .4), side: T.DoubleSide, toneMapped: false })); r.rotation.x = -Math.PI / 2; r.position.set(EX.x, .2, EX.z); scene.add(r);
   SPOTS.emitters.push({ p: V(EX.x, 3, EX.z), c: 0xff2a3d, i: 4, d: 26 });
   // shards: ground floors + rooftops
@@ -750,12 +755,12 @@ const SH = [];
 function shard(p) { const m = new T.Mesh(new T.OctahedronGeometry(.28), shardM); m.position.copy(p); m.castShadow = true; scene.add(m); SH.push({ m, taken: 0 }); SPOTS.emitters.push({ p: p.clone(), c: 0x2de2e6, i: .9, d: 6 }) }
 function dirTo(p) { const d = p.clone().sub(P.p); const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const a = Math.atan2(f.x * d.z - f.z * d.x, f.x * d.x + f.z * d.z) * 180 / Math.PI; const w = Math.abs(a) < 30 ? 'ahead' : Math.abs(a) > 150 ? 'behind you' : a > 0 ? 'to your right' : 'to your left'; return `${Math.round(d.length())} m ${w}` }
 function shrine(p) {
-  const G = new T.Group(); G.position.copy(p); scene.add(G); const chalk = new T.MeshStandardMaterial({ color: 0xeef0f6, roughness: .95 });
+  const G = new T.Group(); G.position.copy(p); scene.add(G); const chalk = new T.MeshStandardMaterial({ color: 0x9a9eaa, roughness: .95 });
   const o = new T.Mesh(new T.BoxGeometry(.9, 3, .9), chalk); o.position.y = 1.5; o.castShadow = true; G.add(o); const base = new T.Mesh(new T.BoxGeometry(1.5, .3, 1.5), new T.MeshStandardMaterial({ color: 0x8a90a0, roughness: .9 })); base.position.y = .15; G.add(base);
   const rm = new T.MeshBasicMaterial({ color: new T.Color(.5, 2.8, 3), toneMapped: false });
   const rings = [0, 1].map(i => { const r = new T.Mesh(new T.TorusGeometry(1 + i * .35, .025, 8, 48), rm); r.rotation.x = Math.PI / 2; r.position.y = 1.8 + i * .5; G.add(r); return r });
   SPOTS.emitters.push({ p: p.clone().add(V(0, 2.5, 0)), c: 0x2de2e6, i: 2.4, d: 16 });
-  const s = { p: p.clone(), G, rings, rm, spent: 0, r: 3, label: () => s.spent ? '' : 'Inscribe (drones will come)', act: () => { if (s.spent || inscribe) return; inscribe = { s, t: 0 }; msg('The shrine screams into the night. Hold your ground.'); AU.chalk();
+  const s = { p: p.clone(), G, rings, rm, spent: 0, r: 3, label: () => s.spent ? '' : 'Inscribe (drones will come)', act: () => { if (s.spent || inscribe) return; inscribe = { s, t: 0 }; msg('Stay close for 10 s. Drones are coming.'); AU.chalk();
     for (let i = 0; i < 3; i++) { const a = rnd(0, 7); const d = makeDrone(V(p.x + Math.cos(a) * 45, p.y + 22, p.z + Math.sin(a) * 45)); d.alert = 20; d.last.copy(P.p) } noise(p, 80) } };
   INT.push(s);
 }
@@ -897,14 +902,14 @@ function give(r) { const d = r.def; if (d.passive === 'parka') P.parka = true; i
 let sayT = 0; function msg(t) { const e = $('say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => e.style.opacity = 0, 2600) }
 function fx(id, v) { const e = $(id), t = (+v).toFixed(2); if (e.style.opacity !== t) e.style.opacity = t }
 function flash(id, v) { $(id).style.opacity = v || 1 }
-function ringP(f) { $('ring').style.strokeDashoffset = (113 * (1 - Math.min(1, f))).toFixed(1); $('trk').style.opacity = f > 0 ? 1 : 0 }
+function ringP(f) { $('ring').setAttribute('stroke-dashoffset', (113 * (1 - Math.min(1, f))).toFixed(1)); $('trk').style.opacity = f > 0 ? 1 : 0 }
 function edgeTex(kind) {
   const w = 480, h = 270, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), Dd = im.data;
   const N = 32, G = []; for (let i = 0; i < (N + 1) * (N + 1); i++) G.push(Math.random()); const sm = t => t * t * (3 - 2 * t);
   const vn = (x, y) => { x = (x % 1) * N; y = (y % 1) * N; const xi = x | 0, yi = y | 0, xf = sm(x - xi), yf = sm(y - yi), i = yi * (N + 1) + xi, a = G[i], b = G[i + 1], cc = G[i + N + 1], d = G[i + N + 2]; return a + (b - a) * xf + (cc - a) * yf + (a - b - cc + d) * xf * yf };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h, r = kind === 'frost' ? Math.hypot((u - .5) * 2, (v - .5) * 2) * (v > .5 ? 1.05 : .93) : Math.hypot((u - .5) * 2.15, (v - .5) * 1.55); const n = vn(u, v) * .5 + vn(u * 2.3 + .1, v * 2.3 + .3) * .3 + vn(u * 5.1 + .7, v * 5.1 + .2) * .2; let A, Rr, Gc, Bb;
-    if (kind === 'frost') { const f = r - .9 + (n - .5) * .6; A = clamp(f * 2.6, 0, .9); const fine = vn(u * 9.7 + .3, v * 9.7 + .6); A = Math.min(1, A * (.75 + fine * .5)); Rr = 210 + fine * 45; Gc = 228 + fine * 27; Bb = 255 }
-    else { const dr = vn(u * 3.1 + .5, .37) * .6 + vn(u * 11.7 + .2, .61) * .4, dl = .04 + vn(u * 2.3 + .9, .2) * .08; const top = v < dl && dr > .62 ? (dl - v) / dl * (dr - .62) * 6 : 0; const f = r - .95 + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h; const n = vn(u, v) * .5 + vn(u * 2.3 + .1, v * 2.3 + .3) * .3 + vn(u * 5.1 + .7, v * 5.1 + .2) * .2; let A, Rr, Gc, Bb;
+    if (kind === 'frost') { const cd = Math.min(Math.hypot(u, v), Math.hypot(1 - u, v), Math.hypot(u, 1 - v), Math.hypot(1 - u, 1 - v)); const f = Math.max((.42 - cd) * 2.4, (v - .83) * 4) + (n - .5) * .55; A = clamp(f * 1.8, 0, .9); const fine = vn(u * 9.7 + .3, v * 9.7 + .6); A = Math.min(1, A * (.75 + fine * .5)); Rr = 210 + fine * 45; Gc = 228 + fine * 27; Bb = 255 }
+    else { const dr = vn(u * 3.1 + .5, .37) * .6 + vn(u * 11.7 + .2, .61) * .4, dl = .04 + vn(u * 2.3 + .9, .2) * .08; const top = v < dl && dr > .62 ? (dl - v) / dl * (dr - .62) * 6 : 0; const side = Math.abs(u - .5) * 2, mid = 1 - Math.abs(v - .45) * 1.2; const f = (side - .76) * 3.4 * clamp(mid, .2, 1) + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
     const k = (y * w + x) * 4; Dd[k] = Rr; Dd[k + 1] = Gc; Dd[k + 2] = Bb; Dd[k + 3] = A * 255 }
   g.putImageData(im, 0, 0);
   if (kind === 'frost') { g.strokeStyle = 'rgba(235,245,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 70; i++) { const side = i % 4; let x = side === 0 ? 0 : side === 1 ? w : Math.random() * w, y = side < 2 ? Math.random() * h : side === 2 ? 0 : h; let a = Math.atan2(h / 2 - y, w / 2 - x) + rnd(-.6, .6), L = rnd(20, 70); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; g.lineTo(x, y); a += rnd(-.5, .5) } g.stroke() } }
@@ -1010,15 +1015,19 @@ function update(dt) {
   INT.forEach(s => { if (s.cd > 0) s.cd -= dt; if (s.spark) s.spark.visible = s.cd <= 0 && Math.random() < .5; if (s.rings) s.rings.forEach((r, i) => r.rotation.z += dt * (i ? -1 : 1) * (s.spent ? .2 : 1.2)) });
   let near = null, nd = 9; const fw = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); INT.forEach(s => { const to = s.p.clone().sub(p); to.y = 0; const dd = to.length(); const facing = dd < 1.2 || to.normalize().dot(fw) > .82; if (dd < s.r && dd < nd && facing) { nd = dd; near = s } }); P.near = near;
   const pr = $('prompt'), lb = near && !inscribe ? near.label() : ''; if (lb) { pr.style.display = 'flex'; pr.lastChild.textContent = lb } else pr.style.display = 'none';
-  if (inscribe) { const s = inscribe.s; if (s.p.distanceTo(p) > 6) { inscribe = null; msg('You left the shrine. The inscription breaks.'); ringP(0) } else { inscribe.t += dt; ringP(inscribe.t / 10); if (inscribe.t >= 10) { s.spent = 1; s.rm.color.setRGB(.15, .3, .3); inscribe = null; ringP(0); openLex('shrine') } } }
-  if (p.distanceTo(EX) < 4) { if (!surged) { surged = true; msg('Flare lit. Hold for 8 seconds.'); for (let i = 0; i < 2; i++) { const d = makeDrone(V(EX.x + rnd(-30, 30), 26, EX.z - 30)); d.alert = 12; d.last.copy(P.p) } } exT += dt; ringP(exT / 8); if (exT >= 8) extract() } else if (exT > 0) { exT = 0; if (!inscribe) ringP(0) }
+  if (inscribe) { const s = inscribe.s; if (s.p.distanceTo(p) > 6) { inscribe = null; msg('You left the shrine. The inscription breaks.'); ringP(0); AU.ui(false) } else { const before = Math.ceil(10 - inscribe.t); inscribe.t += dt; ringP(inscribe.t / 10); const left = Math.ceil(10 - inscribe.t); if (left !== before && left > 0) { msg(`Stay close · ${left} s`); AU.tick(1 - left / 10) } if (inscribe.t >= 10) { s.spent = 1; s.rm.color.setRGB(.15, .3, .3); inscribe = null; ringP(0); AU.done(); openLex('shrine') } } }
+  if (EXB) { const de = Math.hypot(p.x - EX.x, p.z - EX.z); EXB.material.opacity = .2 * clamp((de - 5) / 10, 0, 1) }
+  if (p.distanceTo(EX) < 4) { const before = Math.ceil(8 - exT); if (exT > 0 && Math.ceil(8 - exT - dt) !== before && before > 1) { msg(`Stay in the ring · ${before - 1} s`); AU.tick(exT / 8) } if (!surged) { surged = true; msg('Flare lit. Stay in the ring for 8 s.'); for (let i = 0; i < 2; i++) { const d = makeDrone(V(EX.x + rnd(-30, 30), 26, EX.z - 30)); d.alert = 12; d.last.copy(P.p) } } exT += dt; ringP(exT / 8); if (exT >= 8) { AU.done(); extract() } } else if (exT > 0) { exT = 0; msg('You left the flare. Timer reset.'); AU.ui(false); if (!inscribe) ringP(0) }
   // screen-edge status effects
   const seen = drones.some(d => !d.dead && d.see && d.see.pl);
   fx('frost', clamp((65 - P.warm) / 55, 0, 1)); fx('blood', clamp((75 - P.hp) / 65, 0, 1) ** .8); $('blood').classList.toggle('low', P.hp < 30 && !RMOT);
   fx('hurt', Math.max(0, +$('hurt').style.opacity - dt * 1.8)); fx('pick', Math.max(0, +$('pick').style.opacity - dt * 1.5));
-  const seer = drones.find(d => !d.dead && d.see && d.see.pl); const spEl = $('spot').firstChild; if (seer) { const d = seer.g.position.clone().sub(P.p), f2 = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); spEl.style.transform = `rotate(${Math.atan2(f2.x * d.z - f2.z * d.x, f2.x * d.x + f2.z * d.z)}rad)`; spEl.style.opacity = RMOT ? .9 : (.65 + Math.sin(tt * 6) * .3).toFixed(2); if (!P.wasSeen) AU.ui(false) } else spEl.style.opacity = 0; P.wasSeen = !!seer;
+  const seer = drones.find(d => !d.dead && d.see && d.see.pl); const spEl = $('spot').firstChild; if (seer) { const d = seer.g.position.clone().sub(P.p), f2 = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); spEl.style.transform = `rotate(${Math.atan2(f2.x * d.z - f2.z * d.x, f2.x * d.x + f2.z * d.z)}rad)`; spEl.style.opacity = RMOT ? .95 : (.8 + Math.sin(tt * 6) * .2).toFixed(2); if (!P.wasSeen) AU.spotted(seer.g.position) } else spEl.style.opacity = 0; P.wasSeen = !!seer;
   fx('volt', P.over > 0 ? (RMOT ? .45 : .4 + Math.sin(tt * 3) * .12) : 0); fx('glow', nearHeat || P.soak > 0 ? .6 : 0);
   if (AU.wind) AU.wind.gain.value = .1 + edge * .3;
+  P.beatT = (P.beatT || 0) - dt; if (P.hp < 30 && P.beatT <= 0) { P.beatT = .55 + P.hp / 60; AU.beat() }
+  P.shivT = (P.shivT || 0) - dt; if (P.warm < 25 && P.shivT <= 0) { P.shivT = 3.2; AU.shiver() }
+  drones.forEach(d => { if (d.snd && !d.dead) d.snd.g.gain.value = d.alert > 0 ? .08 : .05 });
   AU.listen(cam);
 }
 
