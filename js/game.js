@@ -549,7 +549,12 @@ const AU = {
   thud(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.tone(d, t, .3, 80, 40, .5); this.noise(d, t, .4, 1200, 200, 1, .35) },
   ric(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.noise(d, t, .07, 5000, 2500, 3, .12, 'bandpass') },
   click() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .03, 2000, 1500, .1, 'square') },
-  reload() { if (!this.ctx) return; const t = this.ctx.currentTime; this.noise(this.out, t, .08, 3000, 1500, 3, .2, 'bandpass'); this.noise(this.out, t + .7, .08, 2500, 1200, 3, .25, 'bandpass'); this.tone(this.out, t + 1.1, .05, 1500, 900, .12, 'square') },
+  reload() { if (!this.ctx) return; const t = this.ctx.currentTime, o = this.out;
+    this.noise(o, t + .3, .05, 4200, 2000, 4, .22, 'bandpass'); this.tone(o, t + .3, .03, 900, 500, .08, 'square'); // mag release
+    this.noise(o, t + .95, .12, 2200, 400, 2, .3, 'bandpass'); this.tone(o, t + .95, .18, 320, 140, .18, 'triangle'); this.tone(o, t + 1.02, .08, 2600, 1900, .05, 'triangle'); // mag hits the floor
+    this.noise(o, t + 1.25, .06, 3000, 900, 3, .35, 'bandpass'); this.tone(o, t + 1.25, .07, 220, 90, .3); // seat new mag (thunk)
+    this.noise(o, t + 1.46, .05, 5200, 2600, 5, .28, 'bandpass'); this.noise(o, t + 1.55, .07, 3600, 1400, 4, .4, 'bandpass'); this.tone(o, t + 1.55, .06, 180, 70, .3) }, // slide back, slam forward
+  cloth() { if (!this.ctx) return; const t = this.ctx.currentTime; this.noise(this.out, t, .35, 1400, 500, .7, .08, 'bandpass'); this.noise(this.out, t + .18, .12, 3000, 1800, 2, .05, 'bandpass') },
   hum(p) { if (!this.ctx) return null; const c = this.ctx, o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = rnd(170, 210); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; const g = c.createGain(); g.gain.value = .05; const pn = this.pan(p); o.connect(f); f.connect(g); g.connect(pn); o.start(); return { o, pn, g } },
   listen(cam) { if (!this.ctx) return; const l = this.ctx.listener, p = cam.position, f = V(0, 0, -1).applyQuaternion(cam.quaternion), u = V(0, 1, 0).applyQuaternion(cam.quaternion);
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z) } }
@@ -646,7 +651,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('wheel', e => { if (state !== 'play' || !P.inv.length) return; const n = P.inv.length + 1; P.sel = ((P.sel + 1 + (e.deltaY > 0 ? 1 : -1)) % n + n) % n - 1; showHeld(); showStrip() });
-addEventListener('mousemove', e => { if (!locked) return; const k = .0022 * S.sens * (1 - .45 * (P.adsK || 0)); P.yaw -= e.movementX * k; P.pitch = clamp(P.pitch - e.movementY * k * (S.inv ? -1 : 1), -1.5, 1.5) });
+addEventListener('mousemove', e => { if (!locked) return; WA.mx += e.movementX; WA.my += e.movementY; const k = .0022 * S.sens * (1 - .45 * (P.adsK || 0)); P.yaw -= e.movementX * k; P.pitch = clamp(P.pitch - e.movementY * k * (S.inv ? -1 : 1), -1.5, 1.5) });
 R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; if (!locked) { lock(); return } if (e.button === 0) firing = true; if (e.button === 2) P.ads = true });
 addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) P.ads = false });
 R.domElement.addEventListener('contextmenu', e => e.preventDefault());
@@ -673,7 +678,7 @@ function syncSettings() {
 ['sens', 'fov', 'vol'].forEach(id => $(id).addEventListener('input', () => { S[id] = +$(id).value; syncSettings(); if (id === 'fov') resize(); if (id === 'vol') AU.vol(S.vol) }));
 $('inv').onclick = e => { const b = e.target.closest('button'); if (b) { S.inv = +b.dataset.v; syncSettings() } };
 $('gfx').onclick = e => { const b = e.target.closest('button'); if (b) { S.gfx = b.dataset.v; applyGfx(); syncSettings() } };
-function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; composer.passes[0] = hi && ssao ? ssao : renderPass; moon.castShadow = hi; R.shadowMap.enabled = hi; resize() }
+function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; moon.castShadow = hi; R.shadowMap.enabled = hi; resize() }
 
 const look = () => V(0, 0, -1).applyQuaternion(cam.quaternion);
 const eye = () => P.p.clone().add(V(0, 1.62, 0));
@@ -693,6 +698,39 @@ const gun = new T.Group(); VM.add(gun); gun.position.set(.22, -.22, -.5);
 const breath = new T.Sprite(new T.SpriteMaterial({ map: flakeTex, color: 0xb8c4d8, transparent: true, opacity: 0, depthWrite: false })); breath.scale.set(.5, .35, 1); breath.position.set(0, -.12, -.45); breath.renderOrder = 11; cam.add(breath); let breathT = 2;
 const muzzle = new T.Sprite(new T.SpriteMaterial({ map: flakeTex, color: new T.Color(4, 2.6, 1.2), toneMapped: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
 muzzle.scale.set(.18, .18, 1); muzzle.position.set(0, .02, -.2); muzzle.visible = false; gun.add(muzzle);
+
+// weighted viewmodel: spring-damped sway, breathing idle, walk/sprint, landing, recoil, draw, reload, inspect
+const WA = { p: V(), v: V(), r: V(), rv: V(), mx: 0, my: 0, draw: 1, idle: 0, insp: 0, runK: 0, rack: 0, mag: null, mag2: null, lastSel: -1 };
+const _wt = V(), _wr = V();
+function springTo(x, v, t, k, c, dt) { v.x += ((t.x - x.x) * k - v.x * c) * dt; v.y += ((t.y - x.y) * k - v.y * c) * dt; v.z += ((t.z - x.z) * k - v.z * c) * dt; x.addScaledVector(v, dt) }
+const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u), bump = (u, a, b) => u <= a || u >= b ? 0 : Math.sin((u - a) / (b - a) * Math.PI);
+function vmAnimate(dt, tt, moving, run, landVy) {
+  if (P.sel !== WA.lastSel) { WA.draw = 0; WA.lastSel = P.sel; AU.cloth && AU.cloth() }
+  WA.draw = Math.min(1, WA.draw + dt * 2.2);
+  const mvx = clamp(WA.mx * .0016, -1.2, 1.2), mvy = clamp(WA.my * .0016, -1.2, 1.2); WA.mx *= .3; WA.my *= .3;
+  const ads = P.adsK, hip = 1 - ads, still = !moving && P.rl <= 0 && !firing;
+  WA.runK += ((run && moving && !P.ads ? 1 : 0) - WA.runK) * Math.min(1, dt * 6);
+  WA.idle = still ? WA.idle + dt : 0; if (WA.idle > 11 && !P.ads && P.sel < 0) { WA.insp = 2.8; WA.idle = -6; AU.cloth && AU.cloth() }
+  WA.insp = Math.max(0, WA.insp - dt); const iu = WA.insp > 0 ? 1 - WA.insp / 2.8 : 0, ik = bump(iu, 0, 1);
+  // breathing + hand tremor (hefty, slow), damped when aiming
+  const br = Math.sin(tt * 1.55), br2 = Math.sin(tt * 1.55 + .9), tr = Math.sin(tt * 7.3) * Math.sin(tt * 3.1) * .0012;
+  const bx = moving ? Math.cos(bob * .5) * .016 : 0, by = moving ? -Math.abs(Math.sin(bob * .5)) * .022 : 0;
+  _wt.set(bx * (1 - .7 * ads) - .24 * ads - mvx * .03 * hip + tr, by * (1 - .7 * ads) + .07 * ads + br * .0045 * hip - mvy * .02 * hip - WA.runK * .07, 0);
+  _wr.set(br2 * .012 * hip + mvy * .07 - WA.runK * .25, -mvx * .09 + WA.runK * .55 + ik * 1.25, mvx * .1 + (moving ? Math.cos(bob * .5) * .025 : 0) + WA.runK * .3 + ik * .5);
+  // reload choreography: tilt out, mag drop, new mag, slide rack
+  if (P.rl > 0 && P.sel < 0) { const u = 1 - P.rl / RLT; const tilt = ease(u / .18) * (1 - ease((u - .82) / .18));
+    _wr.z += tilt * .75; _wr.x += tilt * .25 + bump(u, .48, .62) * .22; _wt.y -= tilt * .05 + bump(u, .48, .6) * .03; _wt.x -= tilt * .04;
+    if (u > .76 && !WA.rack) { WA.rack = 1; WA.v.z += 1.4; WA.rv.x -= 6 } magAnim(u) } else magAnim(-1);
+  if (landVy < -4) { WA.v.y += Math.max(-2.2, landVy * .12); WA.rv.x -= Math.min(4, -landVy * .25) }
+  springTo(WA.p, WA.v, _wt, 140, 15, dt); springTo(WA.r, WA.rv, _wr, 110, 13, dt);
+  const dr = 1 - ease(WA.draw);
+  VM.position.set(WA.p.x, WA.p.y - dr * .32, WA.p.z + recoilK * .15);
+  VM.rotation.set(WA.r.x - dr * 1.1 + (swingT > 0 ? -Math.sin((1 - swingT / .25) * Math.PI) * .9 : 0), WA.r.y + dr * .3, WA.r.z);
+}
+function magAnim(u) { if (!WA.mag) return; const m = WA.mag, m2 = WA.mag2, h = m.userData.home;
+  if (u < 0) { m.visible = false; m2.visible = false; return }
+  if (u > .2 && u < .55) { m.visible = true; const f = (u - .2) / .35; m.position.set(h.x, h.y - f * f * .5, h.z + f * .02); m.rotation.x = f * .6 } else m.visible = false;
+  if (u > .4 && u < .76) { m2.visible = true; const f = ease((u - .4) / .3); m2.position.set(h.x, h.y - (1 - f) * .22, h.z) } else m2.visible = false }
 let held = null;
 function showHeld() {
   if (held) { VM.remove(held); held = null }
@@ -999,7 +1037,7 @@ function blood(p) { chip(p, 0x3a0606, 7, .35); if (Math.random() < .5) Ground.st
 function hitmark(kill) { const h = $('hit'); h.className = 'hud' + (kill ? ' kill' : ''); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 140) }
 const WEAP = new Set(['gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
 function primary() { const it = P.sel >= 0 && P.inv[P.sel]; if (it && WEAP.has(it.def.b)) { if (!(it.cd > 0)) useItem() } else if (P.sel < 0) fire() }
-function reload() { if (P.rl > 0 || P.mag >= P.magMax || P.res <= 0) return; P.rl = 1.3; AU.reload() }
+const RLT = 1.9; function reload() { if (P.rl > 0 || P.mag >= P.magMax || P.res <= 0 || P.sel >= 0) return; P.rl = RLT; WA.rack = 0; AU.reload(); WA.idle = 0 }
 function fire() {
   if (P.cd > 0 || P.rl > 0) return; if (P.mag <= 0) { P.cd = .3; AU.click(); reload(); return } P.mag--; P.cd = P.over > 0 ? .16 : .22; const sp1 = .016 * (1 - .8 * P.adsK) + (P.v.lengthSq() > 4 ? .01 : 0); const o = eye(), d = look().add(V(rnd(-sp1, sp1), rnd(-sp1, sp1), rnd(-sp1, sp1))).normalize();
   recoil(.05); muzzleFlash(d); AU.shot(null, false); FX.shell(gun.localToWorld(V(.03, .05, -.04)), cam.quaternion);
@@ -1008,7 +1046,7 @@ function fire() {
   if (e) { e.dir = d; damage(e, P.over > 0 ? 2 : 1) } else if (h) { if (P.over > 0 && !h.g) blast(end, 1.6); else impact(end, h) }
   noise(P.p, 22);
 }
-let recoilK = 0; function recoil(k) { recoilK = Math.min(.12, recoilK + k); P.pitch = Math.min(1.5, P.pitch + k * .25) }
+let recoilK = 0; function recoil(k) { recoilK = Math.min(.12, recoilK + k); P.pitch = Math.min(1.5, P.pitch + k * .25); P.yaw += rnd(-1, 1) * k * .06; WA.v.z += 26 * k; WA.v.y += 6 * k; WA.rv.x += 190 * k; WA.rv.z += rnd(-1, 1) * 60 * k; WA.rv.y += rnd(-1, 1) * 30 * k; WA.idle = 0; WA.insp = 0 }
 let MZ = V(0, .03, -.2); function muzzleTip() { return P.sel < 0 ? gun.localToWorld(MZ.clone()) : cam.localToWorld(V(.2 - .2 * P.adsK, -.16 + .06 * P.adsK, -.9)) }
 function muzzleFlash(d) { d = d || look(); FX.muzzle(muzzleTip(), d); if (P.sel >= 0) FX.attach(cam, cam.worldToLocal(muzzleTip())); else FX.attach(gun, MZ) }
 function place() { if (scrap < 1) { msg('No scrap. Shoot a wall to salvage some.'); AU.ui(false); return } const h = cast(eye(), look(), 6); if (!h) return; const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
@@ -1139,9 +1177,7 @@ function update(dt) {
   for (const z of ZED) { if (z.dead) continue; const zp = z.G.position; if (z.lp) { z.fd = (z.fd || 0) + Math.hypot(zp.x - z.lp.x, zp.z - z.lp.z); if (z.fd > .7 && zp.y < .3) { z.fd = 0; z.ft = -(z.ft || 1); const a = Math.atan2(zp.x - z.lp.x, zp.z - z.lp.z); Ground.stamp(zp.x + Math.cos(a) * z.ft * .12, zp.z - Math.sin(a) * z.ft * .12, 'foot', z.brute ? .24 : .18, a) } z.lp.copy(zp) } else z.lp = zp.clone() }
   P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
   gun.visible = P.sel < 0; $('cross').style.opacity = 1 - P.adsK;
-  const bw = 1 - .8 * P.adsK; VM.position.set((moving ? Math.cos(bob * .5) * .012 : 0) * bw - .24 * P.adsK, (moving ? -Math.abs(Math.sin(bob * .5)) * .015 : Math.sin(tt * 1.5) * .003) * bw + .07 * P.adsK, recoilK * .6);
-  VM.position.y -= P.rl > 0 ? Math.sin(Math.min(1, (1.3 - P.rl) / 1.3) * Math.PI) * .12 : 0;
-  VM.rotation.x = recoilK * 1.5 + (swingT > 0 ? -Math.sin((1 - swingT / .25) * Math.PI) * .9 : 0); swingT = Math.max(0, swingT - dt);
+  vmAnimate(dt, tt, moving, run, wasAir && P.gr ? vy : 0); swingT = Math.max(0, swingT - dt);
   if (held) held.rotation.z = swingT > 0 ? Math.sin((1 - swingT / .25) * Math.PI) * 1.2 : 0;
   // timers
   P.cd -= dt; P.over -= dt; P.soak -= dt; P.inv.forEach(i => { if (i.cd > 0) i.cd -= dt });
@@ -1277,7 +1313,7 @@ async function boot() {
   const env = new Promise(res => { LOAD.total++; tl.load(AURL('assets/hdr/modern_buildings_night_1k_rgbe.png'), h => { h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   const GRP = Ground.init({ renderer: R, scene, THREE: T, aurl: AURL, worldRadius: 128 });
-  const distP = fetch('data/district.json').then(r => r.json());
+  const distP = fetch('data/hoods/queen-spadina.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('data/district.json').then(r => r.json()));
   const phIds = [...new Set(Object.values(PHW))];
   const phP = Promise.all(phIds.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props/${id}.glb`), g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); PHM[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const lodP = Promise.all(LODS.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props-lod/${id}.glb`), g => { PHL[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
@@ -1294,7 +1330,8 @@ async function boot() {
   buildDistrict(dist); buildStreets(dist, TX); placeSigns(dist); setupWorld();
   await env;
   if (PHM.sidearm) { const sp = PHM.sidearm.clone(true); sp.rotation.y = Math.PI / 2; const wrap = new T.Group(); wrap.add(sp); fitTo(wrap, .2); const bb = new T.Box3().setFromObject(wrap); wrap.position.set(-(bb.min.x + bb.max.x) / 2, .03 - (bb.min.y + bb.max.y) / 2, -.05 - (bb.min.z + bb.max.z) / 2);
-    gun.children.forEach(c => { if (c.isMesh) c.visible = false }); { wrap.updateMatrixWorld(true); const lb = new T.Box3().setFromObject(wrap); MZ = V((lb.min.x + lb.max.x) / 2, lb.max.y - .022, lb.min.z - .01); FX.attach(gun, MZ) }
+    gun.children.forEach(c => { if (c.isMesh) c.visible = false }); { wrap.updateMatrixWorld(true); const lb = gun.userData.lb = new T.Box3().setFromObject(wrap); MZ = V((lb.min.x + lb.max.x) / 2, lb.max.y - .022, lb.min.z - .01); FX.attach(gun, MZ) }
+    { const lb = gun.userData.lb; const mm = new T.MeshStandardMaterial({ color: 0x1a1a1c, metalness: .8, roughness: .45 }), mg = new T.BoxGeometry(.022, .075, .034); const home = V((lb.min.x + lb.max.x) / 2, lb.min.y + .03, lb.max.z - (lb.max.z - lb.min.z) * .22); WA.mag = new T.Mesh(mg, mm); WA.mag2 = new T.Mesh(mg, mm); [WA.mag, WA.mag2].forEach(m => { m.userData.home = home; m.visible = false; m.renderOrder = 10; gun.add(m) }) }
     wrap.traverse(o => { if (o.isMesh) { o.renderOrder = 10; o.material.envMapIntensity = .15; o.material.color.multiplyScalar(.6) } }); gun.add(wrap) }
   if (ENVT) Ground.setEnvMap(ENVT);
   await loadSkyline(); scene.traverse(o => { if (o.isLight) o.layers.enable(FAR) });

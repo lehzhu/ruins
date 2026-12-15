@@ -3,7 +3,7 @@
 | Asset | Source | Licence |
 |---|---|---|
 | `data/district.json` (footprints, roads, rails, trees, shops) | © OpenStreetMap contributors, via [open-city-streets](https://github.com/rami-maalouf/open-city-streets) `scene/toronto.json` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
-| `data/hoods/*.json` (building footprints, heights and materials, roads, sidewalks, streetcar tracks, trees, shops and street furniture), built by `tools/osm.mjs` | © OpenStreetMap contributors, ODbL 1.0, via Overpass API | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `data/hoods/*.json` (building footprints, heights and materials, roads, sidewalks, streetcar tracks, trees, shops and street furniture), built by `tools/osm.mjs` | © OpenStreetMap contributors, ODbL 1.0, via Overpass API (or the OpenStreetMap API when no Overpass server answers) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `assets/city/skyline.glb` (cropped, rotated, compressed) | [open-city-streets](https://github.com/rami-maalouf/open-city-streets) `deck/bremner.glb` by Rami Maalouf, built from OpenStreetMap data | Code/model: MIT · map data: © OpenStreetMap contributors, ODbL 1.0 |
 | `assets/tex/*` (Red Brick 03, Concrete Wall 004, Asphalt 02, Snow 02, Rusty Metal 02) | [Poly Haven](https://polyhaven.com) | CC0 |
 | `assets/hdr/modern_buildings_night_1k.hdr` | [Poly Haven](https://polyhaven.com/a/modern_buildings_night) | CC0 |

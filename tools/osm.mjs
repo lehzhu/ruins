@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Build neighbourhood map data for the game from OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0)
-// through the Overpass API.
+// through the Overpass API. If no Overpass server answers, the same area is read from the main
+// OpenStreetMap API instead; the output's `source` says which one was used.
 //
 //   node tools/osm.mjs <id>|all [--refresh] [--svg out.svg]
 //
@@ -21,13 +22,17 @@ import { fileURLToPath } from 'node:url';
 // centre: [lat, lon]. With `cross`, the centre is only a first guess: it is replaced by the mean of
 //         the OSM nodes that the two named streets share within 80 m of it. With `pin: true` it is
 //         used as it is.
-// main:   the street that runs along +x. `angle` overrides the measured direction.
+// main:   the street that runs along +x; the measured direction is the one pointing east. `turn` is
+//         added to it (Math.PI makes +x point west); `angle` overrides the whole thing.
 // R:      playable radius in metres; geometry is clipped at R + margin.
 // levels: storeys assumed for a building with neither height nor building:levels.
 const HOODS = [
   {
     id: 'queen-spadina', name: 'Queen & Spadina', blurb: 'Brick storefronts and dead streetcars',
-    centre: [43.64873, -79.39645], cross: ['Queen Street West', 'Spadina Avenue'],
+    // Pinned to OSM node 23922863 (Queen St W x the southbound Spadina carriageway) and turned half a
+    // circle (+x = west-south-west along Queen, +z = north-north-west up Spadina): this is the frame of
+    // the old data/district.json and of assets/city/skyline.glb, so the skyline ring still fits.
+    centre: [43.6487264, -79.3964806], pin: true, cross: ['Queen Street West', 'Spadina Avenue'], turn: Math.PI,
     main: 'Queen Street West', R: 120, margin: 30, levels: 3,
   },
   // To add a neighbourhood, add a row, e.g.
@@ -38,7 +43,9 @@ const HOODS = [
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = process.env.OSM_CACHE || path.join(os.tmpdir(), 'ruins-osm');
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+// tried in turn; OVERPASS_URL (comma-separated) overrides. All serve the same Overpass API.
+const OVERPASS = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',');
+const OSM_API = 'https://api.openstreetmap.org/api/0.6';
 const LEVEL_H = 3.3, SIMPLIFY = 0.3, MIN_AREA = 4, FETCH_PAD = 60;
 const EARTH = 6378137, RAD = Math.PI / 180;
 const r2 = v => Math.round(v * 100) / 100;
@@ -63,20 +70,37 @@ function fetchRaw(hood, refresh) {
 );
 out body geom;`;
   const qf = path.join(CACHE, hood.id + '.ql'); fs.writeFileSync(qf, q);
-  let err;
-  for (let i = 0; i < 8; i++) {
+  const pause = s => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, s * 1000);
+  // curl, not fetch: node's fetch does not use the HTTPS proxy
+  const curl = (...a) => execFileSync('curl', ['-sS', '--fail', '--max-time', '180', '-A', 'ruins-map-build/1.0', '-o', file + '.part', ...a], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const why = e => String(e.stderr || e.message).trim().split('\n').pop();
+  for (let i = 0; i < OVERPASS.length * 2; i++) {
+    const url = OVERPASS[i % OVERPASS.length];
     try {
-      // curl, not fetch: node's fetch does not use the HTTPS proxy
-      execFileSync('curl', ['-sS', '--fail', '--max-time', '180', '-A', 'ruins-map-build/1.0', '-o', file + '.part',
-        '--data-urlencode', 'data@' + qf, OVERPASS], { stdio: ['ignore', 'ignore', 'pipe'] });
+      curl('--data-urlencode', 'data@' + qf, url);
       const j = JSON.parse(fs.readFileSync(file + '.part', 'utf8'));
       if (!Array.isArray(j.elements)) throw new Error('no elements');
-      fs.renameSync(file + '.part', file); return j;
+      j.via = 'Overpass API'; fs.writeFileSync(file, JSON.stringify(j)); fs.rmSync(file + '.part'); return j;
     } catch (e) {
-      err = e; const wait = Math.min(90, 8 * 2 ** i);
-      console.error(`overpass attempt ${i + 1} failed (${String(e.stderr || e.message).trim().split('\n').pop()}); retrying in ${wait} s`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait * 1000);
+      const wait = Math.min(60, 5 * 2 ** i);
+      console.error(`${new URL(url).host} attempt ${i + 1} failed (${why(e)}); waiting ${wait} s`); pause(wait);
     }
+  }
+  // Fallback when no Overpass server answers: the same area from the main OSM API as a bounding box,
+  // reshaped to what Overpass "out body geom" returns (ways and relation members carry their geometry).
+  const half = hood.R + hood.margin + FETCH_PAD, dLat = half / (RAD * EARTH), dLon = dLat / Math.cos(hood.centre[0] * RAD);
+  const bbox = [hood.centre[1] - dLon, hood.centre[0] - dLat, hood.centre[1] + dLon, hood.centre[0] + dLat].map(v => v.toFixed(6)).join(',');
+  let err;
+  for (let i = 0; i < 4; i++) {
+    try {
+      curl(`${OSM_API}/map.json?bbox=${bbox}`);
+      const j = JSON.parse(fs.readFileSync(file + '.part', 'utf8')), node = new Map(), way = new Map();
+      for (const e of j.elements) if (e.type === 'node') node.set(e.id, { lat: e.lat, lon: e.lon });
+      for (const e of j.elements) if (e.type === 'way') { e.geometry = e.nodes.map(n => node.get(n)); if (e.geometry.some(g => !g)) { e.nodes = e.nodes.filter(n => node.has(n)); e.geometry = e.geometry.filter(Boolean) } way.set(e.id, e) }
+      for (const e of j.elements) if (e.type === 'relation') for (const m of e.members) if (m.type === 'way' && way.has(m.ref)) m.geometry = way.get(m.ref).geometry;
+      const out = { via: 'OpenStreetMap API', osm3s: { timestamp_osm_base: new Date().toISOString().slice(0, 19) + 'Z' }, elements: j.elements.filter(e => e.tags) };
+      fs.writeFileSync(file, JSON.stringify(out)); fs.rmSync(file + '.part'); return out;
+    } catch (e) { err = e; console.error(`OSM API attempt ${i + 1} failed (${why(e)})`); pause(10 * (i + 1)) }
   }
   throw err;
 }
@@ -163,10 +187,14 @@ function material(t, h, levels) {
   for (const k of ['building:facade:material', 'building:material', 'building:cladding', 'material']) { const m = MAT[String(t[k] || '').toLowerCase().split(';')[0]]; if (m) return [m, 'tag'] }
   const kind = t.building || t['building:part'] || 'yes', yr = num(String(t.start_date || t['building:year_built'] || t.year_built || '').match(/\d{4}/)?.[0]);
   const lv = levels ?? h / LEVEL_H;
+  // a tagged warm facade colour on a tall building means masonry, not curtain wall
+  const col = String(t['building:colour'] || t['building:facade:colour'] || '').toLowerCase(), hex = col.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/)?.slice(1).map(v => parseInt(v, 16));
+  const warm = /^(red|brown|beige|tan|orange|yellow|maroon|sienna|firebrick|goldenrod|darkred|brick|terracotta|salmon|peru|chocolate|saddlebrown|burlywood|wheat|khaki)$/.test(col) || !!hex && hex[0] > hex[2] + 40 && hex[0] >= hex[1];
   if (/^(church|cathedral|chapel|synagogue|mosque|temple|civic|government|public|courthouse|bank)$/.test(kind)) return ['stone', 'guess'];
   if (/^(shed|hut|cabin|stable|barn)$/.test(kind)) return ['wood', 'guess'];
   if (/^(parking|garage|garages|carport|industrial|warehouse|service|transportation|roof|bridge)$/.test(kind)) return ['concrete', 'guess'];
   if (yr && yr < 1940) return [lv > 12 ? 'stone' : 'brick', 'guess'];
+  if (warm) return ['brick', 'guess'];
   if (yr && yr >= 1995 && lv >= 8) return ['glass', 'guess'];
   if (lv >= 14) return ['glass', 'guess'];
   if (lv >= 7) return ['concrete', 'guess'];
@@ -199,7 +227,8 @@ function build(hood, raw) {
     let sx = 0, sz = 0;
     for (const e of els) if (isMain(e)) { const p = e.geometry.map(en); for (let i = 1; i < p.length; i++) { if (segDist(p[i - 1], p[i]) > hood.R) continue; let dx = p[i][0] - p[i - 1][0], dz = p[i][1] - p[i - 1][1]; if (dx < 0) { dx = -dx; dz = -dz } sx += dx; sz += dz } }
     if (!sx && !sz) throw new Error(`${hood.id}: main street "${hood.main}" not found`);
-    angle = Math.atan2(sz, sx);
+    angle = Math.atan2(sz, sx) + (hood.turn || 0);
+    if (angle > Math.PI) angle -= 2 * Math.PI;
   }
   const ca = Math.cos(angle), sa = Math.sin(angle);
   const P = g => { const [e, s] = en(g); return [e * ca + s * sa, -e * sa + s * ca] };
@@ -253,11 +282,17 @@ function build(hood, raw) {
     let best = null, score = 0; for (const o of outlines) { const s = probe.filter(q => pip(q[0], q[1], o.pts)).length; if (s > score) { score = s; best = o } }
     if (best && score >= probe.length * .5) (best.parts ??= []).push(p); else if (!p.minH) outlines.push(p); // free-standing part: treat as a building
   }
+  const SMALL = /^(garage|garages|shed|carport|roof|hut|kiosk|service|toilets)$/;
+  for (const o of outlines) o._t0 = o.hSrc === 'height' || o.hSrc === 'levels' ? o.h : null; // tagged heights only
   const buildings = [];
   for (const o of outlines) {
     if (ringDist(o.pts) > RC) continue; // buildings are kept whole when any of the footprint is inside R + margin
     const t = o._t, ph = (o.parts || []).map(p => p.h).filter(v => v != null);
     if (o.h == null && ph.length) { o.h = Math.max(...ph); o.hSrc = 'parts' }
+    if (o.h == null && !SMALL.test(o.kind)) { // no tag: the median of tagged low-rise neighbours within 35 m, if there are at least three
+      const c = centroid(o.pts), near = outlines.filter(q => q !== o && q._t0 && q._t0 <= 8 * LEVEL_H && !SMALL.test(q.kind) && Math.hypot(centroid(q.pts)[0] - c[0], centroid(q.pts)[1] - c[1]) < 35).map(q => q._t0).sort((a, b) => a - b);
+      if (near.length >= 3) { o.h = near[near.length >> 1]; o.hSrc = 'neighbours' }
+    }
     if (o.h == null) { const k = o.kind, lv = /^(garage|garages|shed|carport|roof|hut|kiosk|service|toilets)$/.test(k) ? 1 : /^(house|detached|semidetached_house|terrace|residential)$/.test(k) ? Math.min(hood.levels, 2.5) : hood.levels; o.h = lv * LEVEL_H; o.hSrc = 'default' }
     const [mat, matSrc] = material(t, o.h, o.levels);
     const b = { h: r2(o.h), pts: rp(o.pts), kind: o.kind, mat, hSrc: o.hSrc, matSrc };
@@ -293,7 +328,7 @@ function build(hood, raw) {
     : t.leisure === 'park' || t.leisure === 'garden' || t.leisure === 'playground' || t.leisure === 'pitch' ? t.leisure : t.landuse === 'grass' || t.natural === 'grassland' || t.landuse === 'village_green' ? 'grass'
     : t.natural === 'water' ? 'water' : t.landuse === 'construction' || t.landuse === 'brownfield' ? t.landuse : t.natural === 'scrub' || t.natural === 'wood' ? t.natural : null;
   for (const e of els) {
-    const t = e.tags || {}; if (e.type === 'node' || t.building) continue; const k = AREA(t); if (!k) continue;
+    const t = e.tags || {}; if (e.type === 'node' || t.building) continue; const k = t.railway === 'platform' || t.public_transport === 'platform' ? 'platform' : AREA(t); if (!k) continue;
     for (const ring of ringsOf(e).outer) {
       const pts = clipPoly(ccw(ring), RC); if (pts.length < 3) continue; const c = clean(pts); if (Math.abs(area(c)) < MIN_AREA) continue;
       const o = { k, pts: rp(c) }; if (t.name) o.name = t.name; if (t.surface) o.surface = t.surface; landuse.push(o);
@@ -319,12 +354,12 @@ function build(hood, raw) {
 
   const count = a => a.reduce((m, b) => (m[b] = (m[b] || 0) + 1, m), {});
   const out = {
-    source: '© OpenStreetMap contributors, ODbL 1.0, via Overpass API',
+    source: `© OpenStreetMap contributors, ODbL 1.0, via ${raw.via || 'Overpass API'}`,
     id: hood.id, name: hood.name,
     centre: `${hood.cross ? hood.cross.join(' & ') : hood.name}`,
     centreLL: [+centre[0].toFixed(7), +centre[1].toFixed(7)],
-    frame: `x,z metres from the centre, rotated so ${hood.main} runs along +x; before rotation x = east, z = south; polygons counter-clockwise seen from above`,
-    angle, R: hood.R, clip: RC, built: raw.osm3s?.timestamp_osm_base || null,
+    frame: `x,z metres from the centre, rotated so ${hood.main} runs along +x. x = e*cos(angle) + s*sin(angle), z = -e*sin(angle) + s*cos(angle), with e = metres east and s = metres south of centreLL; xBearing is the compass bearing of +x. Polygons are open rings, counter-clockwise seen from above.${hood.turn ? ' Same frame as the old data/district.json and assets/city/skyline.glb.' : ''}`,
+    angle, xBearing: r2(((Math.atan2(ca, -sa) / RAD) + 360) % 360), R: hood.R, clip: RC, built: raw.osm3s?.timestamp_osm_base || null,
     buildings, roads, paths, sidewalks, crossings, rails, trees, streetlights, retail, poi, landuse, parks,
   };
   out.stats = { buildings: buildings.length, hSrc: count(buildings.map(b => b.hSrc)), matSrc: count(buildings.map(b => b.matSrc)), named: buildings.filter(b => b.name).length, withParts: buildings.filter(b => b.parts).length, roads: roads.length, paths: paths.length, sidewalks: sidewalks.length, crossings: crossings.length, rails: rails.length, trees: trees.length, streetlights: streetlights.length, poi: poi.length, retail: retail.length, landuse: landuse.length };
@@ -340,7 +375,7 @@ function toJSON(d) { // one feature per line: diffs stay readable
 function toSVG(d, S = 5) {
   const W = (d.clip + 12) * 2 * S, c = W / 2, X = p => (c + p[0] * S).toFixed(1) + ',' + (c + p[1] * S).toFixed(1);
   const poly = (pts, st) => `<polygon points="${pts.map(X).join(' ')}" ${st}/>`, line = (pts, st) => `<polyline points="${pts.map(X).join(' ')}" fill="none" ${st}/>`;
-  const MC = { brick: '#9c4a34', concrete: '#8d8d88', glass: '#5d8fb0', stone: '#b9a98a', wood: '#a07a4a' }, LU = { parking: '#3b3b44', plaza: '#6d675c', grass: '#35603a', park: '#35603a', garden: '#35603a' };
+  const MC = { brick: '#9c4a34', concrete: '#8d8d88', glass: '#5d8fb0', stone: '#b9a98a', wood: '#a07a4a' }, LU = { platform: '#8a8f99', parking: '#3b3b44', plaza: '#6d675c', grass: '#35603a', park: '#35603a', garden: '#35603a' };
   const s = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" font-family="sans-serif"><rect width="100%" height="100%" fill="#16181c"/>`];
   d.landuse.forEach(l => s.push(poly(l.pts, `fill="${LU[l.k] || '#444'}" opacity=".8"`)));
   d.roads.forEach(r => s.push(line(r.pts, `stroke="#4a4d55" stroke-width="${Math.max(6, r.l * 3.3) * S}" stroke-linecap="round"`)));
@@ -354,7 +389,7 @@ function toSVG(d, S = 5) {
   d.streetlights.forEach(t => s.push(`<circle cx="${c + t[0] * S}" cy="${c + t[1] * S}" r="4" fill="#ffe066"/>`));
   d.poi.forEach(t => s.push(`<circle cx="${c + t[0] * S}" cy="${c + t[1] * S}" r="3" fill="${/signals|crossing|stop|hydrant|bench|waste|bicycle|post_box|cabinet|pole/.test(t[2]) ? '#66d9ff' : '#ff9df0'}"/>`));
   d.buildings.forEach(b => { const q = centroid(b.pts); s.push(`<text x="${c + q[0] * S}" y="${c + q[1] * S}" font-size="11" fill="#fff" text-anchor="middle">${b.h}${b.hSrc === 'default' ? '?' : ''}${b.name ? ' ' + b.name.replace(/[<&>]/g, '') : ''}</text>`) });
-  const seen = new Set(); d.roads.forEach(r => { if (!r.n || seen.has(r.n)) return; const m = r.pts.find(p => Math.hypot(p[0], p[1]) > 40 && Math.hypot(p[0], p[1]) < d.R) || r.pts[0]; seen.add(r.n); s.push(`<text x="${c + m[0] * S}" y="${c + m[1] * S}" font-size="15" font-weight="bold" fill="#ffd24d" stroke="#000" stroke-width=".4">${r.n}</text>`) });
+  const seen = new Set(); d.roads.forEach(r => { if (!r.n || seen.has(r.n)) return; const big = d.roads.filter(q => q.n === r.n).sort((a, b) => lineLen(b.pts) - lineLen(a.pts))[0].pts, m = [(big[0][0] + big[1][0]) / 2, (big[0][1] + big[1][1]) / 2]; seen.add(r.n); s.push(`<text x="${c + m[0] * S}" y="${c + m[1] * S}" font-size="15" font-weight="bold" fill="#ffd24d" stroke="#000" stroke-width=".4">${r.n}</text>`) });
   s.push(`<circle cx="${c}" cy="${c}" r="${d.R * S}" fill="none" stroke="#fff" stroke-dasharray="8 6"/><circle cx="${c}" cy="${c}" r="${d.clip * S}" fill="none" stroke="#777" stroke-dasharray="3 6"/>`);
   const na = [-Math.sin(d.angle), -Math.cos(d.angle)]; // north in the rotated frame
   s.push(`<line x1="60" y1="60" x2="${60 + na[0] * 40}" y2="${60 + na[1] * 40}" stroke="#fff" stroke-width="3"/><text x="${60 + na[0] * 52}" y="${64 + na[1] * 52}" fill="#fff" font-size="16" text-anchor="middle">N</text><text x="20" y="${W - 16}" fill="#fff" font-size="14">${d.name} · R ${d.R} m · brick red, concrete grey, glass blue, stone tan · pale = default height · red = tram track · green = tree · pink = shop or amenity · cyan = street furniture</text></svg>`);

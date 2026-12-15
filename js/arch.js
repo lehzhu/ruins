@@ -32,7 +32,7 @@ window.ARCH = (function () {
     const mat = bd.mat || '', kind = String(bd.kind || '').toLowerCase();
     let n;
     if (bd.levels > 0) n = Math.round(bd.levels);
-    else { n = Math.max(1, Math.round(((bd.h || 10) - 1) / 4)); if (!o.infill && bd.h >= 13 && bd.h <= 15) n = pk([2, 3, 3, 3, 3, 3, 2, 3, 4, 3], r(1)) }
+    else { n = Math.max(1, Math.round(((bd.h || 10) - 1) / 4)); if (o.infill) n = Math.min(3, n); /* infill rows stay under the 16 m chunk layer */ if (!o.infill && bd.h >= 13 && bd.h <= 15) n = pk([2, 3, 3, 3, 3], r(1)) }
     const H = n * 4 + 1; // storeys are 4 voxels: slab rows at 4,8,..; roof slab at H-1; parapet at H
     let type = 'vic';
     if (mat === 'glass' || mat === 'concrete' || H > 22 || /office|apartments|tower|hotel|civic|school|parking/.test(kind)) type = 'modern';
