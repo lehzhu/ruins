@@ -29,7 +29,8 @@ const MAXANI = R.capabilities.getMaxAnisotropy();
 
 // post-processing
 const composer = new T.EffectComposer(R);
-composer.addPass(new T.RenderPass(scene, cam));
+const renderPass = new T.RenderPass(scene, cam); composer.addPass(renderPass);
+let ssao = null; try { if (T.SSAOPass) { ssao = new T.SSAOPass(scene, cam, 512, 512); ssao.kernelRadius = 6; ssao.minDistance = .0015; ssao.maxDistance = .06; ssao.output = T.SSAOPass.OUTPUT.Default } } catch (e) { ssao = null }
 const bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), 0.75, 0.55, 0.82); composer.addPass(bloom);
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uCA: { value: .9 }, uGrain: { value: .045 }, uVig: { value: .55 } },
@@ -51,7 +52,7 @@ const fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa);
 function resize() {
   const w = innerWidth, h = innerHeight, pr = S.gfx === 'high' ? Math.min(devicePixelRatio, 1.5) : 1;
   R.setPixelRatio(pr); R.setSize(w, h); composer.setPixelRatio ? composer.setPixelRatio(pr) : 0; composer.setSize(w, h);
-  bloom.resolution.set(w / 2, h / 2);
+  bloom.resolution.set(w / 2, h / 2); if (ssao) ssao.setSize(Math.round(w * pr * .6), Math.round(h * pr * .6));
   fxaa.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); grade.uniforms.uRes.value.set(w, h);
   cam.aspect = w / h; cam.fov = S.fov; cam.updateProjectionMatrix();
 }
@@ -150,7 +151,28 @@ function addVox(x, y, z, t, col, b) {
   M4.makeTranslation(x + .5, y + .5, z + .5); P.m.setMatrixAt(i, M4); P.m.setColorAt(i, COL.set(col)); P.m.count = Math.max(P.m.count, P.n); P.dirty = true;
   VOX.set(k, { t, i, b, x, y, z, c: col }); if (b >= 0) B[b].keys.add(k); return true;
 }
-function remVox(x, y, z) { const k = key(x, y, z), c = VOX.get(k); if (!c) return null; const P = POOL[c.t]; P.m.setMatrixAt(c.i, ZERO); P.free.push(c.i); P.dirty = true; VOX.delete(k); if (c.b >= 0) B[c.b].keys.delete(k); return c }
+// facade detail tied to voxels: frames, sills, awnings, cornice ledges (hidden when their voxel is destroyed)
+const DECOS = [], DECO = new Map();
+function buildDecor() {
+  const kinds = {
+    win: [(() => { const g = []; const bar = (w, h, x, y) => { const b = new T.BoxGeometry(w, h, .09); b.translate(x, y, .52); g.push(b) }; bar(1, .08, 0, .46); bar(1, .08, 0, -.46); bar(.08, 1, .46, 0); bar(.08, 1, -.46, 0); bar(.045, .9, 0, 0); const sill = new T.BoxGeometry(1.06, .07, .22); sill.translate(0, -.5, .58); g.push(sill); return T.BufferGeometryUtils.mergeBufferGeometries(g) })(), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .1 })],
+    awn: [(() => { const a = new T.BoxGeometry(1.02, .05, 1.3); a.rotateX(.42); a.translate(0, .62, 1.05); const v = new T.BoxGeometry(1.02, .22, .03); v.translate(0, .22, 1.62); return T.BufferGeometryUtils.mergeBufferGeometries([a, v]) })(), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .95 })],
+    ledge: [(() => { const l = new T.BoxGeometry(1.02, .22, .36); l.translate(0, .5, .6); const d = new T.BoxGeometry(1.02, .1, .2); d.translate(0, .33, .55); return T.BufferGeometryUtils.mergeBufferGeometries([l, d]) })(), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9 })]
+  };
+  for (const k in kinds) {
+    const list = DECOS.filter(d => d.k === k && VOX.has(key(d.x, d.y, d.z))); if (!list.length) continue;
+    const im = new T.InstancedMesh(kinds[k][0], kinds[k][1], list.length); im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+    im.castShadow = k !== 'win'; im.receiveShadow = true; im.frustumCulled = false;
+    const q = new T.Quaternion(), one = V(1, 1, 1);
+    list.forEach((d, i) => { q.setFromAxisAngle(V(0, 1, 0), Math.atan2(d.nx, d.nz)); im.setMatrixAt(i, M4.compose(V(d.x + .5, d.y + .5, d.z + .5), q, one)); im.setColorAt(i, COL.set(d.c));
+      const kk = key(d.x, d.y, d.z); if (!DECO.has(kk)) DECO.set(kk, []); DECO.get(kk).push([im, i]) });
+    scene.add(im);
+  }
+  DECOS.length = 0;
+}
+function remVox(x, y, z) { const dd = DECO.get(key(x, y, z)); if (dd) { dd.forEach(([im, i]) => { im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true }); DECO.delete(key(x, y, z)) }
+  return remVox0(x, y, z) }
+function remVox0(x, y, z) { const k = key(x, y, z), c = VOX.get(k); if (!c) return null; const P = POOL[c.t]; P.m.setMatrixAt(c.i, ZERO); P.free.push(c.i); P.dirty = true; VOX.delete(k); if (c.b >= 0) B[c.b].keys.delete(k); return c }
 function flush() { POOL.forEach(P => { if (P.dirty) { P.m.instanceMatrix.needsUpdate = true; P.m.instanceColor.needsUpdate = true; P.dirty = false } }) }
 
 // ---------------------------------------------------------------- city build
@@ -187,6 +209,8 @@ function buildDistrict(dist) {
     if (floors && H > 8) for (const c of inside) { const [x, z] = dk(c); let ok = true; for (let k = -1; k <= 5; k++) if (!inside.has(ik(x + k, z)) || !inside.has(ik(x + k, z - 1)) || !inside.has(ik(x + k, z + 1))) { ok = false; break } if (ok) { stair = { x, z }; break } }
     const isStair = (x, z) => stair && z === stair.z && x >= stair.x && x < stair.x + 4;
     const cornice = infill && Math.random() < .6;
+    const trim = tall ? 0x3a3c42 : pick([0xd8d2c4, 0x2a2b30, 0x5a2a24, 0x2a3a30, 0xcfc6b0]);
+    const awn = shop && Math.random() < .7 ? pick([0x7a1e1a, 0x1e4a32, 0x1e2a4a, 0x6a5a1e, 0x3a1e3a]) : 0;
     for (const c of inside) {
       const [x, z] = dk(c);
       const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => !inside.has(ik(x + dx, z + dz)));
@@ -195,16 +219,16 @@ function buildDistrict(dist) {
         const along = ((nb[0] ? z : x) % 1000 + 1000) % 1000;
         for (let y = 0; y < H + 1; y++) {
           const s = y % 4, top = y >= H - 1;
-          if (y === H) { if (!cornice || along % 2) cells.push([x, y, z, brick, tint, b]); continue }
+          if (y === H) { if (!cornice || along % 2) cells.push([x, y, z, brick, tint, b]); if (!tall) DECOS.push({ x, y: H, z, nx: nb[0], nz: nb[1], k: 'ledge', c: 0x8a857c }); continue }
           if (y < 3) {
             if (along % 9 === 4 || along % 9 === 5) continue; // doorways
-            if (shop && y >= 1) { cells.push([x, y, z, VT.GLASS, Math.random() < .5 ? glowShop : 0, b]); stats.glass++; continue }
+            if (shop && y >= 1) { cells.push([x, y, z, VT.GLASS, Math.random() < .5 ? glowShop : 0, b]); DECOS.push({ x, y, z, nx: nb[0], nz: nb[1], k: 'win', c: 0x1e1f24 }); if (y === 2 && awn) DECOS.push({ x, y, z, nx: nb[0], nz: nb[1], k: 'awn', c: awn }); stats.glass++; continue }
             cells.push([x, y, z, y === 0 ? VT.CONC : brick, y === 0 ? 0x9a9690 : tint, b]); continue;
           }
           if (y === 3) { cells.push([x, y, z, VT.CONC, 0x8c8880, b]); continue }
           if (!top && (s === 1 || s === 2) && along % 3 !== 0) {
             if (Math.random() < .07) continue;
-            const r = Math.random(); cells.push([x, y, z, VT.GLASS, r < .035 ? 0xffb070 : r < .05 ? 0x8fb4ff : 0, b]); stats.glass++; continue;
+            const r = Math.random(); cells.push([x, y, z, VT.GLASS, r < .035 ? 0xffb070 : r < .05 ? 0x8fb4ff : 0, b]); DECOS.push({ x, y, z, nx: nb[0], nz: nb[1], k: 'win', c: trim }); stats.glass++; continue;
           }
           cells.push([x, y, z, brick, tint, b]); stats.wall++;
         }
@@ -235,6 +259,7 @@ function buildDistrict(dist) {
   console.log('voxels', cells.length, cnt, stats, 'buildings', B.length);
   POOL = MATS.map((m, i) => makePool(m, cnt[i] + (i === VT.CONC ? 6000 : i === VT.METAL ? 2500 : 800), i !== VT.GLASS));
   cells.forEach(c => addVox(c[0], c[1], c[2], c[3], c[4], c[5]));
+  buildDecor();
   flush();
 }
 
@@ -600,7 +625,7 @@ function syncSettings() {
 ['sens', 'fov', 'vol'].forEach(id => $(id).addEventListener('input', () => { S[id] = +$(id).value; syncSettings(); if (id === 'fov') resize(); if (id === 'vol') AU.vol(S.vol) }));
 $('inv').onclick = e => { const b = e.target.closest('button'); if (b) { S.inv = +b.dataset.v; syncSettings() } };
 $('gfx').onclick = e => { const b = e.target.closest('button'); if (b) { S.gfx = b.dataset.v; applyGfx(); syncSettings() } };
-function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; moon.castShadow = hi; R.shadowMap.enabled = hi; resize() }
+function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; composer.passes[0] = hi && ssao ? ssao : renderPass; moon.castShadow = hi; R.shadowMap.enabled = hi; resize() }
 
 const look = () => V(0, 0, -1).applyQuaternion(cam.quaternion);
 const eye = () => P.p.clone().add(V(0, 1.62, 0));
@@ -1029,5 +1054,5 @@ async function boot() {
 $('go').onclick = () => { AU.init(); openLex('free') };
 let objShown = false; function showObjective() { if (objShown) return; objShown = true; $('obj').style.opacity = 1; setTimeout(() => $('obj').style.opacity = 0, 6000) }
 boot();
-window.__g = { P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
+window.__g = { INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
