@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scrawl: Ruins of the Six</title>
+<meta name="claude:search" content="A word-summoning puzzle game set in a ruined, post-apocalyptic Toronto. Type a noun, with adjectives if you like, and it appears in the scene; use it to help Pip the scavenger solve each landmark's problem, from Union Station to the CN Tower. Hand-drawn canvas scenes under a smoggy sunset sky, in the style of sandbox word-to-object puzzle games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1f1418;--panel:#2c1d23;--line:#4a3139;--ink:#f4ead8;--dim:#c9b6a8;--red:#e4252b;--sul:#f2b84b;--teal:#3fa7a3}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+header{background:var(--red);color:#fff8ee}
+header .in,main{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(30px,5vw,48px)/1.05 'Archivo Black',Archivo,sans-serif;margin:0}
+header p{margin:8px 0 0;max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.game{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:960/460;background:#2a1a20}
+.obj{padding:16px 18px 6px}
+.lv{color:var(--sul);font-weight:600;margin:0}
+.task{font-size:19px;margin:4px 0 0}
+form{display:flex;gap:10px;padding:12px 18px;flex-wrap:wrap}
+input{flex:1 1 220px;font:20px 'Permanent Marker',cursive;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:#160e11;color:var(--ink);min-height:48px}
+input:focus{outline:none;border-color:var(--sul)}
+button{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--sul);color:#2a1a10;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#log{list-style:none;margin:0;padding:0 18px 18px;display:grid;gap:6px}
+#log li{padding:8px 12px;border-radius:8px;background:#20151a;border-left:4px solid var(--line)}
+#log li.ok{border-color:var(--teal)}#log li.no{border-color:var(--red)}
+#log b{font:400 17px 'Permanent Marker',cursive;color:var(--sul)}
+aside{display:grid;gap:20px;align-content:start}
+aside section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font:400 20px/1.1 'Archivo Black',sans-serif;margin:0 0 10px}
+#levels{display:grid;gap:6px}
+#levels button{display:flex;justify-content:space-between;background:#20151a;color:var(--ink);border:2px solid transparent;text-align:left}
+#levels button[aria-current=true]{border-color:var(--sul)}
+#levels .st{color:var(--sul);letter-spacing:2px}
+#lex{display:flex;flex-wrap:wrap;gap:6px;font:400 15px 'Permanent Marker',cursive}
+#lex span{background:#20151a;padding:2px 10px;border-radius:20px}
+.small{color:var(--dim);font-size:14px;margin:8px 0 0}
+#next{display:none;background:var(--teal);color:#06201f}
+footer{color:var(--dim);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Scrawl: Ruins of the Six</h1>
+<p>Pip's chalk turns written words into real things. Type a noun to help Pip cross what's left of Toronto. Adjectives work too, like <i>flaming</i>, <i>flying</i>, <i>frozen</i>, <i>giant</i>, <i>electric</i>.</p>
+</div></header>
+<div class="band">
+<main>
+<div class="game">
+<canvas id="cv" width="960" height="460" aria-label="Game scene"></canvas>
+<div class="obj"><p class="lv" id="lv">Level 1</p><p class="task" id="task">Loading…</p></div>
+<form id="f" autocomplete="off">
+<label for="w" class="sr" style="position:absolute;left:-9999px">Write a word</label>
+<input id="w" placeholder="Write a word… e.g. ladder" maxlength="40">
+<button type="submit">Write</button>
+<button type="button" class="ghost" id="hint">Hint</button>
+<button type="button" id="next">Next level</button>
+</form>
+<ul id="log" aria-live="polite"></ul>
+</div>
+<aside>
+<section><h2>The city</h2><div id="levels"></div><p class="small">Three stars for solving each step with your first word.</p></section>
+<section><h2>Lexicon</h2><div id="lex"></div><p class="small" id="lexn"></p><button class="ghost" id="reset" type="button" style="margin-top:10px">Reset progress</button></section>
+</aside>
+</main>
+</div>
+<footer class="band">An original word-puzzle prototype. Pip, the story and the art are made for this game.</footer>
+<script>
+{
+const W=960,H=460,G=392;
+const cv=document.getElementById('cv'),x=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- dictionary: word|sprite|tags|quip ----------
+const RAW=`ladder|ladder|climb
+stepladder|ladder|climb
+stairs|ladder|climb
+staircase|ladder|climb
+scaffold|ladder|climb
+scaffolding|ladder|climb
+stilts|ladder|climb
+rope|rope|climb
+grappling hook|rope|climb
+chain|rope|climb
+lasso|rope|climb
+zipline|rope|climb
+trampoline|box|bounce
+pogo stick|tool|bounce
+spring|tool|bounce
+mattress|box|bounce warm
+catapult|box|bounce
+cannon|weapon|bounce weapon scare noise
+plank|plank|bridge
+board|plank|bridge
+log|plank|bridge
+bridge|plank|bridge
+door|plank|bridge
+beam|plank|bridge
+ramp|plank|bridge climb
+pole|plank|bridge climb
+tree|plant|bridge climb
+maple tree|plant|bridge climb
+bamboo|plant|bridge climb
+beanstalk|plant|climb
+vine|plant|climb
+cactus|plant|weapon|The cactus just stands there, being pointy.
+flower|plant|food|Pretty. Marguerite might eat it, honestly.
+mushroom|plant|food
+boat|boat|boat
+canoe|boat|boat
+kayak|boat|boat
+raft|boat|boat
+ship|boat|boat
+ferry|boat|boat
+sailboat|boat|boat
+rowboat|boat|boat
+yacht|boat|boat
+submarine|boat|boat
+hovercraft|boat|boat
+surfboard|plank|boat
+paddleboard|plank|boat
+pool float|boat|boat
+inner tube|boat|boat
+bathtub|box|boat
+barrel|box|boat
+balloon|flyer|fly
+hot air balloon|flyer|fly
+jetpack|flyer|fly
+helicopter|flyer|fly
+drone|flyer|fly
+kite|flyer|fly
+glider|flyer|fly
+hang glider|flyer|fly
+airplane|flyer|fly
+plane|flyer|fly
+blimp|flyer|fly
+airship|flyer|fly
+rocket|flyer|fly fire
+wings|flyer|fly
+ufo|flyer|fly light
+eagle|bird|fly
+hawk|bird|fly
+owl|bird|fly
+crow|bird|fly
+duck|bird|fly
+pigeon|bird|fly|The pigeon is too busy judging Pip to help.
+goose|bird|fly hostile|The goose honks with territorial fury. Pip backs away very slowly.
+seagull|bird|fly hostile|The seagull steals Pip's last granola bar and leaves.
+dragon|bird|fly fire scare hostile
+phoenix|bird|fly fire light warm
+pterodactyl|bird|fly scare hostile
+dog|beast|friend|The dog wags. Pip feels better, but nothing is solved.
+puppy|beast|friend|The puppy licks Pip's face. Morale up, progress zero.
+cat|beast|friend|The cat ignores everyone. Classic.
+horse|beast|ride
+moose|beast|ride scare
+beaver|beast|build
+bear|beast|scare hostile|The bear sniffs the air, decides Pip isn't worth it, and lumbers off.
+polar bear|beast|scare hostile
+wolf|beast|scare hostile
+lion|beast|scare hostile
+tiger|beast|scare hostile
+raccoon|beast|hostile|It was already here. They are always already here.
+squirrel|beast|friend|The squirrel buries a nut in Pip's boot.
+deer|beast|ride
+elephant|beast|scare ride
+giraffe|beast|climb
+monkey|beast|rescue
+whale|beast|boat
+dolphin|beast|boat
+shark|beast|scare hostile|The shark flops on the concrete, deeply confused.
+snake|beast|scare hostile
+skunk|beast|scare
+sheep|beast|warm
+mammoth|beast|warm scare ride
+hamster|beast|power
+electric eel|beast|power
+firefly|light|light
+car|vehicle|ride
+truck|vehicle|ride
+bus|vehicle|ride
+streetcar|vehicle|ride|The streetcar arrives eventually. It is going out of service.
+subway|vehicle|ride|A subway train. On no rails. Going nowhere, as usual.
+tank|vehicle|weapon scare break
+bulldozer|vehicle|break
+snowplow|vehicle|break
+fire truck|vehicle|rescue water
+firetruck|vehicle|rescue water
+ambulance|vehicle|heal
+bicycle|vehicle|ride
+bike|vehicle|ride
+motorcycle|vehicle|ride noise scare
+snowmobile|vehicle|ride
+zamboni|vehicle|ride|The ice resurfacer does a slow, beautiful lap. Nobody is helped.
+crane|vehicle|climb
+excavator|vehicle|break
+tractor|vehicle|ride
+sandwich|food|food
+poutine|food|food
+butter tart|food|food
+peameal bacon|food|food
+pizza|food|food
+apple|food|food
+bread|food|food
+soup|food|food warm
+donut|food|food
+doughnut|food|food
+cake|food|food
+burger|food|food
+hot dog|food|food
+cheese|food|food
+beans|food|food
+maple syrup|food|food
+pancake|food|food
+taco|food|food
+sushi|food|food
+banana|food|food
+carrot|food|food
+fish|food|food
+rice|food|food
+noodles|food|food
+ramen|food|food warm
+pie|food|food
+cookie|food|food
+chocolate|food|food
+candy|food|food
+egg|food|food
+steak|food|food
+chicken|food|food
+chips|food|food
+potato|food|food power
+coffee|food|food warm
+tea|food|food warm
+hot chocolate|food|food warm
+stew|food|food warm
+garbage|box|trash|Pip wrinkles their nose. Somewhere, a raccoon perks up.
+trash|box|trash|Pip wrinkles their nose. Somewhere, a raccoon perks up.
+green bin|box|trash|The green bin sits there, latched. Somewhere, a raccoon perks up.
+garbage can|box|trash|Pip wrinkles their nose. Somewhere, a raccoon perks up.
+dumpster|box|trash
+fire|fire|fire light warm
+campfire|fire|fire light warm
+bonfire|fire|fire light warm
+torch|fire|fire light warm
+match|fire|fire light
+matches|fire|fire light
+lighter|fire|fire light
+flamethrower|weapon|fire light weapon scare
+candle|fire|fire light warm
+fireplace|fire|fire light warm
+firework|noise|fire light scare noise
+fireworks|noise|fire light scare noise
+flare|fire|fire light
+lava|fire|fire warm hostile
+sun|light|fire light warm power
+dynamite|fire|fire break scare noise
+flashlight|light|light
+lamp|light|light
+lantern|light|light
+glowstick|light|light
+glow stick|light|light
+lightbulb|light|light
+light bulb|light|light
+spotlight|light|light
+headlamp|light|light
+star|light|light
+moon|light|light
+neon sign|light|light
+laser|light|light cut weapon
+disco ball|light|light|The disco ball spins. Without power, it's just a shiny rock.
+battery|power|power
+car battery|power|power
+generator|power|power
+solar panel|power|power
+wind turbine|power|power
+lightning|power|power fire light
+dynamo|power|power
+nuclear reactor|power|power warm
+extension cord|rope|wire
+cable|rope|wire
+wire|rope|wire
+power line|rope|wire
+bucket|water|water
+water|water|water
+hose|water|water
+fire extinguisher|water|water
+rain|water|water
+cloud|water|water fly
+snow|water|cold
+ice|box|cold
+iceberg|box|cold boat
+snowman|person|cold|The snowman smiles a coal smile. It is very bad at everything.
+freeze ray|weapon|cold weapon
+blanket|cloth|warm
+quilt|cloth|warm
+coat|cloth|warm
+parka|cloth|warm
+jacket|cloth|warm
+toque|cloth|warm
+tuque|cloth|warm
+sweater|cloth|warm
+hoodie|cloth|warm
+mittens|cloth|warm
+gloves|cloth|warm
+scarf|cloth|warm
+sleeping bag|cloth|warm
+fur|cloth|warm
+heater|power|warm
+space heater|power|warm
+hot water bottle|water|warm
+tent|box|warm
+sword|weapon|weapon scare cut
+hockey stick|weapon|weapon scare
+baseball bat|weapon|weapon scare
+bat|weapon|weapon scare
+slingshot|weapon|weapon
+spear|weapon|weapon scare
+shield|weapon|weapon
+bow|weapon|weapon
+club|weapon|weapon scare
+broom|weapon|weapon scare
+frying pan|weapon|weapon scare
+net|rope|weapon
+hammer|tool|break
+sledgehammer|tool|break
+wrench|tool|fix
+screwdriver|tool|fix
+saw|tool|cut
+chainsaw|tool|cut scare noise
+axe|tool|cut weapon scare
+crowbar|tool|pry weapon
+pliers|tool|cut
+bolt cutters|tool|cut
+wire cutters|tool|cut
+scissors|tool|cut
+knife|tool|cut weapon
+drill|tool|fix break
+shovel|tool|dig weapon
+pickaxe|tool|break
+welding torch|tool|cut fire light
+key|tool|open
+lockpick|tool|open
+doctor|person|heal
+nurse|person|heal
+paramedic|person|heal
+firefighter|person|rescue water
+mechanic|person|fix
+electrician|person|wire fix
+chef|person|cook
+cook|person|cook
+grandma|person|cook knit
+hockey player|person|scare
+police officer|person|scare
+soldier|person|scare
+farmer|person|cook
+locksmith|person|pick
+lumberjack|person|chop
+pilot|person|pilot
+sailor|person|sailor
+ninja|person|rescue scare
+clown|person|scare
+mountie|person|scare rescue
+zombie|person|scare hostile|The zombie shambles in a slow circle. Pip writes faster.
+ghost|person|scare
+wizard|person|magic
+superhero|person|rescue pilot scare
+astronaut|person|friend|The astronaut salutes. Their ship is in another word.
+robot|robot|fix wire rescue
+android|robot|fix wire rescue
+bandage|med|heal
+medkit|med|heal
+first aid kit|med|heal
+medicine|med|heal
+pill|med|heal
+potion|med|heal
+horn|noise|noise scare
+air horn|noise|noise scare
+airhorn|noise|noise scare
+drum|noise|noise scare
+megaphone|noise|noise scare
+siren|noise|noise scare
+whistle|noise|noise scare
+bell|noise|noise
+trumpet|noise|noise scare
+speaker|noise|noise
+bagpipes|noise|noise scare
+guitar|noise|noise|A soulful acoustic number. Nobody asked.
+box|box|
+crate|box|climb
+table|box|climb
+chair|box|climb
+couch|box|warm|Pip sits on the couch for a moment. It's nice. Back to work.
+fridge|box||A fridge. Still smells, years later.
+toilet|box||A toilet in the rubble. Toronto has seen worse.
+shopping cart|vehicle|ride
+piano|box|noise
+bed|box|warm
+pillow|cloth|warm
+umbrella|tool||Pip opens the umbrella. The smog rain bounces off. Nice, not useful.
+toaster|box||A toaster. Charming. No outlet in sight.
+rock|box|weapon
+brick|box|weapon`;
+const D={};
+RAW.split('\n').forEach(l=>{const [w,a,t,q]=l.split('|');D[w]={a,t:(t||'').split(' ').filter(Boolean),q}});
+const ADJ={flaming:'fire light warm',burning:'fire light warm',fiery:'fire light warm',flying:'fly',winged:'fly',electric:'power',charged:'power',giant:'big',huge:'big',big:'big',enormous:'big',tiny:'small',small:'small',mini:'small',friendly:'friend',tame:'friend',angry:'scare hostile',scary:'scare',fierce:'scare',frozen:'cold',icy:'cold',glowing:'light',shiny:'light',hot:'warm',warm:'warm',woolly:'warm',sharp:'cut',tasty:'food',edible:'food',delicious:'food',loud:'noise scare',long:'',wooden:'',red:'',blue:'',old:'',rusty:'',magic:'magic',magical:'magic',bouncy:'bounce',floating:'boat'};
+const COLS=['#e4252b','#f2b84b','#3fa7a3','#c86b3c','#8d6cc4','#5d8fd6','#d65d8f','#e07b39'];
+
+function sing(s){if(D[s])return s;const ps=s.split(' '),l=ps.pop(),pre=ps.length?ps.join(' ')+' ':'';
+ for(const c of [l.replace(/ies$/,'y'),l.replace(/es$/,''),l.replace(/s$/,'')])if(D[pre+c])return pre+c;return null}
+function parse(str){
+ const ws=str.toLowerCase().replace(/[^a-z \-]/g,'').replace(/-/g,' ').trim().split(/\s+/).filter(w=>w&&!['a','an','the','some','of'].includes(w));
+ for(let k=0;k<ws.length;k++){const n=sing(ws.slice(k).join(' '));if(n){
+  const adj=ws.slice(0,k),tags=new Set(D[n].t);let s=1;const skip=[];
+  adj.forEach(a=>{if(!(a in ADJ)){skip.push(a);return}ADJ[a].split(' ').filter(Boolean).forEach(t=>{if(t==='big')s*=1.5;else if(t==='small')s*=.6;else if(t==='friend'){tags.delete('hostile');tags.add('friend')}else tags.add(t)})});
+  if(tags.has('climb')||tags.has('fly')||tags.has('bounce'))tags.add('up');
+  const shown=adj.filter(a=>a in ADJ).concat(n).join(' ');
+  return {n,shown,tags,s:Math.min(s,2.2),a:D[n].a,q:D[n].q,skip}}}
+ return null}
+
+// ---------- levels ----------
+const L=[
+{name:'Union Station',hint:'Something to climb, fly or bounce with.',st:[{task:'The great hall roof caved in years ago. A kitten is stranded on top of the toppled departures board.',acc:{fly:'Pip rides the {w} up and scoops the kitten off the board.',climb:'Pip scales the {w}, tucks the kitten into their scarf, and climbs back down.',bounce:'Pip bounces off the {w}, grabs the kitten mid-air, and lands in a heap.',rescue:'The {w} brings the kitten down, no problem.'}}]},
+{name:'Don Valley',hint:'A way across water: float, bridge, fly, or freeze it.',st:[{task:'The Don River swallowed the parkway. Get Pip to the far bank.',acc:{boat:'Pip crosses the brown water on the {w}.',bridge:'Pip lays the {w} over the gap and edges across.',fly:'Pip sails over the river on the {w}.',build:'The {w} gnaws down a tree and builds Pip a bridge.',pilot:'The {w} flies Pip over the river.',sailor:'The {w} rows Pip across.',cold:'The {w} freezes the river solid. Pip skates over.'},go:860}]},
+{name:'Kensington Market',hint:'Marguerite is hungry. Very hungry.',st:[{task:'Old Marguerite trades maps for meals. She hasn’t eaten since the last thaw.',acc:{food:'Marguerite devours the {w}, sighs, and hands over a map of the old tunnels.',cook:'The {w} whips up a feast from market scraps. Marguerite hands over the map.'},go:600}]},
+{name:'Queen Station, Line 1',hint:'First something that lights the dark. Then: bribe, scare, or fight.',st:[{task:'The subway tunnel is black as tar. Something is breathing down there.',acc:{light:'The {w} throws light down the tracks. Something down there has eyes.'}},{task:'A raccoon syndicate blocks the tracks and demands tribute.',acc:{trash:'The raccoons dive into the {w} with pure joy and forget Pip exists.',food:'The raccoons seize the {w} and vanish into the vents.',noise:'The {w} blares through the tunnel. The raccoons scatter.',scare:'The {w} sends the raccoons scrambling up the walls.',weapon:'Pip brandishes the {w}. The raccoons reconsider their life choices.'},go:860}]},
+{name:'Nathan Phillips Square',hint:'Something warm, or something that heals.',st:[{task:'A survivor is shivering beside the cracked city letters. The rink froze a decade ago and never thawed.',acc:{warm:'Pip bundles the survivor up with the {w}. Colour creeps back into their face.',fire:'The {w} crackles away. The survivor holds their hands out to it and smiles.',heal:'The {w} treats the survivor’s frostbite.',knit:'The {w} knits a sweater at alarming speed and hands it over.'},go:520}]},
+{name:'Yonge–Dundas',hint:'Electricity, or someone who can fix wiring.',st:[{task:'The giant screens went dark in the Blackout. Power them and broadcast to every survivor in the city.',acc:{power:'The {w} hums. One by one the screens flicker on.',wire:'The {w} splices the dead lines. One by one the screens flicker on.',fix:'The {w} coaxes the old generator under the square back to life.'}}]},
+{name:'Leslie Spit',hint:'First: cut, smash, pry or unlock the gate. Then cross the harbour.',st:[{task:'A chained gate seals the pier.',acc:{cut:'Pip slices through the chain with the {w}.',break:'Pip smashes through the gate with the {w}.',pry:'Pip wrenches the gate open with the {w}.',open:'The {w} clicks the padlock open.',pick:'The {w} has the lock open in four seconds.',chop:'The {w} chops through the chain.',fly:'Pip flies over the gate on the {w}.'},go:600},{task:'The Island glimmers across the harbour. The ferries sank long ago.',acc:{boat:'Pip crosses the harbour on the {w}.',fly:'Pip soars over the harbour on the {w}.',pilot:'The {w} flies Pip across the harbour.',sailor:'The {w} rows Pip to the Island.',cold:'The {w} freezes a path across the harbour.'},go:900}]},
+{name:'CN Tower',hint:'Get up 553 metres. Then light the beacon with fire or power.',st:[{task:'The elevators died with the grid. The beacon is 553 metres up.',acc:{fly:'The {w} carries Pip up past the glass floor to the pod.',climb:'Pip lashes the {w} to the tower and climbs for hours.',bounce:'Pip bounces off the {w}... 553 metres. Somehow it works.',pilot:'The {w} flies Pip up to the pod.',rescue:'The {w} hauls Pip up to the pod.'},up:1},{task:'The beacon is cold. Light it so the whole region can see.',acc:{fire:'Pip touches the {w} to the beacon. Fire blooms over the lake. Toronto can see itself again.',power:'Pip wires the {w} into the beacon. Light pours across the lake. Toronto can see itself again.',wire:'The {w} rewires the beacon. Light pours across the lake. Toronto can see itself again.'}}]}
+];
+const FAIL=['A {w}. Lovely. Not helpful here.','Pip pokes the {w}. Nothing happens.','The {w} sits in the rubble, being a {w}.','Pip stares at the {w}. The {w} stares back.','Good word. Wrong problem.'];
+
+// ---------- state ----------
+let S={lv:0,st:0,used:0,stars:{},lex:[]};
+const K='scrawl6';
+function save(){try{localStorage.setItem(K,JSON.stringify({lv:S.lv,stars:S.stars,lex:S.lex}))}catch(e){}}
+let objs=[],hx=110,htx=110,hup=0,flash=0,banner='',bannerT=0,t0=0,parts=[];
+
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function log(html,cls){const li=document.createElement('li');li.className=cls||'';li.innerHTML=html;$('log').prepend(li);while($('log').children.length>6)$('log').lastChild.remove()}
+function done(){return S.st>=L[S.lv].st.length}
+function ui(){
+ const lv=L[S.lv];$('lv').textContent=`Level ${S.lv+1} of ${L.length} · ${lv.name}`;
+ $('task').textContent=done()?(S.lv===L.length-1?'The beacon burns. You put the Six back on the map. Try other words, or replay any level.':'Solved. On to the next ruin.'):lv.st[S.st].task;
+ $('next').style.display=done()&&S.lv<L.length-1?'inline-block':'none';
+ $('levels').innerHTML=L.map((l,i)=>`<button type="button" data-i="${i}" aria-current="${i===S.lv}"><span>${i+1}. ${l.name}</span><span class="st">${'★'.repeat(S.stars[i]||0)}</span></button>`).join('');
+ $('lex').innerHTML=S.lex.slice(-40).map(w=>`<span>${esc(w)}</span>`).join('');
+ $('lexn').textContent=`${S.lex.length} word${S.lex.length===1?'':'s'} written so far.`;
+}
+function go(i){S.lv=i;S.st=0;S.used=0;objs=[];hx=htx=110;hup=0;flash=0;banner='';$('log').innerHTML='';save();ui()}
+
+function write(str){
+ if(done()){log('This one is solved. Hit <b>Next level</b> or pick another ruin.');return}
+ const p=parse(str);
+ if(!p){log(`The chalk crumbles. Pip doesn’t know <b>${esc(str)}</b> yet. Try a plain noun, like ladder or blanket.`,'no');return}
+ S.used++;
+ if(!S.lex.includes(p.shown)){S.lex.push(p.shown)}
+ const slots=[300,390,230,470,350];
+ objs.push({w:p.shown,a:p.a,s:p.s,x:slots[objs.length%slots.length]+Math.random()*20,y:RM?G:-80,vy:0,c:COLS[[...p.n].reduce((h,c)=>h+c.charCodeAt(0),0)%COLS.length],hot:p.tags.has('fire')});
+ if(objs.length>5)objs.shift();
+ const stg=L[S.lv].st[S.st];
+ let key=Object.keys(stg.acc).find(k=>p.tags.has(k));
+ const skip=p.skip.length?` <span style="color:var(--dim)">(Pip skipped “${esc(p.skip.join(' '))}”.)</span>`:'';
+ if(!key&&p.tags.has('magic')){key='magic'}
+ if(key){
+  const msg=key==='magic'?`The ${p.shown} waves a hand. Problem solved, somehow. Pip feels a bit cheated.`:stg.acc[key].replaceAll('{w}',p.shown);
+  log(esc(msg).replace(esc(p.shown),`<b>${esc(p.shown)}</b>`)+skip,'ok');
+  banner=msg;bannerT=performance.now();flash=1;
+  for(let i=0;i<30;i++)parts.push({x:640,y:250,vx:(Math.random()-.5)*8,vy:-Math.random()*7,l:1});
+  if(stg.go)htx=stg.go;if(stg.up)hup=1;
+  S.st++;
+  if(done()){const n=L[S.lv].st.length,st=S.used<=n?3:S.used<=n+2?2:1;S.stars[S.lv]=Math.max(S.stars[S.lv]||0,st)}
+ }else{
+  const m=p.q||FAIL[Math.floor(Math.random()*FAIL.length)].replaceAll('{w}',p.shown);
+  log(`<b>${esc(p.shown)}</b>: ${esc(m)}`+skip,'no');
+ }
+ save();ui();
+}
+
+// ---------- drawing helpers ----------
+function rr(X,Y,w,h,r){x.beginPath();x.roundRect(X,Y,w,h,r)}
+function fill(c){x.fillStyle=c;x.fill()}
+function el(X,Y,a,b,c,rot){x.beginPath();x.ellipse(X,Y,a,b,rot||0,0,7);fill(c)}
+function shade(c,k){const n=parseInt(c.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return `rgb(${f(r)},${f(g)},${f(b)})`}
+
+function sky(top,bot){const g=x.createLinearGradient(0,0,0,G);g.addColorStop(0,top||'#5a2f44');g.addColorStop(1,bot||'#f0995a');x.fillStyle=g;x.fillRect(0,0,W,G);
+ el(760,120,46,46,'rgba(255,214,150,.55)');}
+const TOW=[[20,180,60],[90,240,40],[140,150,70],[220,210,50],[280,120,60],[350,200,45],[410,160,55],[480,230,40],[540,140,65],[620,190,50],[680,110,55],[750,220,40],[810,170,60],[880,130,70]];
+function skyline(cn){
+ x.fillStyle='rgba(120,56,74,.55)';
+ TOW.forEach(([X,Y,w],i)=>{x.beginPath();x.moveTo(X,G);x.lineTo(X,Y+(i%3)*8);x.lineTo(X+w*.4,Y-(i%2)*14);x.lineTo(X+w*.7,Y+12);x.lineTo(X+w,Y+(i%4)*6);x.lineTo(X+w,G);x.fill();
+  x.fillStyle='rgba(255,200,140,.12)';for(let r=Y+30;r<G-20;r+=22)for(let c=X+6;c<X+w-8;c+=14)if((r+c+i)%5)x.fillRect(c,r,6,8);x.fillStyle='rgba(120,56,74,.55)'});
+ if(cn!==false){x.fillStyle='rgba(84,36,54,.75)';x.beginPath();x.moveTo(596,G);x.lineTo(606,150);x.lineTo(614,150);x.lineTo(624,G);x.fill();el(610,150,20,9,'rgba(84,36,54,.85)');x.fillRect(608,60,3,90);
+  x.save();x.translate(610,60);x.rotate(.5);x.fillRect(-1,-40,3,40);x.restore();}
+}
+function ground(c){x.fillStyle=c||'#3b2a2c';x.fillRect(0,G,W,H-G);x.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<24;i++){x.fillRect((i*83)%W,G+8+(i*13)%50,22+(i*7)%30,6)}
+ x.fillStyle='#5a4140';for(let i=0;i<10;i++)rr((i*97+40)%W,G-6+(i%3)*2,14+(i%4)*8,8,2),fill('#5a4140')}
+
+function pip(X,Y,s){
+ x.save();x.translate(X,Y);x.scale(s||1,s||1);
+ el(0,0,26,6,'rgba(0,0,0,.3)');
+ const bob=Math.abs(hx-htx)>2?Math.sin(t0/80)*3:0;
+ x.fillStyle='#2b2224';x.fillRect(-11,-30,8,30+bob*0);x.fillRect(3,-30,8,30);
+ rr(-18,-72,36,46,10);fill('#2f6f73');rr(-18,-72,12,46,8);fill('#3c8a8e');
+ rr(-20,-74,40,12,6);fill('#f2b84b');x.fillRect(8,-66,8,22);
+ el(0,-88,17,17,'#e8b48a');el(-6,-86,2.4,2.4,'#2b1d1d');el(6,-86,2.4,2.4,'#2b1d1d');
+ x.beginPath();x.arc(0,-96,18,Math.PI,0);x.lineTo(18,-94);x.lineTo(-18,-94);fill('#e4252b');rr(-19,-98,38,6,3);fill('#b51a20');el(0,-116,6,6,'#fff3df');
+ rr(-14,-104,12,7,3);fill('#6fc3d0');rr(2,-104,12,7,3);fill('#6fc3d0');
+ x.save();x.translate(20,-50);x.rotate(-.7+Math.sin(t0/300)*.1);rr(-3,-18,6,22,2);fill('#ffffff');x.restore();
+ el(20,-48,6,6,'#e8b48a');
+ x.restore()}
+function person(X,Y,c,sit){x.save();x.translate(X,Y);el(0,0,24,6,'rgba(0,0,0,.3)');if(!sit){x.fillStyle='#2b2224';x.fillRect(-10,-28,8,28);x.fillRect(2,-28,8,28)}
+ const o=sit?24:0;rr(-17,-70+o,34,44,9);fill(c);rr(-17,-70+o,11,44,8);fill(shade(c,1.2));el(0,-84+o,15,15,'#c98d68');rr(-17,-102+o,34,14,7);fill('#8a8a8a');x.restore()}
+function kit(X,Y){el(X,Y-8,12,8,'#8a8580');el(X+11,Y-16,7,7,'#8a8580');x.fillStyle='#8a8580';x.beginPath();x.moveTo(X+6,Y-21);x.lineTo(X+8,Y-28);x.lineTo(X+11,Y-22);x.moveTo(X+12,Y-22);x.lineTo(X+15,Y-28);x.lineTo(X+17,Y-20);x.fill();x.strokeStyle='#8a8580';x.lineWidth=3;x.beginPath();x.moveTo(X-11,Y-8);x.quadraticCurveTo(X-22,Y-14,X-18,Y-24);x.stroke();el(X+13,Y-17,1.5,1.5,'#222')}
+function coon(X,Y,f){x.save();x.translate(X,Y);x.scale(f||1,1);el(0,0,26,5,'rgba(0,0,0,.35)');el(0,-16,24,14,'#77706d');x.fillStyle='#77706d';x.fillRect(-16,-8,6,8);x.fillRect(12,-8,6,8);
+ for(let i=0;i<4;i++)el(-28-i*6,-20+i*2,6,7,i%2?'#3a3433':'#9a9390');
+ el(24,-26,13,11,'#9a9390');el(26,-26,12,4,'#2a2524');el(22,-27,2.4,2.4,'#f7e08a');el(30,-27,2.4,2.4,'#f7e08a');el(35,-23,3,2.5,'#1a1515');
+ x.fillStyle='#77706d';x.beginPath();x.moveTo(16,-34);x.lineTo(18,-42);x.lineTo(22,-35);x.moveTo(26,-36);x.lineTo(30,-43);x.lineTo(32,-34);x.fill();x.restore()}
+
+// ---------- object sprites ----------
+const SP={
+ladder(c){x.fillStyle='#b07a43';x.fillRect(-20,-120,6,120);x.fillRect(14,-120,6,120);for(let y=-110;y<0;y+=18)x.fillRect(-16,y,32,5);x.fillStyle='#d9a066';x.fillRect(-20,-120,2,120);x.fillRect(14,-120,2,120)},
+rope(c){x.strokeStyle='#c9a46a';x.lineWidth=5;for(let i=0;i<3;i++){x.beginPath();x.ellipse(0,-10-i*7,26-i*3,9,0,0,7);x.stroke()}x.strokeStyle='#9aa0a6';x.lineWidth=4;x.beginPath();x.arc(0,-46,10,Math.PI,2.6*Math.PI);x.stroke()},
+plank(c){rr(-70,-16,140,16,3);fill('#a8743f');x.fillStyle='#7d522b';x.fillRect(-70,-4,140,4);x.fillRect(-30,-12,40,2);x.fillRect(20,-9,30,2)},
+boat(c){x.beginPath();x.moveTo(-64,-34);x.quadraticCurveTo(0,14,64,-34);x.closePath();fill(c);x.beginPath();x.moveTo(-64,-34);x.quadraticCurveTo(0,-4,64,-34);x.lineTo(64,-30);x.quadraticCurveTo(0,0,-64,-30);fill(shade(c,.6));x.fillStyle='#e9dcc4';x.fillRect(-60,-38,120,5)},
+flyer(c){x.strokeStyle='#5a4130';x.lineWidth=2;x.beginPath();x.moveTo(-12,-24);x.lineTo(-26,-86);x.moveTo(12,-24);x.lineTo(26,-86);x.stroke();el(0,-112,38,42,c);x.beginPath();x.ellipse(0,-112,14,42,0,0,7);fill(shade(c,1.25));el(-14,-126,8,12,'rgba(255,255,255,.3)');rr(-14,-26,28,24,4);fill('#8a5a34')},
+bird(c){el(0,-42,32,18,c);el(4,-44,20,9,shade(c,.75),-.3);el(28,-58,13,13,c);x.beginPath();x.moveTo(38,-60);x.lineTo(52,-56);x.lineTo(38,-52);fill('#f2b84b');el(31,-61,2.5,2.5,'#1a1212');x.fillStyle='#f2b84b';x.fillRect(-6,-26,3,26);x.fillRect(6,-26,3,26);x.beginPath();x.moveTo(-30,-44);x.lineTo(-50,-52);x.lineTo(-44,-38);fill(shade(c,.8))},
+beast(c){el(0,-46,42,24,c);x.fillStyle=shade(c,.7);[-28,-12,14,28].forEach(X=>x.fillRect(X,-30,9,30));el(44,-64,18,16,c);el(52,-60,9,7,shade(c,1.2));el(46,-68,2.6,2.6,'#1a1212');x.beginPath();x.moveTo(34,-76);x.lineTo(36,-90);x.lineTo(44,-78);fill(c);x.strokeStyle=c;x.lineWidth=7;x.beginPath();x.moveTo(-40,-50);x.quadraticCurveTo(-60,-60,-56,-80);x.stroke();el(-6,-56,24,8,shade(c,1.18))},
+vehicle(c){rr(-66,-56,132,40,8);fill(c);rr(-34,-82,68,30,8);fill(shade(c,.85));rr(-28,-78,26,20,3);fill('#bfe3ea');rr(2,-78,26,20,3);fill('#bfe3ea');x.fillStyle=shade(c,.6);x.fillRect(-66,-28,132,6);[-40,40].forEach(X=>{el(X,-14,15,15,'#1c1416');el(X,-14,6,6,'#9aa0a6')});el(62,-44,5,5,'#ffe9a0')},
+food(c){el(0,-8,44,9,'#efe6d8');el(0,-10,38,6,'#d7cbb8');x.beginPath();x.ellipse(0,-14,28,22,0,Math.PI,0);fill(c);el(-8,-26,8,5,shade(c,1.3));x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=2;for(let i=-1;i<2;i++){x.beginPath();x.moveTo(i*12,-42);x.quadraticCurveTo(i*12+6,-52,i*12,-62);x.stroke()}},
+fire(c){x.save();x.rotate(.25);rr(-36,-12,72,12,4);fill('#6b4423');x.restore();x.save();x.rotate(-.25);rr(-36,-12,72,12,4);fill('#7d522b');x.restore();const f=Math.sin(t0/90)*4;x.beginPath();x.moveTo(-26,-10);x.quadraticCurveTo(-30,-50,-4,-74+f);x.quadraticCurveTo(0,-52,10,-60-f);x.quadraticCurveTo(30,-40,24,-10);fill('#f07a2a');x.beginPath();x.moveTo(-12,-12);x.quadraticCurveTo(-12,-40,2,-52+f);x.quadraticCurveTo(16,-34,12,-12);fill('#ffd36a')},
+light(c){el(0,-36,46,46,'rgba(255,230,150,.22)');x.strokeStyle='#3a3033';x.lineWidth=4;x.beginPath();x.arc(0,-60,12,Math.PI,0);x.stroke();rr(-16,-58,32,46,5);fill('#ffe9a0');x.fillStyle='#3a3033';x.fillRect(-18,-60,36,6);x.fillRect(-18,-14,36,8);x.fillRect(-2,-56,4,42)},
+power(c){rr(-24,-66,48,66,6);fill(c);rr(-24,-66,14,66,6);fill(shade(c,1.2));x.fillStyle='#9aa0a6';x.fillRect(-8,-74,16,8);x.beginPath();x.moveTo(4,-56);x.lineTo(-10,-30);x.lineTo(0,-30);x.lineTo(-6,-8);x.lineTo(12,-38);x.lineTo(2,-38);fill('#ffe066')},
+water(c){x.beginPath();x.moveTo(-28,-50);x.lineTo(28,-50);x.lineTo(20,0);x.lineTo(-20,0);fill('#8f9aa3');x.fillStyle='#6f7a83';x.fillRect(-22,-30,44,4);el(0,-50,28,7,'#4aa3d8');x.strokeStyle='#5a646c';x.lineWidth=3;x.beginPath();x.arc(0,-50,30,Math.PI,0);x.stroke()},
+cloth(c){rr(-44,-36,88,36,8);fill(c);rr(-44,-36,88,10,6);fill(shade(c,1.2));x.fillStyle=shade(c,.75);x.fillRect(-44,-16,88,5);x.fillRect(-20,-36,6,36);x.fillRect(16,-36,6,36)},
+weapon(c){x.save();x.rotate(-.6);rr(-5,-110,10,92,3);fill('#c9ced3');rr(-5,-110,4,92,2);fill('#eef1f4');rr(-18,-20,36,7,3);fill(c);rr(-4,-14,8,24,3);fill('#5a3a28');x.restore()},
+tool(c){x.save();x.rotate(-.35);rr(-4,-80,8,80,3);fill('#a8743f');rr(-22,-96,44,20,4);fill('#7d848a');rr(-22,-96,44,6,3);fill('#aab1b7');x.restore()},
+person(c){person(0,0,c)},
+med(c){rr(-30,-48,60,48,6);fill('#f4ead8');x.fillStyle='#e4252b';x.fillRect(-6,-40,12,32);x.fillRect(-16,-30,32,12);rr(-10,-56,20,10,3);fill('#9aa0a6')},
+box(c){rr(-32,-60,64,60,3);fill('#a8743f');x.strokeStyle='#7d522b';x.lineWidth=5;x.strokeRect(-30,-58,60,56);x.beginPath();x.moveTo(-30,-58);x.lineTo(30,-2);x.stroke()},
+noise(c){x.beginPath();x.moveTo(-30,-40);x.lineTo(14,-62);x.lineTo(14,-18);fill(c);el(14,-40,8,22,shade(c,.7));x.strokeStyle='rgba(255,240,200,.7)';x.lineWidth=3;[1,2].forEach(i=>{x.beginPath();x.arc(18,-40,14*i+6,-.8,.8);x.stroke()})},
+plant(c){rr(-8,-80,16,80,4);fill('#6b4423');el(0,-100,40,32,'#5f8f3a');el(-22,-84,24,20,'#4f7a2f');el(22,-86,24,20,'#6fa045')},
+robot(c){rr(-24,-64,48,50,6);fill('#9aa0a6');rr(-18,-96,36,28,6);fill('#b8bec4');el(-8,-82,5,5,'#3fe0d8');el(8,-82,5,5,'#3fe0d8');x.fillStyle='#7d848a';x.fillRect(-2,-110,4,14);el(0,-112,5,5,c);x.fillRect(-16,-14,10,14);x.fillRect(6,-14,10,14)}
+};
+function drawObj(o){x.save();x.translate(o.x,o.y);x.save();x.scale(o.s,o.s);if(o.a!=='person')el(0,0,40,6,'rgba(0,0,0,.3)');(SP[o.a]||SP.box)(o.c);
+ if(o.hot&&o.a!=='fire'){const f=Math.sin(t0/90)*3;x.beginPath();x.moveTo(-14,-60);x.quadraticCurveTo(0,-100+f,14,-60);fill('rgba(255,140,50,.85)')}
+ x.restore();x.font="18px 'Permanent Marker',cursive";x.textAlign='center';x.lineWidth=4;x.strokeStyle='#1f1418';x.strokeText(o.w,0,26);x.fillStyle='#f4ead8';x.fillText(o.w,0,26);x.restore()}
+
+// ---------- scenes ----------
+const lit=()=>S.st>0;
+const SC=[
+function(){sky();skyline();x.fillStyle='#6d4a4a';for(let i=0;i<5;i++){rr(60+i*190,110,26,G-110,4);fill('#7a5552')}x.fillStyle='rgba(60,30,40,.6)';x.beginPath();x.moveTo(0,80);x.lineTo(320,100);x.lineTo(300,120);x.lineTo(0,104);x.fill();ground();
+ x.save();x.translate(690,G);x.rotate(.08);rr(-90,-160,180,160,6);fill('#26262c');x.fillStyle='#f2b84b';x.font="16px Archivo";for(let r=0;r<6;r++)x.fillRect(-76,-146+r*24,60+((r*37)%80),10);x.restore();
+ if(!lit())kit(700,G-170);else kit(hx+34,G)},
+function(){sky('#4d3550','#e6a066');skyline();ground();const g=x.createLinearGradient(0,G,0,H);g.addColorStop(0,'#6b5a3a');g.addColorStop(1,'#3d3222');x.fillStyle=g;x.fillRect(470,G-4,350,H-G+4);x.fillStyle='rgba(255,230,180,.25)';for(let i=0;i<8;i++)x.fillRect(490+i*40+Math.sin(t0/400+i)*8,G+10+(i%3)*16,22,3);
+ x.fillStyle='#55443f';x.fillRect(470,G-8,30,10);rr(600,G-30,90,18,4);fill('#7a7a80');x.fillStyle='#5a5a60';x.fillRect(612,G-70,6,40)},
+function(){sky('#5e3346','#f29a6a');skyline();ground();const cs=['#e4252b','#f2b84b','#3fa7a3','#d65d8f'];[[620,'#3fa7a3'],[800,'#e4252b']].forEach(([X,c],j)=>{x.fillStyle='#5a3a28';x.fillRect(X-70,G-140,8,140);x.fillRect(X+62,G-140,8,140);for(let i=0;i<7;i++){x.beginPath();x.moveTo(X-80+i*23,G-150);x.lineTo(X-57+i*23,G-150);x.lineTo(X-57+i*23,G-120);x.quadraticCurveTo(X-68+i*23,G-110,X-80+i*23,G-120);fill(i%2?'#f4ead8':cs[(i+j)%4])}rr(X-74,G-60,148,60,4);fill('#6b4423');for(let i=0;i<5;i++)el(X-50+i*25,G-64,10,8,cs[(i+j+1)%4])});
+ person(720,G-60,'#8d6cc4',1)},
+function(){x.fillStyle='#140d10';x.fillRect(0,0,W,H);x.beginPath();x.moveTo(0,G);x.lineTo(0,60);x.quadraticCurveTo(480,-40,960,60);x.lineTo(960,G);fill('#2a1f22');x.fillStyle='#3a2c2e';for(let i=0;i<12;i++)x.fillRect(i*84,90,40,G-90);ground('#241a1c');x.fillStyle='#7d848a';x.fillRect(0,G+16,W,4);x.fillRect(0,G+40,W,4);x.fillStyle='#4a3a30';for(let i=0;i<20;i++)x.fillRect(i*50,G+12,12,34);
+ x.fillStyle='#e9e2d0';x.font="22px 'Archivo Black'";rr(380,120,200,40,6);fill('#c9c2b0');x.fillStyle='#2a1f22';x.textAlign='center';x.fillText('QUEEN',480,148);x.textAlign='start';
+ if(S.st===0){x.fillStyle='rgba(0,0,0,.86)';x.fillRect(0,0,W,H);const b=Math.sin(t0/500)>-.8;if(b)for(let i=0;i<5;i++){el(640+i*55,G-26-(i%2)*12,3,3,'#f7e08a');el(652+i*55,G-26-(i%2)*12,3,3,'#f7e08a')}}
+ else if(S.st===1){coon(650,G);coon(730,G,-1);coon(800,G);coon(870,G,-1)}},
+function(){sky('#7b8aa0','#e8c7b8');x.fillStyle='rgba(255,255,255,.7)';for(let i=0;i<60;i++){const X=(i*137+t0/(RM?1e9:30)*(1+i%3))%W,Y=(i*71+t0/(RM?1e9:20))%G;x.fillRect(X,Y,3,3)}skyline();ground('#d9dde2');x.fillStyle='#b8bec6';x.fillRect(0,G,W,6);
+ x.font="96px 'Archivo Black'";const ch='TORONTO',cs=['#e4252b','#f2b84b','#3fa7a3','#e4252b','#5d8fd6','#d65d8f','#f2b84b'];for(let i=0;i<7;i++){x.save();x.translate(450+i*70,G);x.rotate(i===4?.35:i===6?-.2:0);x.fillStyle=cs[i];x.fillText(ch[i],0,0);x.restore()}
+ person(600,G,lit()?'#c86b3c':'#5d6a78',!lit());if(lit())el(600,G-50,60,60,'rgba(255,190,120,.18)')},
+function(){sky('#3b2840','#d97a5a');skyline(false);ground();[[520,90,120,130],[680,40,150,170],[860,100,90,110]].forEach(([X,Y,w,h],i)=>{x.fillStyle='#3a2c33';x.fillRect(X-20,Y-20,w+40,G-Y+20);if(done()){const g=x.createLinearGradient(X,Y,X+w,Y+h);g.addColorStop(0,['#e4252b','#3fa7a3','#f2b84b'][i]);g.addColorStop(1,'#5d8fd6');x.fillStyle=g}else x.fillStyle='#17131a';x.fillRect(X,Y,w,h);
+  if(done()){x.fillStyle='#fff';x.font="20px 'Archivo Black'";x.textAlign='center';x.fillText(['YOU','ARE NOT','ALONE'][i],X+w/2,Y+h/2+7);x.textAlign='start'}else{x.strokeStyle='#2a2430';x.beginPath();x.moveTo(X+10,Y+10);x.lineTo(X+w/2,Y+h/2);x.lineTo(X+w-20,Y+20);x.stroke()}})},
+function(){sky('#4a3a5a','#f0a070');x.fillStyle='rgba(84,60,70,.6)';TOW.slice(4,12).forEach(([X,Y,w])=>x.fillRect(X+60,Y+80,w*.6,G-Y-80));x.fillStyle='#4a6a3a';x.beginPath();x.moveTo(680,G-20);x.quadraticCurveTo(820,G-40,960,G-22);x.lineTo(960,G);x.lineTo(680,G);x.fill();
+ x.fillStyle='#3b2a2c';x.fillRect(0,G,640,H-G);const g=x.createLinearGradient(0,G-20,0,H);g.addColorStop(0,'#3a6a80');g.addColorStop(1,'#1d3644');x.fillStyle=g;x.fillRect(640,G-18,320,H-G+18);x.fillStyle='rgba(255,220,170,.3)';for(let i=0;i<7;i++)x.fillRect(660+i*44+Math.sin(t0/500+i)*6,G+(i%3)*18,20,3);
+ x.fillStyle='#4a4048';x.fillRect(540,G-150,12,150);x.fillRect(620,G-150,12,150);if(S.st===0){for(let i=0;i<5;i++)x.fillRect(556+i*13,G-140,5,140);x.strokeStyle='#9aa0a6';x.lineWidth=5;x.beginPath();x.moveTo(548,G-110);x.lineTo(626,G-50);x.moveTo(626,G-110);x.lineTo(548,G-50);x.stroke();rr(576,G-92,22,20,4);fill('#c9a030')}
+ else{x.save();x.translate(552,G-150);x.transform(.3,-.2,0,1,0,0);for(let i=0;i<5;i++)x.fillRect(4+i*13,10,5,140);x.restore()}},
+function(){sky('#2e2340','#d9805a');x.fillStyle='rgba(255,255,255,.6)';for(let i=0;i<30;i++)x.fillRect((i*131)%W,(i*53)%200,2,2);skyline(false);ground();
+ x.fillStyle='#8a8288';x.beginPath();x.moveTo(690,G);x.lineTo(712,130);x.lineTo(728,130);x.lineTo(750,G);x.fill();x.fillStyle='#a49ca2';x.beginPath();x.moveTo(690,G);x.lineTo(712,130);x.lineTo(718,130);x.lineTo(704,G);x.fill();
+ el(720,124,40,16,'#9a9298');el(720,118,40,6,'#bfb7bd');x.fillStyle='#3fa7a3';x.fillRect(684,122,72,5);el(720,96,14,7,'#9a9298');x.fillStyle='#8a8288';x.fillRect(717,26,6,72);
+ if(done()){el(720,22,60,60,'rgba(255,180,80,.25)');x.beginPath();const f=Math.sin(t0/90)*4;x.moveTo(706,30);x.quadraticCurveTo(708,0,720,-6+f);x.quadraticCurveTo(734,4,734,30);fill('#ffb347')}else el(720,26,6,6,'#555')}
+];
+
+// ---------- loop ----------
+function frame(t){t0=t;
+ const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.width*H/W*d)}
+ x.setTransform(cv.width/W,0,0,cv.height/H,0,0);x.clearRect(0,0,W,H);
+ SC[S.lv]();
+ objs.forEach(o=>{if(o.y<G){o.vy+=1.1;o.y=Math.min(G,o.y+o.vy)}drawObj(o)});
+ hx+=(htx-hx)*(RM?1:.04);
+ if(S.lv===7&&hup)pip(700,118,.45);else pip(hx,G);
+ parts=parts.filter(p=>(p.l-=.02)>0);parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.25;x.fillStyle=`rgba(242,184,75,${p.l})`;x.fillRect(p.x,p.y,5,5)});
+ if(banner&&t-bannerT<4500){x.font="17px Archivo";const w=Math.min(880,x.measureText(banner).width+36);rr(W/2-w/2,16,w,40,10);fill('rgba(31,20,24,.88)');x.fillStyle='#f4ead8';x.textAlign='center';x.fillText(banner.length>100?banner.slice(0,98)+'…':banner,W/2,42);x.textAlign='start'}
+ requestAnimationFrame(frame)}
+
+// ---------- boot ----------
+function start(data){
+ try{const sv=JSON.parse(localStorage.getItem(K)||'null');if(sv){S.stars=sv.stars||{};S.lex=sv.lex||[];S.lv=sv.lv||0}}catch(e){}
+ if(data&&typeof data.lv==='number'){Object.assign(S,data)}
+ window.claude?.hot?.snapshot?.(()=>({lv:S.lv,st:S.st,used:S.used,stars:S.stars,lex:S.lex}));
+ ui();if(S.st>0&&L[S.lv].st[S.st-1]?.go)hx=htx=L[S.lv].st[S.st-1].go;if(S.lv===7&&S.st>0)hup=1;
+ requestAnimationFrame(frame);
+ log('Type a word and press <b>Write</b>. Pip will try to use whatever appears.');
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('w').value.trim();if(v)write(v);$('w').value='';$('w').focus()});
+$('hint').addEventListener('click',()=>log('Hint: '+esc(L[S.lv].hint)));
+$('next').addEventListener('click',()=>go(Math.min(S.lv+1,L.length-1)));
+$('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('reset').addEventListener('click',()=>{S.stars={};S.lex=[];go(0)});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
