@@ -1,14 +1,11 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Under Toronto: Dundas</title>
 <style>
 /* Look and UI rules from the Under Toronto design sheet (Falcon Neo).
    amber = you, safe, unlocked, cover. red = CIVIC only: scans, locks, drones.
    teal = dead neon, decoration only. yellow = Line 1 only. */
-:root{--ut-void:#050607;--ut-concrete:#121417;--ut-tile:#1d2024;--ut-dust:#5b6068;--ut-bone:#d9d4c7;
---ut-amber:#ffb02e;--ut-amber-glow:rgba(255,176,46,.35);--ut-red:#ff2b3a;--ut-red-glow:rgba(255,43,58,.4);
---ut-teal:#3fe6d0;--ut-line1:#f8c300;--ut-label:"DIN Condensed","Avenir Next Condensed",sans-serif;
---ut-mono:"PT Mono","Andale Mono",monospace;--ut-radius:2px;--ut-hair:1px solid rgba(217,212,199,.12)}
+:root{--ut-void:#050607;--ut-concrete:#121417;--ut-dust:#5b6068;--ut-bone:#d9d4c7;--ut-amber:#ffb02e;--ut-amber-glow:rgba(255,176,46,.35);--ut-red:#ff2b3a;--ut-red-glow:rgba(255,43,58,.4);--ut-line1:#f8c300;--ut-label:'DIN Condensed','Avenir Next Condensed',sans-serif;--ut-mono:'PT Mono','Andale Mono',monospace;--ut-radius:2px;--ut-hair:1px solid rgba(217,212,199,.12)}
 html,body{margin:0;height:100%;background:var(--ut-void);overflow:hidden;color:var(--ut-bone);font-family:var(--ut-label)}
 .c{position:fixed;font-size:15px;letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
 #tl{left:16px;top:14px;color:var(--ut-dust)} #tl b{color:var(--ut-line1);font-weight:normal}
@@ -27,76 +24,140 @@ html,body{margin:0;height:100%;background:var(--ut-void);overflow:hidden;color:v
 #start p{font:13px/1.6 -apple-system,system-ui,sans-serif;color:#9aa0a8;margin:4px}
 #start .k{color:var(--ut-amber)}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute"><symbol id="i-fuse" viewBox="0 0 24 24"><rect x="8" y="9" width="8" height="6"/><rect x="4.5" y="8" width="3.5" height="8" rx=".5"/><rect x="16" y="8" width="3.5" height="8" rx=".5"/><path d="M8 12c1.3-1.6 2.7 1.6 4 0s2.7 1.6 4 0"/></symbol></svg>
-<div class="c" id="tl">Under Toronto <b>·</b> Dundas</div>
-<div class="c" id="scan">Next scan 00:30</div>
-<div class="c" id="slots"></div>
-<div class="c" id="room"></div>
-<div class="c" id="msg"></div>
-<div id="start"><div><h2>UNDER TORONTO</h2><p>Click to start. <span class="k">WASD</span> move, mouse look, <span class="k">E</span> take or use.</p><p>Take 3 fuses, fix the station panel, reach the Queen gate.</p><p>Be under an <span class="k">amber</span> light when CIVIC scans.</p></div></div>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">
+<svg width='0' height='0' style='position:absolute'><symbol id='i-fuse' viewBox='0 0 24 24'><rect x='8' y='9' width='8' height='6'/><rect x='4.5' y='8' width='3.5' height='8' rx='.5'/><rect x='16' y='8' width='3.5' height='8' rx='.5'/><path d='M8 12c1.3-1.6 2.7 1.6 4 0s2.7 1.6 4 0'/></symbol></svg>
+<div class='c' id='tl'>Under Toronto <b>&middot;</b> Dundas</div>
+<div class='c' id='scan'>Next scan 00:30</div>
+<div class='c' id='slots'></div>
+<div class='c' id='room'></div>
+<div class='c' id='msg'></div>
+<div id='start'><div><h2>UNDER TORONTO</h2><p>Click to start. <span class='k'>WASD</span> move, mouse look, <span class='k'>E</span> take or use.</p><p>Take 3 fuses (one is down on the tracks), fix the panel at the foot of the stairs, then take the Queen tunnel.</p><p>Be under an <span class='k'>amber</span> light when CIVIC scans.</p></div></div>
+<script type='importmap'>{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type='module'>
 import * as THREE from 'three';
 import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
-const AMBER=0xffb02e,RED=0xff2b3a,TEAL=0x3fe6d0,LINE1=0xf8c300;
-const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.9;document.body.prepend(R.domElement);
-const S=new THREE.Scene();S.background=new THREE.Color(0x050607);S.fog=new THREE.FogExp2(0x050607,0.03);
-S.add(new THREE.HemisphereLight(0x3a4250,0x0a0b0d,0.9));
-const C=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,200);C.position.set(0,1.6,0);
+const AMBER=0xffb02e,RED=0xff2b3a,TEAL=0x3fe6d0,LINE1=0xf8c300,rnd=Math.random,PI=Math.PI;
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x050607);S.fog=new THREE.FogExp2(0x050607,0.035);
+S.add(new THREE.HemisphereLight(0x56606e,0x0b0c0e,0.7));
+const C=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,200);C.position.set(0,1.6,2);
 const ctl=new PointerLockControls(C,document.body);const st=document.getElementById('start');
 st.onclick=()=>ctl.lock();ctl.addEventListener('lock',()=>st.style.display='none');ctl.addEventListener('unlock',()=>{if(!over)st.style.display='flex'});
-// rooms: x,z,w,d,name,cover
-const rooms=[[0,0,14,10,'Concourse',0],[0,-11,6,12,'Fare line',1],[-12,-20,20,6,'Southbound platform',0],[12,-20,20,6,'Northbound platform',0],[16,0,18,4,'PATH to Eaton Centre',0],[28,0,8,8,'Eaton Centre cut',1],[0,-30,4,14,'Tunnel to Queen',0]];
-const wall=new THREE.MeshStandardMaterial({color:0x2a2e34,roughness:.85}),floor=new THREE.MeshStandardMaterial({color:0x1d2024,roughness:.15,metalness:.7});
-const boxes=[];
-for(const [x,z,w,d,n,cov] of rooms){
- const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floor);f.rotation.x=-Math.PI/2;f.position.set(x,0,z);S.add(f);
- const c=f.clone();c.material=wall;c.rotation.x=Math.PI/2;c.position.y=4;S.add(c);
- boxes.push({x,z,w,d,n,cov});
- // cover rooms get the player's amber light; other rooms only a dim work light
- const L=new THREE.PointLight(cov?AMBER:0x9aa0a8,cov?60:25,cov?16:14,1.5);L.position.set(x,3.5,z);S.add(L);
- if(cov){const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,.3),new THREE.MeshBasicMaterial({color:AMBER}));lamp.position.set(x,3.9,z);S.add(lamp);}
-}
-// walls with door gaps: skip a 1 m wall piece wherever another room sits just past it
-const wallGeo=new THREE.BoxGeometry(1,4,.2);
-const inOther=(px,pz,self)=>boxes.some(b=>b!==self&&Math.abs(px-b.x)<=b.w/2&&Math.abs(pz-b.z)<=b.d/2);
-for(const b of boxes){for(const side of [-1,1]){
- for(let u=-b.w/2+.5;u<b.w/2;u+=1){const px=b.x+u,pz=b.z+side*b.d/2;if(inOther(px,pz+side*.4,b))continue;const m=new THREE.Mesh(wallGeo,wall);m.position.set(px,2,pz);S.add(m);}
- for(let u=-b.d/2+.5;u<b.d/2;u+=1){const px=b.x+side*b.w/2,pz=b.z+u;if(inOther(px+side*.4,pz,b))continue;const m=new THREE.Mesh(wallGeo,wall);m.rotation.y=Math.PI/2;m.position.set(px,2,pz);S.add(m);}
-}}
-// Line 1 yellow: the platform edges only
-for(const x of [-12,12]){const e=new THREE.Mesh(new THREE.BoxGeometry(20,.02,.15),new THREE.MeshBasicMaterial({color:LINE1}));e.position.set(x,.01,-17.1);S.add(e);}
-// dead neon: teal, decoration only, flickers
-const neon=new THREE.Mesh(new THREE.BoxGeometry(4,.5,.05),new THREE.MeshBasicMaterial({color:TEAL}));neon.position.set(0,3.2,4.9);S.add(neon);
-const neonL=new THREE.PointLight(TEAL,12,8,1.5);neonL.position.set(0,3,4.3);S.add(neonL);
-const items=[];function item(x,z,kind){const col=kind=='panel'?RED:AMBER;const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.7}));m.position.set(x,.4,z);m.userData.kind=kind;S.add(m);items.push(m);}
-item(-18,-20,'part');item(18,-21,'part');item(30,2,'part');item(5,2,'panel');
+// ---------- textures (drawn in code, no downloads) ----------
+function cv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
+function grime(g,w,h,n,a){g.globalAlpha=a;for(let i=0;i<n;i++){g.fillStyle=rnd()<.5?'#14110c':'#2a2620';g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,8+rnd()*50)}g.globalAlpha=1}
+// TTC-style wall tile: 25 x 12.5 cm, 1 m per texture repeat
+const tileTex=cv(256,256,(g,w,h)=>{g.fillStyle='#2b2d2f';g.fillRect(0,0,w,h);for(let y=0;y<8;y++)for(let x=0;x<4;x++){const v=128+rnd()*28|0,d=rnd()<.07?55:0;g.fillStyle='rgb('+(v-d)+','+(v-3-d)+','+(v-12-d)+')';g.fillRect(x*64+2,y*32+2,60,28)}grime(g,w,h,60,.22)});
+const concTex=cv(256,256,(g,w,h)=>{g.fillStyle='#4a4d50';g.fillRect(0,0,w,h);for(let i=0;i<4000;i++){const v=50+rnd()*50|0;g.fillStyle='rgb('+v+','+v+','+(v+2)+')';g.fillRect(rnd()*w,rnd()*h,2,2)}g.strokeStyle='#26282a';for(let i=0;i<6;i++){g.beginPath();let x=rnd()*w,y=rnd()*h;g.moveTo(x,y);for(let k=0;k<6;k++){x+=rnd()*30-15;y+=rnd()*30-15;g.lineTo(x,y)}g.stroke()}g.fillStyle='#1c1d1f';g.fillRect(0,0,w,3);g.fillRect(0,0,3,h)});
+const ballTex=cv(256,256,(g,w,h)=>{g.fillStyle='#1e1c1a';g.fillRect(0,0,w,h);for(let i=0;i<3000;i++){const v=30+rnd()*50|0;g.fillStyle='rgb('+(v+6)+','+(v+2)+','+v+')';g.beginPath();g.arc(rnd()*w,rnd()*h,1+rnd()*3,0,7);g.fill()}});
+const mats={};
+function tileMat(h){const k='t'+h.toFixed(2);if(!mats[k]){const t=tileTex.clone();t.needsUpdate=true;t.repeat.set(1,h);mats[k]=new THREE.MeshStandardMaterial({map:t,roughness:.45,metalness:.05})}return mats[k]}
+function flatMat(tex,w,d,rough,metal){const t=tex.clone();t.needsUpdate=true;t.repeat.set(w/2,d/2);return new THREE.MeshStandardMaterial({map:t,roughness:rough,metalness:metal})}
+const ceilMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:.95});
+const concMat=new THREE.MeshStandardMaterial({color:0x5a5d60,roughness:.8});
+const steelMat=new THREE.MeshStandardMaterial({color:0x8a8f94,roughness:.35,metalness:.8});
+const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);S.add(o);return o};
+const pl=(c,i,d,x,y,z)=>{const l=new THREE.PointLight(c,i,d,2);l.position.set(x,y,z);S.add(l);return l};
+// ---------- layout: street-level concourse, fare line, stairs down, island platform between two tracks ----------
+const rooms=[
+{n:'Concourse',x:0,z:0,w:16,d:10,yb:0,yt:3.6},
+{n:'Fare line',x:0,z:-7,w:6,d:4,yb:0,yt:3.6,cov:1},
+{n:'Stairs to Line 1',x:0,z:-12,w:4,d:6,yb:-4,yt:3.6,stair:1},
+{n:'Line 1 platform',x:0,z:-30,w:6,d:30,yb:-4,yt:1},
+{n:'Southbound track',x:-4.75,z:-30,w:3.5,d:30,yb:-5.2,yt:1,track:1},
+{n:'Northbound track',x:4.75,z:-30,w:3.5,d:30,yb:-5.2,yt:1,track:1},
+{n:'Service alcove',x:-7.75,z:-34,w:2.5,d:3,yb:-5.2,yt:-2.6,cov:1},
+{n:'Tunnel to Queen',x:0,z:-51,w:4,d:12,yb:-4,yt:-0.8},
+{n:'PATH to Eaton Centre',x:16,z:0,w:18,d:4,yb:0,yt:3},
+{n:'Eaton Centre cut',x:29,z:0,w:8,d:8,yb:0,yt:3.2,cov:1}];
+const inR=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
+const strictIn=(r,x,z)=>Math.abs(x-r.x)<r.w/2-.01&&Math.abs(z-r.z)<r.d/2-.01;
+const roomAt=(x,z)=>rooms.find(r=>inR(r,x,z));
+const floorY=(r,z)=>r.stair?Math.max(-4,Math.min(0,(z+9)*2/3)):r.yb;
+for(const r of rooms){
+ if(r.stair){const sm=new THREE.MeshStandardMaterial({color:0x3c3f42,roughness:.8});for(let i=0;i<12;i++){const top=-(i+.5)/3,hh=top+4.3;box(4,hh,.5,sm,0,top-hh/2,-9.25-i*.5);box(4,.03,.05,new THREE.MeshStandardMaterial({color:0xb8b2a4,roughness:.4,metalness:.6}),0,top+.01,-9.02-i*.5)}
+  for(const sx of[-1.85,1.85]){const h=box(.06,.06,7.3,steelMat,sx,-1.1,-12);h.rotation.x=-Math.atan2(4,6)}}
+ else{const f=new THREE.Mesh(new THREE.PlaneGeometry(r.w,r.d),flatMat(r.track?ballTex:concTex,r.w,r.d,r.track?.95:.32,r.track?0:.35));f.rotation.x=-PI/2;f.position.set(r.x,r.yb,r.z);S.add(f)}
+ const c=new THREE.Mesh(new THREE.PlaneGeometry(r.w,r.d),ceilMat);c.rotation.x=PI/2;c.position.set(r.x,r.yt,r.z);S.add(c);
+ const h=r.yt-r.yb,geo=new THREE.BoxGeometry(1,h,.2),mat=tileMat(h),cy=r.yb+h/2;
+ const open=(px,pz)=>rooms.some(o=>o!==r&&strictIn(o,px,pz)&&o.yb<r.yt&&o.yt>r.yb);
+ for(const s of[-1,1]){
+  for(let u=-r.w/2+.5;u<r.w/2;u+=1){const px=r.x+u,pz=r.z+s*r.d/2;if(open(px,pz+s*.3)||open(px,pz))continue;const m=new THREE.Mesh(geo,mat);m.position.set(px,cy,pz);S.add(m)}
+  for(let u=-r.d/2+.5;u<r.d/2;u+=1){const px=r.x+s*r.w/2,pz=r.z+u;if(open(px+s*.3,pz)||open(px,pz))continue;const m=new THREE.Mesh(geo,mat);m.rotation.y=PI/2;m.position.set(px,cy,pz);S.add(m)}}}
+// headers over openings between rooms of different heights
+box(4,2.6,.2,tileMat(2.6),0,2.3,-15);box(.2,.6,4,tileMat(.6),8,3.3,0);box(4,1.8,.2,tileMat(1.8),0,.1,-45);
+// platform edges: concrete lip, Line 1 yellow strip, tactile band
+const tact=new THREE.MeshStandardMaterial({color:0x6b6a63,roughness:.9});
+for(const sx of[-1,1]){box(.1,1.2,30,concMat,sx*3,-4.6,-30);box(.22,.02,30,new THREE.MeshStandardMaterial({color:LINE1,roughness:.6,emissive:LINE1,emissiveIntensity:.15}),sx*2.84,-3.99,-30);box(.5,.015,30,tact,sx*2.45,-3.995,-30)}
+// rails, third rail and sleepers in both track beds
+const slGeo=new THREE.BoxGeometry(2.4,.12,.25),slMat=new THREE.MeshStandardMaterial({color:0x2b2622,roughness:.95});const sl=new THREE.InstancedMesh(slGeo,slMat,86);const M=new THREE.Matrix4();let si=0;
+for(const tx of[-4.75,4.75]){for(const o of[-.72,.72])box(.07,.15,30,steelMat,tx+o,-5.05,-30);box(.25,.2,30,new THREE.MeshStandardMaterial({color:0x3a3530,roughness:.7}),tx+Math.sign(tx)*1.35,-5.0,-30);for(let k=0;k<43;k++){M.makeTranslation(tx,-5.14,-15.4-k*.7);sl.setMatrixAt(si++,M)}
+ for(const ez of[-15.12,-44.88]){const m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,3.8),new THREE.MeshBasicMaterial({color:0x000000}));m.position.set(tx,-3.3,ez);m.rotation.y=ez>-30?PI:0;S.add(m)}}
+S.add(sl);
+// platform columns, benches, bins
+const obst=[];const ob=(x,z,w,d,y0,y1)=>obst.push({x,z,w,d,y0,y1});
+for(let z=-18;z>=-42;z-=6){box(.6,5,.6,tileMat(5),0,-1.5,z);box(.66,.25,.66,steelMat,0,-3.87,z);ob(0,z,.6,.6,-4,1)}
+const benchM=new THREE.MeshStandardMaterial({color:0x6b4a2e,roughness:.7});for(const z of[-21,-33,-39]){box(1.8,.08,.5,benchM,0,-3.55,z);box(.08,.45,.4,steelMat,-.8,-3.78,z);box(.08,.45,.4,steelMat,.8,-3.78,z);ob(0,z,1.8,.5,-4,-3.5)}
+// fluorescent strips on the platform ceiling, some dead
+const fl=new THREE.InstancedMesh(new THREE.BoxGeometry(.15,.06,1.4),new THREE.MeshBasicMaterial({color:0xffffff}),14);let fi=0;const col=new THREE.Color();
+for(const sx of[-1.5,1.5])for(let z=-17;z>=-43;z-=4){M.makeTranslation(sx,.96,z);fl.setMatrixAt(fi,M);fl.setColorAt(fi,col.setHex(rnd()<.3?0x1a1a1a:0xdfe8ff));fi++}S.add(fl);
+// an abandoned train on the northbound track
+const train=new THREE.Group();const tb=new THREE.Mesh(new THREE.BoxGeometry(3,3.4,13),new THREE.MeshStandardMaterial({color:0x9a9fa4,roughness:.45,metalness:.7}));train.add(tb);
+const win=new THREE.Mesh(new THREE.BoxGeometry(3.02,.7,12.2),new THREE.MeshStandardMaterial({color:0x0a0c0e,roughness:.1,metalness:.9,emissive:0x2a2c2e,emissiveIntensity:.3}));win.position.y=.5;train.add(win);
+for(const dz of[-4,0,4]){const dr=new THREE.Mesh(new THREE.BoxGeometry(3.04,2.4,1.2),new THREE.MeshStandardMaterial({color:0x6e7378,roughness:.5,metalness:.6}));dr.position.set(0,-.3,dz);train.add(dr)}
+const stripe=new THREE.Mesh(new THREE.BoxGeometry(3.03,.18,13.02),new THREE.MeshStandardMaterial({color:0x7a1f22,roughness:.6}));stripe.position.y=-.7;train.add(stripe);
+train.position.set(4.75,-3.4,-38.5);train.rotation.y=.015;S.add(train);ob(4.75,-38.5,3.1,13,-5.2,-1.7);
+// fare line turnstiles and a collector booth in the concourse
+for(const x of[-2.4,-1.2,0,1.2,2.4]){box(.3,1,.8,steelMat,x,.5,-7);ob(x,-7,.3,.8,0,1)}
+const bth=box(2.2,2.4,1.6,new THREE.MeshStandardMaterial({color:0x2e3236,roughness:.6,metalness:.4}),-5.5,1.2,-3);box(2.22,.7,1.62,new THREE.MeshStandardMaterial({color:0x0b0d0f,roughness:.1,metalness:.9}),-5.5,1.6,-3);ob(-5.5,-3,2.2,1.6,0,2.4);
+// rubble
+const rb=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),concMat,90);for(let i=0;i<90;i++){const r=rooms[[0,3,3,4,5,7,8][i%7]];const s=.1+rnd()*.35;const x=r.x+(rnd()-.5)*(r.w-1),z=r.z+(rnd()-.5)*(r.d-1);M.compose(new THREE.Vector3(x,floorY(r,z)+s/2,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd()*3,rnd()*3,rnd()*3)),new THREE.Vector3(s,s*.6,s*1.3));rb.setMatrixAt(i,M)}S.add(rb);
+// signage
+function sign(txt,w,h,bg,fg){const t=cv(512,Math.round(512*h/w),(g,W,H)=>{g.fillStyle=bg;g.fillRect(0,0,W,H);g.fillStyle=fg;g.font='bold '+Math.round(H*.6)+'px Helvetica,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,W/2,H/2+2);grime(g,W,H,30,.25)});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.18,roughness:.6}))}
+const sg=(m,x,y,z,ry)=>{m.position.set(x,y,z);m.rotation.y=ry;S.add(m)};
+for(const z of[-20,-30,-40]){sg(sign('DUNDAS',4,.7,'#1b1d20','#d9d4c7'),-6.38,-2.4,z,PI/2);sg(sign('DUNDAS',4,.7,'#1b1d20','#d9d4c7'),6.38,-2.4,z,-PI/2)}
+sg(sign('TRAINS',2.4,.5,'#1b1d20','#d9d4c7'),0,3.1,-4.85,0);sg(sign('PATH  >  EATON CENTRE',3.4,.45,'#1b1d20','#d9d4c7'),7.88,3.3,0,-PI/2);
+sg(sign('QUEEN',1.6,.4,'#1b1d20','#d9d4c7'),0,-.4,-44.88,0);sg(sign('EATON CENTRE',3,.5,'#1b1d20','#d9d4c7'),32.88,2.4,0,-PI/2);sg(sign('LINE 1  YONGE-UNIVERSITY',3.6,.45,'#f8c300','#111111'),0,-.5,-15.12,PI);
+// lights: cool work lights, amber = cover, teal dead neon
+const platL=[];for(const z of[-18,-24,-30,-36,-42])platL.push(pl(0xcfdcff,35,16,0,.4,z));
+pl(0xc8d2e0,40,18,-4,3.2,0);pl(0xc8d2e0,40,18,4,3.2,0);pl(0x9aa0a8,20,14,17,2.7,0);pl(0x6a7078,8,10,0,-1.2,-52);
+const lampM=new THREE.MeshBasicMaterial({color:AMBER});
+for(const [x,y,z,i,d] of[[0,3.3,-7,45,10],[29,2.9,0,50,14],[-7.75,-2.9,-34,30,6]]){pl(AMBER,i,d,x,y,z);box(1.2,.08,.3,lampM,x,y+.25,z)}
+const neon=new THREE.Mesh(new THREE.BoxGeometry(4,.5,.05),new THREE.MeshBasicMaterial({color:TEAL}));neon.position.set(0,3.2,4.85);S.add(neon);const neonL=pl(TEAL,12,8,0,3,4.3);
+// fuses and the panel
+const items=[];function item(x,y,z,kind){const c=kind=='panel'?RED:AMBER;const m=new THREE.Mesh(new THREE.BoxGeometry(kind=='panel'?.6:.3,kind=='panel'?.8:.3,.3),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.7}));m.position.set(x,y,z);m.userData.kind=kind;S.add(m);items.push(m)}
+item(-4.75,-4.85,-41,'part');item(4.75,-4.85,-20,'part');item(30,.4,2,'part');item(-2.4,-3.2,-15.3,'panel');
 // CIVIC lock: red gate to Queen
-const gate=new THREE.Mesh(new THREE.BoxGeometry(4,4,.3),new THREE.MeshStandardMaterial({color:RED,emissive:RED,emissiveIntensity:.9,transparent:true,opacity:.7}));gate.position.set(0,2,-26);S.add(gate);
-const gateL=new THREE.PointLight(RED,30,10,1.5);gateL.position.set(0,2.5,-25);S.add(gateL);
-// CIVIC drone sweep: a red light that moves along the platforms
-const drone=new THREE.SpotLight(RED,0,30,.35,.5);drone.position.set(0,3.8,-20);S.add(drone);S.add(drone.target);
-const slotsEl=document.getElementById('slots');for(let i=0;i<3;i++)slotsEl.insertAdjacentHTML('beforeend','<div class="slot"><svg><use href="#i-fuse"/></svg></div>');
-let parts=0,fixed=false,over=false,scanT=30,t=0;const SCAN=30;const keys={};
+const gate=new THREE.Mesh(new THREE.BoxGeometry(4,3.2,.3),new THREE.MeshStandardMaterial({color:RED,emissive:RED,emissiveIntensity:.9,transparent:true,opacity:.7}));gate.position.set(0,-2.4,-45);S.add(gate);
+const gateL=pl(RED,30,10,0,-2,-44.4);
+// CIVIC drone sweeping the platform
+const drone=new THREE.SpotLight(RED,0,30,.35,.5,2);drone.position.set(0,.5,-30);S.add(drone);S.add(drone.target);
+const eye=new THREE.Mesh(new THREE.SphereGeometry(.15,12,8),new THREE.MeshBasicMaterial({color:RED}));S.add(eye);
+// ---------- game ----------
+const slotsEl=document.getElementById('slots');for(let i=0;i<3;i++)slotsEl.insertAdjacentHTML('beforeend','<div class=slot><svg><use href=#i-fuse /></svg></div>');
+let parts=0,fixed=false,over=false,scanT=30,t=0,footY=0;const SCAN=30;const keys={};
 onkeydown=e=>{keys[e.code]=1;if(e.code=='KeyE')use()};onkeyup=e=>keys[e.code]=0;
 const msgEl=document.getElementById('msg');const msg=(s,civic)=>{msgEl.textContent=s;msgEl.className='c'+(civic?' civic':'');clearTimeout(msg.t);msg.t=setTimeout(()=>msgEl.textContent='',2500)};
-const inRoom=p=>boxes.find(b=>Math.abs(p.x-b.x)<=b.w/2-.3&&Math.abs(p.z-b.z)<=b.d/2-.3);
-function use(){const p=C.position;for(const it of items){if(!it.visible||it.position.distanceTo(new THREE.Vector3(p.x,.4,p.z))>1.6)continue;
- if(it.userData.kind=='part'){it.visible=false;parts++;slotsEl.children[parts-1].classList.add('on');msg('Fuse taken');}
- else if(parts>=3){fixed=true;it.material.color.set(AMBER);it.material.emissive.set(AMBER);gate.visible=false;gateL.color.set(AMBER);msg('Station fixed. Queen is open.');}
- else msg('The panel needs 3 fuses');}}
-function end(s){over=true;ctl.unlock();st.innerHTML='<div><h2>'+s+'</h2><p>Reload to play again.</p></div>';st.style.display='flex';}
+function ok(x,z){const r=roomAt(x,z);if(!r)return null;for(const [a,b] of[[.25,0],[-.25,0],[0,.25],[0,-.25]])if(!roomAt(x+a,z+b))return null;
+ for(const o of obst){if(o.y1<footY+.3||o.y0>footY+1.8)continue;if(Math.abs(x-o.x)<o.w/2+.25&&Math.abs(z-o.z)<o.d/2+.25)return null}
+ if(floorY(r,z)>footY+1.3)return null;if(gate.visible&&z<-45.2)return null;return r}
+function use(){const p=C.position;for(const it of items){if(!it.visible||Math.hypot(it.position.x-p.x,it.position.z-p.z)>1.6||Math.abs(it.position.y-(footY+.4))>1.6)continue;
+ if(it.userData.kind=='part'){it.visible=false;parts++;slotsEl.children[parts-1].classList.add('on');msg('Fuse taken')}
+ else if(parts>=3){fixed=true;it.material.color.set(AMBER);it.material.emissive.set(AMBER);gate.visible=false;gateL.color.set(AMBER);msg('Station fixed. Queen is open.')}
+ else msg('The panel needs 3 fuses')}}
+function end(s){over=true;ctl.unlock();st.innerHTML='<div><h2>'+s+'</h2><p>Reload to play again.</p></div>';st.style.display='flex'}
 const scanEl=document.getElementById('scan'),roomEl=document.getElementById('room');const clk=new THREE.Clock();
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05);t+=dt;
- neon.material.color.setHex(Math.random()<.04?0x0a2a26:TEAL);neonL.intensity=neon.material.color.getHex()==TEAL?12:1;
- if(ctl.isLocked&&!over){const sp=4*dt,old=C.position.clone();
+ neon.material.color.setHex(rnd()<.04?0x0a2a26:TEAL);neonL.intensity=neon.material.color.getHex()==TEAL?12:1;platL[3].intensity=rnd()<.06?4:35;
+ if(ctl.isLocked&&!over){const sp=4*dt,ox=C.position.x,oz=C.position.z;
   if(keys.KeyW)ctl.moveForward(sp);if(keys.KeyS)ctl.moveForward(-sp);if(keys.KeyD)ctl.moveRight(sp);if(keys.KeyA)ctl.moveRight(-sp);
-  if(!inRoom(C.position)||(gate.visible&&C.position.z<-25.5))C.position.copy(old);
-  scanT-=dt;if(scanT<=0){const h=inRoom(C.position);if(h&&h.cov){msg('CIVIC: scan complete. Nothing found.',1);scanT=SCAN;}else return end('CIVIC FOUND YOU');}
-  if(fixed&&C.position.z<-34)end('QUEEN REACHED');}
- const hot=scanT<SCAN/3;drone.intensity=hot?400:0;drone.target.position.set(Math.sin(t*.8)*20,0,-20);
+  const nx=C.position.x,nz=C.position.z;if(!ok(nx,nz)){if(ok(nx,oz)){C.position.z=oz}else if(ok(ox,nz)){C.position.x=ox}else{C.position.x=ox;C.position.z=oz}}
+  const r=roomAt(C.position.x,C.position.z);if(r){const fy=floorY(r,C.position.z);footY=fy<footY?Math.max(fy,footY-8*dt):fy}
+  scanT-=dt;if(scanT<=0){const h=roomAt(C.position.x,C.position.z);if(h&&h.cov){msg('CIVIC: scan complete. Nothing found.',1);scanT=SCAN}else return end('CIVIC FOUND YOU')}
+  if(fixed&&C.position.z<-55)end('QUEEN REACHED')}
+ C.position.y=footY+1.6;
+ const hot=scanT<SCAN/3;drone.intensity=hot?400:0;eye.visible=hot;const dz=-30+Math.sin(t*.6)*13,dx=Math.sin(t*1.3)*4;drone.position.set(dx*.5,.5,dz);drone.target.position.set(dx,-4,dz);eye.position.copy(drone.position);
  scanEl.textContent='Next scan 00:'+String(Math.max(0,Math.ceil(scanT))).padStart(2,'0');scanEl.className='c'+(hot?' hot':'')+(scanT<4?' blink':'');
- const h=inRoom(C.position);roomEl.textContent=h?h.n+(h.cov?' · cover':''):'';roomEl.className='c'+(h&&h.cov?' cov':'');
- items.forEach(i=>i.rotation.y+=dt);R.render(S,C);})();
+ const h=roomAt(C.position.x,C.position.z);roomEl.textContent=h?h.n+(h.cov?' · cover':''):'';roomEl.className='c'+(h&&h.cov?' cov':'');
+ items.forEach(i=>{if(i.userData.kind=='part')i.rotation.y+=dt});R.render(S,C)})();
 onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
 </script></body></html>
