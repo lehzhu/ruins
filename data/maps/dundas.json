@@ -1,0 +1,26 @@
+{
+  "id": "dundas",
+  "name": "Dundas",
+  "line": "1",
+  "version": 0,
+  "note": "Draft layout. Sizes in metres are placeholders until checked against OSM and the City's PATH map.",
+  "rooms": [
+    {"id": "platform_nb", "type": "platform", "label": "Northbound platform", "size": [150, 6]},
+    {"id": "platform_sb", "type": "platform", "label": "Southbound platform", "size": [150, 6]},
+    {"id": "concourse", "type": "concourse", "label": "Concourse", "size": [60, 20]},
+    {"id": "fare_line", "type": "turnstiles", "label": "Fare line", "size": [20, 4]},
+    {"id": "path_eaton", "type": "path_tunnel", "label": "PATH to Eaton Centre", "size": [80, 5]},
+    {"id": "eaton_entry", "type": "hall", "label": "Eaton Centre entrance", "size": [25, 15]},
+    {"id": "tunnel_queen", "type": "track_tunnel", "label": "Tunnel to Queen", "size": [200, 6]}
+  ],
+  "links": [
+    {"from": "platform_nb", "to": "concourse", "via": "stairs"},
+    {"from": "platform_sb", "to": "concourse", "via": "stairs"},
+    {"from": "concourse", "to": "fare_line", "via": "open"},
+    {"from": "fare_line", "to": "path_eaton", "via": "open"},
+    {"from": "path_eaton", "to": "eaton_entry", "via": "door"},
+    {"from": "platform_sb", "to": "tunnel_queen", "via": "track", "locked": true}
+  ],
+  "spawns": {"player": "concourse", "cover": ["concourse", "eaton_entry"]},
+  "unlock": {"goal": "fix_station_dundas", "opens": "tunnel_queen", "next_module": "queen"}
+}
