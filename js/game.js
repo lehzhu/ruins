@@ -138,14 +138,15 @@ const M4 = new T.Matrix4(), ZERO = new T.Matrix4().makeScale(0, 0, 0), COL = new
 const VT = { BRICK: 0, CONC: 1, GLASS: 2, SNOW: 3, METAL: 4 };
 let MATS = [];
 // ---- chunked voxel meshing: only exposed faces, per-vertex ambient occlusion, chunks rebuilt when edited
-const CS = 32, CHK = new Map();
-const ckey = (cx, cz) => (cx + 512) * 2048 + (cz + 512);
-function chunkAt(x, z) { const cx = Math.floor(x / CS), cz = Math.floor(z / CS), k = ckey(cx, cz); let c = CHK.get(k); if (!c) { c = { cx, cz, keys: new Set(), mesh: null, dirty: true }; CHK.set(k, c) } return c }
-function dirtyAround(x, z) { const lx = ((x % CS) + CS) % CS, lz = ((z % CS) + CS) % CS; chunkAt(x, z).dirty = true; if (lx === 0) chunkAt(x - 1, z).dirty = true; if (lx === CS - 1) chunkAt(x + 1, z).dirty = true; if (lz === 0) chunkAt(x, z - 1).dirty = true; if (lz === CS - 1) chunkAt(x, z + 1).dirty = true }
+const CS = 16, CHK = new Map();
+const ckey = (cx, cy, cz) => ((cx + 512) * 64 + (cy + 4)) * 2048 + (cz + 512);
+function chunkAt(x, y, z) { const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cz = Math.floor(z / CS), k = ckey(cx, cy, cz); let c = CHK.get(k); if (!c) { c = { cx, cy, cz, keys: new Set(), mesh: null, dirty: true }; CHK.set(k, c) } return c }
+function dirtyAround(x, y, z) { const m = v => ((v % CS) + CS) % CS; chunkAt(x, y, z).dirty = true; const lx = m(x), ly = m(y), lz = m(z);
+  if (lx === 0) chunkAt(x - 1, y, z).dirty = true; if (lx === CS - 1) chunkAt(x + 1, y, z).dirty = true; if (lz === 0) chunkAt(x, y, z - 1).dirty = true; if (lz === CS - 1) chunkAt(x, y, z + 1).dirty = true; if (ly === 0 && y > 0) chunkAt(x, y - 1, z).dirty = true; if (ly === CS - 1) chunkAt(x, y + 1, z).dirty = true }
 const B = [];
 function addVox(x, y, z, t, col, b) {
   const k = key(x, y, z); if (VOX.has(k)) return false;
-  VOX.set(k, { t, b, x, y, z, c: col }); chunkAt(x, z).keys.add(k); dirtyAround(x, z); if (b >= 0) B[b].keys.add(k); return true;
+  VOX.set(k, { t, b, x, y, z, c: col }); chunkAt(x, y, z).keys.add(k); dirtyAround(x, y, z); if (b >= 0) B[b].keys.add(k); return true;
 }
 // faces: normal, tangent u, tangent v, origin corner (unit cube)
 const FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(n => {
@@ -236,9 +237,10 @@ function furnish() {
   console.log('props', Object.values(place).reduce((a, l) => a + l.length, 0), 'fixtures', FIXT.length);
 }
 function remVox(x, y, z) { const dd = DECO.get(key(x, y, z)); if (dd) { dd.forEach(([im, i]) => { im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true }); DECO.delete(key(x, y, z)) }
+  if (MARKS.length) { const kk = key(x, y, z); for (let i = MARKS.length - 1; i >= 0; i--) if (MARKS[i].userData.k === kk) { scene.remove(MARKS[i]); MARKS.splice(i, 1) } }
   return remVox0(x, y, z) }
-function remVox0(x, y, z) { const k = key(x, y, z), c = VOX.get(k); if (!c) return null; VOX.delete(k); chunkAt(x, z).keys.delete(k); dirtyAround(x, z); if (c.b >= 0) B[c.b].keys.delete(k); return c }
-function flush(all) { let n = 0; for (const c of CHK.values()) { if (!c.dirty) continue; c.dirty = false; buildChunk(c); if (!all && ++n >= 6) break } }
+function remVox0(x, y, z) { const k = key(x, y, z), c = VOX.get(k); if (!c) return null; VOX.delete(k); chunkAt(x, y, z).keys.delete(k); dirtyAround(x, y, z); if (c.b >= 0) B[c.b].keys.delete(k); return c }
+function flush(all) { const t0 = performance.now(); for (const c of CHK.values()) { if (!c.dirty) continue; c.dirty = false; buildChunk(c); if (!all && performance.now() - t0 > 4) break } }
 
 // ---------------------------------------------------------------- city build
 const D = {}; // district data + derived
@@ -516,16 +518,16 @@ const STEAM = [];
 const steamM = new T.SpriteMaterial({ map: flakeTex, color: 0x6c7488, transparent: true, opacity: .12, depthWrite: false });
 
 // ---------------------------------------------------------------- debris
-const CH = 600, chips = new T.InstancedMesh(new T.BoxGeometry(.18, .18, .18), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), CH);
+const CH = 600, chips = new T.InstancedMesh(new T.DodecahedronGeometry(.07, 0), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9, flatShading: true }), CH);
 chips.instanceColor = new T.InstancedBufferAttribute(new Float32Array(CH * 3), 3); chips.frustumCulled = false; chips.castShadow = true; scene.add(chips);
 const chipD = []; for (let i = 0; i < CH; i++) { chipD.push({ l: 0, p: V(0, 0, 0), v: V(0, 0, 0) }); chips.setMatrixAt(i, ZERO) }
 let chipI = 0;
 const CHIPC = [0x8a5040, 0x8c8880, 0x1a2030, 0xd8dde6, 0x6a5040];
-function chip(p, c, n) { for (let k = 0; k < n; k++) { const d = chipD[chipI]; d.l = rnd(.8, 1.8); d.p.copy(p); d.v.set(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)); chips.setColorAt(chipI, COL.set(c)); chipI = (chipI + 1) % CH } chips.instanceColor.needsUpdate = true }
-const DN = 700, debM = new T.InstancedMesh(new T.BoxGeometry(.96, .96, .96), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), DN);
+function chip(p, c, n, sc) { for (let k = 0; k < n; k++) { const d = chipD[chipI]; d.s = (sc || 1) * rnd(.6, 1.2); d.l = rnd(.8, 1.8); d.p.copy(p); d.v.set(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)); chips.setColorAt(chipI, COL.set(c)); chipI = (chipI + 1) % CH } chips.instanceColor.needsUpdate = true }
+const DN = 700, debM = new T.InstancedMesh(new T.DodecahedronGeometry(.6, 0), new T.MeshStandardMaterial({ color: 0x9a9a9a, roughness: .95, flatShading: true }), DN);
 debM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(DN * 3), 3); debM.frustumCulled = false; debM.castShadow = true; debM.receiveShadow = true; scene.add(debM);
 const DEB = []; for (let i = 0; i < DN; i++) { DEB.push({ l: 0, p: V(0, 0, 0), v: V(), r: new T.Euler(), w: V() }); debM.setMatrixAt(i, ZERO) } let debI = 0;
-function fallChunk(c) { const d = DEB[debI]; debI = (debI + 1) % DN; d.l = rnd(6, 10); d.p.set(c.x + .5, c.y + .5, c.z + .5); d.v.set(rnd(-1, 1), 0, rnd(-1, 1)); d.r.set(0, 0, 0); d.w.set(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)); d.s = c.t === VT.GLASS ? .3 : 1; debM.setColorAt(debI ? debI - 1 : DN - 1, COL.set(c.c).multiplyScalar(c.t === VT.BRICK ? .55 : .7)); debM.instanceColor.needsUpdate = true }
+function fallChunk(c) { const d = DEB[debI]; debI = (debI + 1) % DN; d.l = rnd(6, 10); d.p.set(c.x + .5, c.y + .5, c.z + .5); d.v.set(rnd(-1, 1), 0, rnd(-1, 1)); d.r.set(0, 0, 0); d.w.set(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)); d.s = c.t === VT.GLASS ? .3 : rnd(.55, 1); debM.setColorAt(debI ? debI - 1 : DN - 1, COL.set(c.c).multiplyScalar(c.t === VT.BRICK ? .55 : .7)); debM.instanceColor.needsUpdate = true }
 // dust clouds
 const DUST = [], dustM = new T.SpriteMaterial({ map: null, color: 0x8a8070, transparent: true, depthWrite: false, opacity: .5 });
 function dust(p, r) { for (let i = 0; i < Math.min(9, 3 + r * 2); i++) { let d = DUST.find(d => d.l <= 0); if (!d) { if (DUST.length > 70) break; d = { s: new T.Sprite(dustM.clone()) }; d.s.material.map = flakeTex; scene.add(d.s); DUST.push(d) } d.l = d.L = rnd(3, 5.5); d.s.position.copy(p).add(V(rnd(-r, r) * .7, rnd(0, r * .6), rnd(-r, r) * .7)); d.v = V(rnd(-1, 1), rnd(.3, 1.2), rnd(-1, 1)); d.g = rnd(1.5, 3) * (r / 2 + .5); d.s.scale.setScalar(r * .6 + 1); d.s.visible = true } }
@@ -591,10 +593,12 @@ const AU = {
   beat() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .12, 70, 45, .55); this.tone(this.out, t + .18, .12, 62, 40, .4) },
   shiver() { if (!this.ctx) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) this.noise(this.out, t + i * .07, .06, 1400, 700, 2, .07, 'bandpass') },
   waveStart() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, 2.2, 82, 55, .5, 'sawtooth'); this.tone(this.out, t + .1, 2, 110, 73, .3, 'sawtooth'); this.noise(this.out, t, 1.6, 300, 80, .8, .3) },
+  flesh(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.noise(d, t, .09, 900, 250, 1, .35); this.tone(d, t, .08, 160, 80, .25) },
   zdie(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.tone(d, t, .5, 180, 60, .25, 'sawtooth'); this.noise(d, t, .3, 900, 200, 1, .2) },
   groan(p, big) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p), f = big ? 70 : rnd(95, 140); const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * .7, t + 1.1); const fl = this.ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 500; fl.Q.value = 3; const g = this.ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(big ? .5 : .25, t + .2); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2); o.connect(fl); fl.connect(g); g.connect(d); o.start(t); o.stop(t + 1.3) },
   punch(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.tone(d, t, .15, 120, 50, .6); this.noise(d, t, .1, 1500, 300, 1, .4) },
   thud(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.tone(d, t, .3, 80, 40, .5); this.noise(d, t, .4, 1200, 200, 1, .35) },
+  ric(p) { if (!this.ctx) return; const t = this.ctx.currentTime, d = this.pan(p); this.noise(d, t, .07, 5000, 2500, 3, .12, 'bandpass') },
   click() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(this.out, t, .03, 2000, 1500, .1, 'square') },
   reload() { if (!this.ctx) return; const t = this.ctx.currentTime; this.noise(this.out, t, .08, 3000, 1500, 3, .2, 'bandpass'); this.noise(this.out, t + .7, .08, 2500, 1200, 3, .25, 'bandpass'); this.tone(this.out, t + 1.1, .05, 1500, 900, .12, 'square') },
   hum(p) { if (!this.ctx) return null; const c = this.ctx, o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = rnd(170, 210); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; const g = c.createGain(); g.gain.value = .05; const pn = this.pan(p); o.connect(f); f.connect(g); g.connect(pn); o.start(); return { o, pn, g } },
@@ -681,21 +685,21 @@ function genDef(a) {
 }
 
 // ---------------------------------------------------------------- player + input
-const P = { pts: 500, mag: 12, magMax: 12, res: 84, resMax: 84, rl: 0, dbl: 0, p: V(0, 0, 0), v: V(), yaw: 0, pitch: 0, gr: false, hp: 100, warm: 100, shards: 0, kills: 0, inv: [], sel: 0, cd: 0, grap: 0, words: [], over: 0, soak: 0, stepT: 0, ladders: [] };
+const P = { sel: -1, ads: false, adsK: 0, freeWord: true, pts: 500, mag: 12, magMax: 12, res: 84, resMax: 84, rl: 0, dbl: 0, p: V(0, 0, 0), v: V(), yaw: 0, pitch: 0, gr: false, hp: 100, warm: 100, shards: 0, kills: 0, inv: [], cd: 0, grap: 0, words: [], over: 0, soak: 0, stepT: 0, ladders: [] };
 let state = 'title', locked = false, firing = false, shakeA = 0;
 const keys = {};
 const shake = a => shakeA = Math.max(shakeA, a);
 addEventListener('keydown', e => {
   keys[e.code] = true; if (state !== 'play') return;
   if (e.code === 'Space' && P.gr) { P.v.y = 6.6; P.gr = false }
-  if (/^Digit[1-4]$/.test(e.code)) { P.sel = +e.code[5] - 1; showHeld(); showStrip() }
-  if (e.code === 'KeyE') interact(); if (e.code === 'KeyF') useItem(); if (e.code === 'KeyR') reload();
+  if (/^Digit[1-5]$/.test(e.code)) { const n = +e.code[5]; if (n === 1 || P.inv[n - 2]) { P.sel = n === 1 ? -1 : n - 2; showHeld(); showStrip() } }
+  if (e.code === 'KeyE') interact(); if (e.code === 'KeyF') useItem(); if (e.code === 'KeyR') reload(); if (e.code === 'KeyG') place();
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('wheel', e => { if (state !== 'play' || !P.inv.length) return; P.sel = (P.sel + (e.deltaY > 0 ? 1 : -1) + 4) % 4; showHeld(); showStrip() });
-addEventListener('mousemove', e => { if (!locked) return; const k = .0022 * S.sens; P.yaw -= e.movementX * k; P.pitch = clamp(P.pitch - e.movementY * k * (S.inv ? -1 : 1), -1.5, 1.5) });
-R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; if (!locked) { lock(); return } if (e.button === 0) firing = true; if (e.button === 2) place() });
-addEventListener('mouseup', e => { if (e.button === 0) firing = false });
+addEventListener('wheel', e => { if (state !== 'play' || !P.inv.length) return; const n = P.inv.length + 1; P.sel = ((P.sel + 1 + (e.deltaY > 0 ? 1 : -1)) % n + n) % n - 1; showHeld(); showStrip() });
+addEventListener('mousemove', e => { if (!locked) return; const k = .0022 * S.sens * (1 - .45 * (P.adsK || 0)); P.yaw -= e.movementX * k; P.pitch = clamp(P.pitch - e.movementY * k * (S.inv ? -1 : 1), -1.5, 1.5) });
+R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; if (!locked) { lock(); return } if (e.button === 0) firing = true; if (e.button === 2) P.ads = true });
+addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) P.ads = false });
 R.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function lock() { try { const r = R.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} }
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === R.domElement; if (locked && wantPlay) { wantPlay = false; show(null); state = 'play' } else if (!locked && state === 'play') pause() });
@@ -728,7 +732,7 @@ function hitAt(px, py, pz) { const r = .3; for (let x = Math.floor(px - r); x <=
 
 // viewmodel: gloved hand + compact sidearm
 const VM = new T.Group(); cam.add(VM);
-const gun = new T.Group(); VM.add(gun); gun.position.set(.24, -.24, -.46);
+const gun = new T.Group(); VM.add(gun); gun.position.set(.22, -.22, -.5);
 { const m = (c, r, me) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: me, envMapIntensity: 1 });
   const add = (g, mat, x, y, z) => { const o = new T.Mesh(g, mat); o.position.set(x, y, z); gun.add(o); return o };
   const steel = m(0x2a2c32, .38, .85), poly = m(0x121316, .7, 0), glove = m(0x2b2620, .9, 0), cuff = m(0x6b2a22, .95, 0); [steel, poly, glove, cuff].forEach(x => x.userData.noEnv = true);
@@ -743,10 +747,10 @@ muzzle.scale.set(.18, .18, 1); muzzle.position.set(0, .02, -.2); muzzle.visible 
 let held = null;
 function showHeld() {
   if (held) { VM.remove(held); held = null }
-  const it = P.inv[P.sel]; if (!it || it.def.passive) return;
+  const it = P.sel >= 0 && P.inv[P.sel]; if (!it || it.def.passive) return;
   const a = it.def.asset || (LIB.get(it.def.syn ? it.def.syn[0] : '') || null);
   held = new T.Group(); const mdl = phFor(it) || (a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888')));
-  held.add(fitTo(mdl, it.def.b === 'gun' || it.def.b === 'melee' ? .55 : .3)); held.position.set(-.26, -.3, -.55); held.rotation.set(.1, .5, 0);
+  const wpn = WEAP.has(it.def.b); held.add(fitTo(mdl, wpn ? .62 : .3)); if (wpn) { held.position.set(.26, -.26, -.55); held.rotation.set(0, Math.PI / 2, 0) } else { held.position.set(-.26, -.3, -.55); held.rotation.set(.1, .5, 0) }
   held.traverse(o => { if (o.isMesh) o.renderOrder = 10 }); VM.add(held);
 }
 
@@ -783,7 +787,7 @@ function human(coat) {
 }
 const PEOPLE = [];
 // CC0 Poly Haven scans: word -> model file
-const PHW = { table: 'WoodenTable_01', chair: 'WoodenChair_01', bed: 'old_bed_frame', desk: 'metal_office_desk', shelf: 'wooden_bookshelf_worn', bookshelf: 'wooden_bookshelf_worn', box: 'cardboard_box_01', television: 'Television_01', tv: 'Television_01', lamp: 'desk_lamp_arm_01', bag: 'trashbag', trash: 'trashbag', garbage: 'trashbag', basket: 'wicker_basket_01', crate2: 'plastic_crate_01', bottle: 'plastic_bottle_gallon', hydrant: 'fire_hydrant', 'fire hydrant': 'fire_hydrant', can: 'metal_trash_can', bin: 'metal_trash_can', tire: 'old_tyre', tyre: 'old_tyre', crate: 'wooden_crate_01', barrel: 'barrel_03', propane: 'propane_tank', sledgehammer: 'sledgehammer_01', hammer: 'sledgehammer_01', axe: 'wooden_axe', ladder: 'wooden_ladder', flashlight: 'signal_flashlight', torch: 'signal_flashlight', lantern: 'Lantern_01', emp: 'Lantern_01', medkit: 'medical_box', 'first aid kit': 'medical_box', medicine: 'medical_box', jerrycan: 'metal_jerrycan', fuel: 'metal_jerrycan', gasoline: 'metal_jerrycan', ammo: 'ammo_box', ammunition: 'ammo_box', 'gas mask': 'old_gas_mask', mask: 'old_gas_mask', generator: 'portable_generator', wrench: 'pipe_wrench', bucket: 'wooden_bucket_01', binoculars: 'binoculars', radio: 'boombox', boombox: 'boombox', stereo: 'boombox', crowbar: 'crowbar_01', 'pry bar': 'crowbar_01', machete: 'machete', bat: 'baseball_bat', 'baseball bat': 'baseball_bat', club: 'baseball_bat', katana: 'antique_katana_01', sword: 'antique_katana_01', mace: 'ornate_medieval_mace', dagger: 'ornate_medieval_dagger', knife: 'fish_knife', 'combat knife': 'ornate_medieval_dagger', 'adjustable wrench': 'adjustable_wrench', mallet: 'cross_pein_hammer', car: 'covered_car', vehicle: 'covered_car', book: 'book_encyclopedia_set_01', novel: 'book_encyclopedia_set_01', light: 'caged_hanging_light', oil: 'oil_tin', picture: 'fancy_picture_frame_01', frame: 'fancy_picture_frame_01', painting: 'fancy_picture_frame_01', apple: 'food_apple_01', food: 'food_apple_01', bowl: 'wooden_bowl_01', plate: 'carved_wooden_plate', wheel: 'rusted_wheel_rim_01', hat: 'fishermans_hat', glove: 'garden_gloves_01', gloves: 'garden_gloves_01', mittens: 'garden_gloves_01', tool: 'metal_tool_chest', toolbox: 'metal_tool_chest', camera: 'Camera_01', toy: 'rubber_duck_toy', duck: 'rubber_duck_toy', chess: 'chess_set', cake: 'carrot_cake', banana: 'bananas', clock: 'alarm_clock_01', alarm: 'alarm_clock_01', cart: 'industrial_storage_cart', pump: 'tire_pump', lemon: 'lemon' };
+const PHW = { table: 'WoodenTable_01', chair: 'WoodenChair_01', bed: 'old_bed_frame', desk: 'metal_office_desk', shelf: 'wooden_bookshelf_worn', bookshelf: 'wooden_bookshelf_worn', box: 'cardboard_box_01', television: 'Television_01', tv: 'Television_01', lamp: 'desk_lamp_arm_01', bag: 'trashbag', trash: 'trashbag', garbage: 'trashbag', basket: 'wicker_basket_01', crate2: 'plastic_crate_01', bottle: 'plastic_bottle_gallon', hydrant: 'fire_hydrant', 'fire hydrant': 'fire_hydrant', can: 'metal_trash_can', bin: 'metal_trash_can', tire: 'old_tyre', tyre: 'old_tyre', crate: 'wooden_crate_01', barrel: 'barrel_03', propane: 'propane_tank', sledgehammer: 'sledgehammer_01', hammer: 'sledgehammer_01', axe: 'wooden_axe', ladder: 'wooden_ladder', flashlight: 'signal_flashlight', torch: 'signal_flashlight', lantern: 'Lantern_01', emp: 'Lantern_01', medkit: 'medical_box', 'first aid kit': 'medical_box', medicine: 'medical_box', jerrycan: 'metal_jerrycan', fuel: 'metal_jerrycan', gasoline: 'metal_jerrycan', ammo: 'ammo_box', ammunition: 'ammo_box', 'gas mask': 'old_gas_mask', mask: 'old_gas_mask', generator: 'portable_generator', wrench: 'pipe_wrench', bucket: 'wooden_bucket_01', binoculars: 'binoculars', radio: 'boombox', boombox: 'boombox', stereo: 'boombox', __sidearm: 'sidearm', crowbar: 'crowbar_01', 'pry bar': 'crowbar_01', machete: 'machete', bat: 'baseball_bat', 'baseball bat': 'baseball_bat', club: 'baseball_bat', katana: 'antique_katana_01', sword: 'antique_katana_01', mace: 'ornate_medieval_mace', dagger: 'ornate_medieval_dagger', knife: 'fish_knife', 'combat knife': 'ornate_medieval_dagger', 'adjustable wrench': 'adjustable_wrench', mallet: 'cross_pein_hammer', car: 'covered_car', vehicle: 'covered_car', book: 'book_encyclopedia_set_01', novel: 'book_encyclopedia_set_01', light: 'caged_hanging_light', oil: 'oil_tin', picture: 'fancy_picture_frame_01', frame: 'fancy_picture_frame_01', painting: 'fancy_picture_frame_01', apple: 'food_apple_01', food: 'food_apple_01', bowl: 'wooden_bowl_01', plate: 'carved_wooden_plate', wheel: 'rusted_wheel_rim_01', hat: 'fishermans_hat', glove: 'garden_gloves_01', gloves: 'garden_gloves_01', mittens: 'garden_gloves_01', tool: 'metal_tool_chest', toolbox: 'metal_tool_chest', camera: 'Camera_01', toy: 'rubber_duck_toy', duck: 'rubber_duck_toy', chess: 'chess_set', cake: 'carrot_cake', banana: 'bananas', clock: 'alarm_clock_01', alarm: 'alarm_clock_01', cart: 'industrial_storage_cart', pump: 'tire_pump', lemon: 'lemon' };
 const PHM = {}, PHL = {};
 const LODS = ['cardboard_box_01', 'WoodenChair_01', 'old_bed_frame', 'wicker_basket_01', 'desk_lamp_arm_01', 'wooden_bookshelf_worn', 'plastic_bottle_gallon', 'metal_office_desk', 'trashbag', 'Television_01', 'WoodenTable_01', 'covered_car', 'fire_hydrant', 'wooden_crate_01', 'metal_trash_can', 'barrel_03', 'utility_box_01', 'old_tyre', 'propane_tank', 'cement_bag'];
 const lowOf = id => PHL[id] || PHM[id];
@@ -848,8 +852,9 @@ function makeZombie(p, brute) {
   pm.m.traverse(o => { if (o.isMesh && o.material) { const n = o.material.name || ''; if (/skin/.test(n)) o.material.color.setRGB(.6, .68, .58); else if (!/eye/.test(n)) o.material.color.multiplyScalar(.55) } });
   const Gp = new T.Group(); Gp.add(pm.m); Gp.position.copy(p); if (brute) Gp.scale.setScalar(1.35); scene.add(Gp);
   const b = pm.bones; if (b.upperarm_l) b.upperarm_l.rotation.set(-1.3 + rnd(-.2, .2), 0, -.3); if (b.upperarm_r) b.upperarm_r.rotation.set(-1.2 + rnd(-.2, .2), 0, .3); if (b.head) b.head.rotation.set(rnd(-.1, .3), 0, rnd(-.3, .3));
-  const hp = zHP() * (brute ? 7 : 1);
-  const z = { G: Gp, b, hp, max: hp, spd: zSpeed() * (brute ? .75 : rnd(.85, 1.15)), atk: .5, ph: rnd(0, 6), dead: 0, brute, stuck: 0, fall: 0, groan: rnd(2, 8) };
+  const hp = zHP() * (brute ? 7 : 1); const runner = !brute && G.wave >= 4 && Math.random() < Math.min(.55, (G.wave - 3) * .12);
+  pm.m.traverse(o => { if (o.isMesh && /eye/i.test(o.material.name || '')) { o.material.emissive = new T.Color(.5, .05, .03); o.material.color.setRGB(.6, .2, .15) } });
+  const z = { runner, flinch: 0, G: Gp, b, hp, max: hp, spd: zSpeed() * (brute ? .75 : runner ? 1.75 : rnd(.85, 1.15)), atk: .5, ph: rnd(0, 6), dead: 0, brute, stuck: 0, fall: 0, groan: rnd(2, 8) };
   ZED.push(z); return z;
 }
 function startWave() {
@@ -873,6 +878,15 @@ function addPts(n, head) { P.pts += n; const e = document.createElement('div'); 
 function spend(n) { if (P.pts < n) { msg(`Need ${n} points`); AU.ui(false); return false } P.pts -= n; AU.ui(true); return true }
 function bannerWave() { const e = $('wavebig'); e.textContent = `Wave ${G.wave}`; e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity 1s'; e.style.opacity = 0 }, 2200) }
 function buyStation(p, label, cost, act) { const s = { p: p.clone(), r: 2.6, label: () => `${label} · ${cost}`, act: () => { if (spend(cost)) act() } }; INT.push(s); return s }
+function wallBuy(p, word, cost, title) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#14181c'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#e8ecf4'; g.lineWidth = 6; g.strokeRect(14, 14, 484, 228);
+  g.fillStyle = '#e8ecf4'; g.font = 'bold 64px "Chakra Petch", sans-serif'; g.textAlign = 'center'; g.fillText(title.toUpperCase(), 256, 120); g.font = '600 44px "Chakra Petch", sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(cost + ' points', 256, 196);
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding;
+  const board = new T.Mesh(new T.PlaneGeometry(1.6, .8), new T.MeshBasicMaterial({ map: t, toneMapped: false, color: new T.Color(1.4, 1.4, 1.4) })); board.position.copy(p).add(V(0, 1.6, 0)); board.lookAt(0, 1.6, 0); scene.add(board);
+  const post = new T.Mesh(new T.BoxGeometry(.08, 1.6, .08), new T.MeshStandardMaterial({ color: 0x222428, metalness: .6, roughness: .5 })); post.position.copy(p).add(V(0, .8, 0)); scene.add(post);
+  SPOTS.emitters.push({ p: p.clone().add(V(0, 2.2, 0)), c: 0xe8ecf4, i: 1, d: 6 });
+  buyStation(p, `Buy ${title}`, cost, () => { const r = lookup(word); if (r && !r.err) { give(r); msg(r.def.name) } });
+}
 function ammoCrate(p) { const m = phModel('ammo') || new T.Mesh(new T.BoxGeometry(.8, .5, .5), new T.MeshStandardMaterial({ color: 0x4a5a3a })); m.position.copy(p); m.traverse(o => { if (o.isMesh) o.castShadow = true }); scene.add(m);
   SPOTS.emitters.push({ p: p.clone().add(V(0, 1.5, 0)), c: 0xffd27a, i: 1.2, d: 6 });
   buyStation(p, 'Buy ammo', 400, () => { P.res = P.resMax; P.inv.forEach(i => { if (i.def.b === 'gun' && i.def.uses) i.n = Math.max(i.n, i.def.uses) }); msg('Ammo refilled') }) }
@@ -893,6 +907,7 @@ function setupWorld() {
   // buy stations near the start
   shrine(freeCell(4, -6, 1)); shrine(freeCell(-40, 10, 1));
   ammoCrate(freeCell(-5, 4, 1)); radio(freeCell(6, 6, 1));
+  wallBuy(freeCell(-9, -4, 1), 'shotgun', 1250, 'Shotgun'); wallBuy(freeCell(10, -3, 1), 'assault rifle', 1000, 'Rifle');
   streetcars(); streetProps();
   transformer(freeCell(30, -8, 1)); cooler(freeCell(-22, -8, 1));
   vent(freeCell(14, 3, 1)); vent(freeCell(-30, 2, 1));
@@ -908,7 +923,7 @@ function shrine(p) {
   const rm = new T.MeshBasicMaterial({ color: new T.Color(.5, 2.8, 3), toneMapped: false });
   const rings = [0, 1].map(i => { const r = new T.Mesh(new T.TorusGeometry(1 + i * .35, .025, 8, 48), rm); r.rotation.x = Math.PI / 2; r.position.y = 1.8 + i * .5; G.add(r); return r });
   SPOTS.emitters.push({ p: p.clone().add(V(0, 2.5, 0)), c: 0x2de2e6, i: 2.4, d: 16 });
-  const s = { p: p.clone(), G, rings, rm, spent: 0, r: 3, label: () => 'Write a word at the shrine · 950', act: () => { if (!spend(950)) return; AU.chalk(); openLex('shrine') } };
+  const s = { p: p.clone(), G, rings, rm, spent: 0, r: 3, label: () => P.freeWord ? 'Write your free word' : 'Write a word at the shrine · 950', act: () => { if (!P.freeWord && !spend(950)) return; AU.chalk(); openLex(P.freeWord ? 'free' : 'shrine') } };
   INT.push(s);
 }
 function transformer(p) { const G = new T.Group(); G.position.copy(p); scene.add(G); const box = new T.Mesh(new T.BoxGeometry(1.3, 1.5, .9), new T.MeshStandardMaterial({ color: 0x3c5a48, roughness: .6, metalness: .5 })); box.position.y = .75; box.castShadow = true; G.add(box);
@@ -963,18 +978,27 @@ function entHit(o, d, max) { let best = null;
     const tb = raySphere(o, d, b.clone().add(V(0, 1.1 * sc, 0)), .42 * sc); if (tb !== null && tb < max && (!best || tb < best.t)) best = { t: tb, e, k: 'z', head: 0 };
     const tl = raySphere(o, d, b.clone().add(V(0, .5 * sc, 0)), .3 * sc); if (tl !== null && tl < max && (!best || tl < best.t)) best = { t: tl, e, k: 'z', head: 0 } });
   return best }
-function damage(h, n) { const e = h.e; if (h.k === 'z') { const dmg = n * (h.head ? 2.6 : 1); e.hp -= dmg; hitmark(e.hp <= 0); addPts(10); blood(e.G.position.clone().add(V(0, h.head ? 1.65 : 1.1, 0))); if (e.hp <= 0) killZombie(e, h.head); else { e.stag = .25 } return } e.hp -= n; hitmark(e.hp <= 0); if (h.k === 'd') { e.alert = 8; e.last.copy(P.p); if (e.hp <= 0) killDrone(e) } else { e.see = true; if (e.hp <= 0) killRival(e) } }
+function damage(h, n) { const e = h.e; if (h.k === 'z') { const dmg = n * (h.head ? 2.6 : 1); e.hp -= dmg; hitmark(e.hp <= 0); addPts(10); const bp = e.G.position.clone().add(V(0, (h.head ? 1.65 : 1.1) * (e.brute ? 1.35 : 1), 0)); blood(bp); puff(bp, h.head ? 1.4 : .8); AU.flesh(bp);
+    if (h.dir) { e.G.position.x += h.dir.x * (h.head ? .3 : .18) * (e.brute ? .3 : 1); e.G.position.z += h.dir.z * (h.head ? .3 : .18) * (e.brute ? .3 : 1) } e.flinch = .35;
+    if (e.hp <= 0) { if (h.head && e.b.head) { e.b.head.scale.setScalar(.001); puff(bp, 2.4); chip(bp, 0x6a0a0a, 14) } killZombie(e, h.head) } else e.stag = e.brute ? .1 : .3; return } e.hp -= n; hitmark(e.hp <= 0); if (h.k === 'd') { e.alert = 8; e.last.copy(P.p); if (e.hp <= 0) killDrone(e) } else { e.see = true; if (e.hp <= 0) killRival(e) } }
 function killDrone(e) { e.dead = 1; P.kills++; chip(e.g.position, 0xff2a3d, 8); chip(e.g.position, 0x15171d, 14); AU.boom(.4, e.g.position); if (e.snd) { e.snd.o.stop() } scene.remove(e.g); scrap = Math.min(99, scrap + 3); msg('Drone down · +3 scrap') }
 function killRival(e) { e.dead = 1; e.G.rotation.x = -Math.PI / 2; e.G.position.y = .25; scrap = Math.min(99, scrap + 4); if (e.carry) { P.shards += e.carry; flash('pick'); msg(`Rival down. You take ${e.carry} shard${e.carry > 1 ? 's' : ''}.`) } else msg('Rival down · +4 scrap'); e.carry = 0; setTimeout(() => scene.remove(e.G), 20000) }
-function blood(p) { chip(p, 0x5a0a0a, 5) }
+const MARKS = []; const markM = new T.MeshBasicMaterial({ color: 0x0a0806, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+function impact(p, h) { chip(p, 0x8a8070, 3); const sp = DYN.find(l => !l.intensity); const n = V(h.n[0], h.n[1], h.n[2]);
+  const m = MARKS.length > 80 ? MARKS.shift() : new T.Mesh(new T.CircleGeometry(.05, 8), markM); m.position.copy(p).addScaledVector(n, .012); m.lookAt(p.clone().add(n)); m.userData.k = key(h.x, h.y, h.z); scene.add(m); MARKS.push(m); AU.ric && AU.ric(p) }
+const PUFF = []; const puffMat = new T.SpriteMaterial({ color: 0x7a0a0a, transparent: true, depthWrite: false, opacity: .8 });
+function puff(p, s) { let d = PUFF.find(d => d.l <= 0); if (!d) { if (PUFF.length > 30) return; d = { s: new T.Sprite(puffMat.clone()) }; d.s.material.map = flakeTex; scene.add(d.s); PUFF.push(d) } d.l = .45; d.s.position.copy(p); d.s.scale.setScalar(.3 * s); d.g = 1.6 * s; d.s.visible = true }
+function blood(p) { chip(p, 0x3a0606, 7, .35) }
 function hitmark(kill) { const h = $('hit'); h.className = 'hud' + (kill ? ' kill' : ''); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 140) }
+const WEAP = new Set(['gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
+function primary() { const it = P.sel >= 0 && P.inv[P.sel]; if (it && WEAP.has(it.def.b)) { if (!(it.cd > 0)) useItem() } else if (P.sel < 0) fire() }
 function reload() { if (P.rl > 0 || P.mag >= P.magMax || P.res <= 0) return; P.rl = 1.3; AU.reload() }
 function fire() {
-  if (P.cd > 0 || P.rl > 0) return; if (P.mag <= 0) { P.cd = .3; AU.click(); reload(); return } P.mag--; P.cd = P.over > 0 ? .16 : .22; const o = eye(), d = look().add(V(rnd(-.004, .004), rnd(-.004, .004), 0)).normalize();
+  if (P.cd > 0 || P.rl > 0) return; if (P.mag <= 0) { P.cd = .3; AU.click(); reload(); return } P.mag--; P.cd = P.over > 0 ? .16 : .22; const sp1 = .016 * (1 - .8 * P.adsK) + (P.v.lengthSq() > 4 ? .01 : 0); const o = eye(), d = look().add(V(rnd(-sp1, sp1), rnd(-sp1, sp1), rnd(-sp1, sp1))).normalize();
   recoil(.035); muzzleFlash(); AU.shot(null, false);
   const h = cast(o, d, 120), e = entHit(o, d, h ? h.t : 120), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : (h ? h.t : 120)));
   tracer(gun.localToWorld(V(0, .02, -.22)), end, P.over > 0 ? 0xffd23a : 0x9ff3ff);
-  if (e) damage(e, P.over > 0 ? 2 : 1); else if (h && !h.g) { if (P.over > 0) blast(end, 1.8); else blast(V(h.x + .5, h.y + .5, h.z + .5), .5) }
+  if (e) { e.dir = d; damage(e, P.over > 0 ? 2 : 1) } else if (h) { if (P.over > 0 && !h.g) blast(end, 1.6); else impact(end, h) }
   noise(P.p, 22);
 }
 let recoilK = 0; function recoil(k) { recoilK = Math.min(.12, recoilK + k); P.pitch = Math.min(1.5, P.pitch + k * .25) }
@@ -984,12 +1008,13 @@ function place() { if (scrap < 1) { msg('No scrap. Shoot a wall to salvage some.
 
 // ---------------------------------------------------------------- item use
 let inscribe = null;
-function strip() { return [0, 1, 2, 3].map(i => { const it = P.inv[i]; if (!it) return `<div class="${i === P.sel ? 'on' : ''}"><small>${i + 1} · empty</small></div>`; const d = it.def; return `<div class="${i === P.sel ? 'on' : ''}"><small>${i + 1} · ${d.passive ? 'always on' : it.n ? '×' + it.n : 'F to use'}</small><em>${esc(d.name)}</em></div>` }).join('') }
+function strip() { return `<div class="${P.sel < 0 ? 'on' : ''}"><small>1</small><em>Sidearm</em></div>` + [0, 1, 2, 3].map(i => { const it = P.inv[i]; if (!it) return `<div><small>${i + 2} · empty</small></div>`; const d = it.def; return `<div class="${i === P.sel ? 'on' : ''}"><small>${i + 2} · ${d.passive ? 'always on' : WEAP.has(d.b) ? (it.n ? it.n + ' left' : 'click') : it.n ? '×' + it.n + ' · F' : 'F to use'}</small><em>${esc(d.name)}</em></div>` }).join('') }
 function showStrip() { const s = $('strip'); s.innerHTML = strip(); s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => s.style.opacity = 0, 2200) }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 function placePoint(maxd) { const h = cast(eye(), look(), maxd || 6); return h ? V(h.x + h.n[0] + .5, h.y + h.n[1], h.z + h.n[2] + .5) : P.p.clone().add(V(-Math.sin(P.yaw) * 2, 0, -Math.cos(P.yaw) * 2)) }
 function propAt(p, it, size) { const a = it.def.asset; const ph = phFor(it); if (!ph && (!a || !a.parts || !a.parts.length)) return null; const g = ph ? (size ? fitTo(ph, size) : ph) : fitTo(buildAsset(a), size || Math.min(3, Math.max(.4, a.size || 1))); g.position.copy(p); scene.add(g); return g }
 function useItem() {
+  if (P.sel < 0) { if (P.inv.length) msg('Pick an item with 2–5'); return }
   const it = P.inv[P.sel]; if (!it) { msg('Empty slot. Earn words at Chalk Shrines.'); AU.ui(false); return } const D0 = it.def;
   if (D0.passive) { msg(`${D0.name} is always on.`); return } if (it.cd > 0) return;
   const o = eye(), d = look(); let used = true;
@@ -997,8 +1022,10 @@ function useItem() {
     case 'melee': { swing(); let any = false; ZED.forEach(z => { if (z.dead) return; const c = z.G.position.clone().add(V(0, 1.1, 0)); if (c.distanceTo(o) < 3 && c.clone().sub(o).normalize().dot(d) > .5) { any = true; damage({ e: z, k: 'z', head: 0 }, (D0.dmg || 2) * 1.5); z.G.position.add(V(d.x, 0, d.z).multiplyScalar(.8)) } }); drones.concat(rivals).forEach(e => { if (e.dead) return; const c = (e.g || e.G).position.clone().add(V(0, e.G ? 1 : 0, 0)); if (c.distanceTo(o) < 3.4 && c.clone().sub(o).normalize().dot(d) > .55) { any = true; e.hp -= D0.dmg || 2; hitmark(e.hp <= 0); if (e.vel) e.vel.add(d.clone().multiplyScalar(14)); if (e.hp <= 0) (e.vel ? killDrone : killRival)(e) } });
       if (!any) { const h = cast(o, d, 3); if (h && !h.g) { blast(V(h.x + .5, h.y + .5, h.z + .5), D0.r || .7); AU.noise && AU.ctx && AU.noise(AU.out, AU.ctx.currentTime, .2, 1200, 200, 1, .5) } } break }
     case 'smash': { swing(); const h = cast(o, d, 4.2); if (h && !h.g) { blast(V(h.x + .5, h.y + .5, h.z + .5), 2); noise(P.p, 30); shake(.3); AU.boom(.25) } else used = false; break }
-    case 'gun': { const hh = cast(o, d, D0.range), e = entHit(o, d, hh ? hh.t : D0.range), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range)); tracer(o.clone().add(V(-.2, -.2, 0)), end, 0xffe0a0); AU.shot(null, D0.heavy); recoil(D0.heavy ? .08 : .04); muzzleFlash();
-      if (e) damage(e, D0.dmg); else if (hh && !hh.g) blast(V(hh.x + .5, hh.y + .5, hh.z + .5), D0.heavy ? 1.2 : .5); noise(P.p, 30); break }
+    case 'gun': { AU.shot(null, D0.heavy || D0.pellets); recoil(D0.pellets ? .1 : D0.heavy ? .08 : .04); muzzleFlash(); const sp0 = (D0.pellets ? .06 : .015) * (1 - .75 * P.adsK);
+      for (let pi = 0; pi < (D0.pellets || 1); pi++) { const dd = d.clone().add(V(rnd(-sp0, sp0), rnd(-sp0, sp0), rnd(-sp0, sp0))).normalize(); const hh = cast(o, dd, D0.range), e = entHit(o, dd, hh ? hh.t : D0.range), end = o.clone().add(dd.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range)); tracer(o.clone().add(V(.15, -.15, 0)), end, 0xffe0a0); if (e) { e.dir = dd; damage(e, D0.dmg) } else if (hh) impact(end, hh) } noise(P.p, 30); break }
+    case 'gunOld': { const hh = cast(o, d, D0.range), e = entHit(o, d, hh ? hh.t : D0.range), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range));
+      if (e) damage(e, D0.dmg); else if (hh) { if (D0.heavy && !hh.g) blast(V(hh.x + .5, hh.y + .5, hh.z + .5), 1.2); else impact(o.clone().add(d.clone().multiplyScalar(hh.t)), hh) } noise(P.p, 30); break }
     case 'rocket': shoot(o.add(d.clone().multiplyScalar(.8)), d, 45, 0xffb060, 0, 'p', { rocket: 1, l: 4 }); AU.boom(.25); recoil(.1); shake(.2); break;
     case 'flare': shoot(o.add(d.clone().multiplyScalar(.6)), d, 34, 0xff7a2a, 4, 'p', { grav: 9, flare: 1 }); AU.shot(null, false); break;
     case 'charge': shoot(o.add(d.clone().multiplyScalar(.6)), d.clone().add(V(0, .25, 0)).normalize(), 16, 0xff2a3d, 0, 'p', { grav: 14, charge: 1, l: 8 }); msg('Charge out. Two seconds.'); break;
@@ -1021,7 +1048,7 @@ function useItem() {
     case 'throw': { const p = placePoint(8); propAt(p, it); noise(p, 25); msg('It clatters. Drones turn toward the sound.'); break }
     default: used = false;
   }
-  if (!used) return; if (D0.cd) it.cd = D0.cd; if (it.n) { it.n--; if (it.n <= 0) { P.inv.splice(P.sel, 1); P.sel = Math.min(P.sel, Math.max(0, P.inv.length - 1)); msg(`${D0.name} used up.`); showHeld() } } showStrip();
+  if (!used) return; if (D0.cd) it.cd = D0.cd; if (it.n) { it.n--; if (it.n <= 0) { P.inv.splice(P.sel, 1); P.sel = P.inv.length ? Math.min(P.sel, P.inv.length - 1) : -1; msg(`${D0.name} used up.`); showHeld() } } showStrip();
 }
 let swingT = 0; function swing() { swingT = .25; AU.ctx && AU.noise(AU.out, AU.ctx.currentTime, .18, 2200, 400, 1.5, .25, 'bandpass') }
 function ring(p, c) { const m = new T.Mesh(new T.RingGeometry(.5, 1, 48), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(2), transparent: true, side: T.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y + .5, p.z); scene.add(m); let s = 1; const iv = setInterval(() => { s += 1.4; m.scale.setScalar(s); m.material.opacity = 1 - s / 22; if (s > 22) { clearInterval(iv); scene.remove(m) } }, 16) }
@@ -1048,10 +1075,10 @@ $('lexf').addEventListener('submit', e => {
   const bad = (t, near) => { $('lexmsg').textContent = t; $('lexmsg').style.color = 'var(--amber)'; AU.ui(false); const base = lexMode === 'free' ? STARTERS : ['railgun', 'jetpack', 'emp', 'grenade launcher', 'sledgehammer', 'medkit']; sugg([...new Set((near || []).concat(base))].slice(0, 6)) };
   if (r.err) return bad(r.err, r.near);
   if (lexMode === 'free' && (r.def.tier || 1) >= 3) return bad(`\u201c${w}\u201d = ${r.def.name}: too heavy for a first word. Earn it at a Chalk Shrine.`);
-  give(r); P.words.push(r.def.name); AU.chalk(); resume(); msg(r.def.name); showStrip(); setTimeout(showObjective, 900); if (G.wave === 0 && G.inter <= 0) G.inter = 6;
+  give(r); P.freeWord = false; P.words.push(r.def.name); AU.chalk(); resume(); msg(r.def.name); showStrip(); 
 });
-function give(r) { const d = r.def; if (d.passive === 'parka') P.parka = true; if (d.passive === 'armor') P.armor = true; if (d.passive === 'stealth') P.stealth = true; if (d.passive === 'ride') P.ride = true;
-  const ex = P.inv.find(i => i.id === r.id); if (ex && d.uses) { ex.n += d.uses } else if (!ex) { const it = { id: r.id, def: Object.assign({}, d, { asset: d.asset || r.asset }), n: d.uses || 0, cd: 0 }; if (P.inv.length >= 4) P.inv[P.sel] = it; else { P.inv.push(it); P.sel = P.inv.length - 1 } } showHeld() }
+function give(r) { const d = r.def; if (!d.cd && !d.passive) d.cd = { rocket: .9, charge: .8, flare: .6, lance: .8, emp: 1, smash: 1.2, melee: .5, gun: .25 }[d.b] || .35; if (d.b === 'gun' && /shotgun|blunderbuss/.test(r.word || '')) { d.pellets = 8; d.cd = Math.max(d.cd, .75); d.dmg = Math.max(1, d.dmg * .6); d.uses = 24 } if (d.passive === 'parka') P.parka = true; if (d.passive === 'armor') P.armor = true; if (d.passive === 'stealth') P.stealth = true; if (d.passive === 'ride') P.ride = true;
+  const ex = P.inv.find(i => i.id === r.id); if (ex && d.uses) { ex.n += d.uses } else if (!ex) { const it = { id: r.id, def: Object.assign({}, d, { asset: d.asset || r.asset }), n: d.uses || 0, cd: 0 }; if (P.inv.length >= 4) P.inv[Math.max(0, P.sel)] = it; else P.inv.push(it); P.sel = P.inv.indexOf(it) } showHeld() }
 
 // ---------------------------------------------------------------- HUD helpers
 let sayT = 0; function msg(t) { const e = $('say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => e.style.opacity = 0, 2600) }
@@ -1101,13 +1128,15 @@ function update(dt) {
   shakeA = Math.max(0, shakeA - dt * 1.8); const sh = shakeA * shakeA;
   cam.position.set(p.x + rnd(-1, 1) * sh * .08, p.y + 1.62 + (moving ? Math.sin(bob) * .045 : 0) + rnd(-1, 1) * sh * .08, p.z);
   recoilK = Math.max(0, recoilK - dt * .5);
-  VM.position.set(moving ? Math.cos(bob * .5) * .012 : 0, moving ? -Math.abs(Math.sin(bob * .5)) * .015 : Math.sin(tt * 1.5) * .003, recoilK * .6);
+  P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
+  gun.visible = P.sel < 0; $('cross').style.opacity = 1 - P.adsK;
+  const bw = 1 - .8 * P.adsK; VM.position.set((moving ? Math.cos(bob * .5) * .012 : 0) * bw - .24 * P.adsK, (moving ? -Math.abs(Math.sin(bob * .5)) * .015 : Math.sin(tt * 1.5) * .003) * bw + .07 * P.adsK, recoilK * .6);
   VM.position.y -= P.rl > 0 ? Math.sin(Math.min(1, (1.3 - P.rl) / 1.3) * Math.PI) * .12 : 0;
   VM.rotation.x = recoilK * 1.5 + (swingT > 0 ? -Math.sin((1 - swingT / .25) * Math.PI) * .9 : 0); swingT = Math.max(0, swingT - dt);
   if (held) held.rotation.z = swingT > 0 ? Math.sin((1 - swingT / .25) * Math.PI) * 1.2 : 0;
   // timers
   P.cd -= dt; P.over -= dt; P.soak -= dt; P.inv.forEach(i => { if (i.cd > 0) i.cd -= dt });
-  if (firing) fire();
+  if (firing) primary();
   if (P.rl > 0) { P.rl -= dt; if (P.rl <= 0) { const n = Math.min(P.magMax - P.mag, P.res); P.mag += n; P.res -= n } }
   P.dbl -= dt;
   // waves
@@ -1116,7 +1145,7 @@ function update(dt) {
     if (z.dead) { z.fall += dt; z.G.rotation.x = -Math.min(1.45, z.fall * 4.5); if (z.fall > 6) { pos.y -= dt * .4 } if (z.fall > 8) { scene.remove(z.G); z.gone = 1 } return }
     const to = P.p.clone().sub(pos); to.y = 0; const dist = to.length(); to.normalize();
     z.G.rotation.y = Math.atan2(to.x, to.z);
-    const mv = V(); if (z.stag > 0) z.stag -= dt; else if (dist > 1.1) mv.copy(to).multiplyScalar(z.spd * dt);
+    const mv = V(); if (z.stag > 0) z.stag -= dt; else if (dist > 1.1) mv.copy(to).multiplyScalar(z.spd * (dist < 3.5 ? 1.45 : 1) * dt);
     for (const o2 of ZED) { if (o2 === z || o2.dead) continue; const dx = pos.x - o2.G.position.x, dz = pos.z - o2.G.position.z, dd = dx * dx + dz * dz; if (dd < .55 && dd > 1e-4) { mv.x += dx / dd * .03; mv.z += dz / dd * .03 } }
     const nx = pos.x + mv.x, nz = pos.z + mv.z, bx = Math.floor(nx + to.x * .3), bz = Math.floor(nz + to.z * .3);
     const blocked = solid(bx, 0, bz) || solid(bx, 1, bz) || PCOL.has(key(bx, 0, bz)) || TREES.has(key(bx, 0, bz));
@@ -1125,7 +1154,7 @@ function update(dt) {
       if (!solid(sx, 0, sz) && !solid(sx, 1, sz)) { pos.x += side.x; pos.z += side.z }
       z.stuck += dt; if (z.stuck > 1.5) { z.stuck = 0; const bs = new Set(); for (let y = 0; y < 2; y++) { const c = remVox(bx, y, bz); if (c) { chip(V(bx + .5, y + .5, bz + .5), CHIPC[c.t] || 0x888888, 4); if (c.b >= 0) bs.add(c.b) } } settle(bs); AU.thud(pos) } }
     pos.y = 0;
-    z.ph += dt * z.spd * 3.2; const zb = z.b; if (zb.thigh_l) { zb.thigh_l.rotation.x = Math.sin(z.ph) * .45; zb.thigh_r.rotation.x = -Math.sin(z.ph) * .45; if (zb.calf_l) zb.calf_l.rotation.x = Math.max(0, -Math.sin(z.ph)) * .7; if (zb.calf_r) zb.calf_r.rotation.x = Math.max(0, Math.sin(z.ph)) * .7 } if (zb.spine_02) zb.spine_02.rotation.z = Math.sin(z.ph * .5) * .12;
+    z.ph += dt * z.spd * 3.2; const zb = z.b; if (zb.thigh_l) { zb.thigh_l.rotation.x = Math.sin(z.ph) * .45; zb.thigh_r.rotation.x = -Math.sin(z.ph) * .45; if (zb.calf_l) zb.calf_l.rotation.x = Math.max(0, -Math.sin(z.ph)) * .7; if (zb.calf_r) zb.calf_r.rotation.x = Math.max(0, Math.sin(z.ph)) * .7 } z.flinch = Math.max(0, z.flinch - dt); if (zb.spine_02) { zb.spine_02.rotation.z = Math.sin(z.ph * .5) * .14; zb.spine_02.rotation.x = .18 + z.flinch * 1.6 } if (zb.head) zb.head.rotation.z = Math.sin(z.ph * .5 + 1) * .2; if (z.runner && zb.upperarm_l) { zb.upperarm_l.rotation.x = -.6 + Math.sin(z.ph) * .9; zb.upperarm_r.rotation.x = -.6 - Math.sin(z.ph) * .9 }
     z.atk -= dt; if (dist < 1.35 && Math.abs(P.p.y - pos.y) < 1.6 && z.atk <= 0) { z.atk = z.brute ? 1.3 : .95; hurt(z.brute ? 28 : 12, z.brute ? 'The brute tore through you.' : 'The infected dragged you down.', pos); AU.punch(pos); if (zb.upperarm_r) zb.upperarm_r.rotation.x = -.4 }
     else if (zb.upperarm_r && z.atk < .6) zb.upperarm_r.rotation.x = -1.2;
     z.groan -= dt; if (z.groan <= 0) { z.groan = rnd(4, 9); if (dist < 30) AU.groan(pos, z.brute) } });
@@ -1190,8 +1219,9 @@ function update(dt) {
   let dAny = false; for (let i = 0; i < DN; i++) { const d = DEB[i]; if (d.l <= 0) continue; dAny = true; d.l -= dt;
     if (d.p.y > .48 || d.v.y > 0) { d.v.y -= 20 * dt; d.p.addScaledVector(d.v, dt); d.r.x += d.w.x * dt; d.r.y += d.w.y * dt; d.r.z += d.w.z * dt; if (d.p.y < .48) { d.p.y = .48; d.v.y *= -.2; d.v.x *= .5; d.v.z *= .5; d.w.multiplyScalar(.4); if (d.s > .9 && d.p.distanceTo(P.p.clone().add(V(0, .9, 0))) < 1 && d.v.y < -5) hurt(6, 'Crushed by falling brick.', d.p) } }
     M4.compose(d.p, tmpQ.setFromEuler(d.r), V(d.s, d.s, d.s).multiplyScalar(d.l < 1 ? d.l : 1)); debM.setMatrixAt(i, d.l > 0 ? M4 : ZERO) } if (dAny) debM.instanceMatrix.needsUpdate = true;
+  PUFF.forEach(d => { if (d.l <= 0) return; d.l -= dt; d.s.scale.addScalar(d.g * dt); d.s.position.y -= dt * .4; d.s.material.opacity = Math.max(0, d.l / .45) * .8; if (d.l <= 0) d.s.visible = false });
   DUST.forEach(d => { if (d.l <= 0) return; d.l -= dt; d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * .6); d.s.scale.addScalar(d.g * dt); const cd = d.s.position.distanceTo(cam.position); d.s.material.opacity = .26 * Math.min(1, d.l / d.L * 1.6) * clamp((cd - 2) / 6, 0, 1); if (d.l <= 0) d.s.visible = false });
-  let any = false; for (let i = 0; i < CH; i++) { const d = chipD[i]; if (d.l <= 0) continue; any = true; d.l -= dt; d.v.y -= 18 * dt; d.p.add(d.v.clone().multiplyScalar(dt)); if (d.p.y < .1) { d.p.y = .1; d.v.multiplyScalar(.4) } M4.makeTranslation(d.p.x, d.p.y, d.p.z); chips.setMatrixAt(i, d.l > 0 ? M4 : ZERO) } if (any) chips.instanceMatrix.needsUpdate = true;
+  let any = false; for (let i = 0; i < CH; i++) { const d = chipD[i]; if (d.l <= 0) continue; any = true; d.l -= dt; d.v.y -= 18 * dt; d.p.add(d.v.clone().multiplyScalar(dt)); if (d.p.y < .1) { d.p.y = .1; d.v.multiplyScalar(.4) } M4.makeScale(d.s, d.s, d.s).setPosition(d.p); chips.setMatrixAt(i, d.l > 0 ? M4 : ZERO) } if (any) chips.instanceMatrix.needsUpdate = true;
   SH.forEach(s => { if (s.taken) return; s.m.rotation.y += dt * 2; if (s.m.position.distanceTo(p.clone().add(V(0, 1, 0))) < 1.5) { s.taken = 1; scene.remove(s.m); P.shards++; flash('pick'); AU.ui(true); msg(`Shard ${P.shards}`) } });
   DYN.forEach(l => { if (l.life !== undefined) { l.life -= dt; l.intensity = l.life > 0 ? 2 + Math.random() * .4 : 0; if (l.life <= 0) l.life = undefined } });
   INT.forEach(s => { if (s.cd > 0) s.cd -= dt; if (s.spark) s.spark.visible = s.cd <= 0 && Math.random() < .5; if (s.rings) s.rings.forEach((r, i) => r.rotation.z += dt * (i ? -1 : 1) * (s.spent ? .2 : 1.2)) });
@@ -1213,8 +1243,9 @@ function update(dt) {
   $('hw').textContent = String(G.wave).padStart(2, '0'); $('hl').textContent = G.wave === 0 ? 'get ready' : G.inter > 0 ? 'cleared' : `${Math.max(0, G.left)} infected`;
   $('hp').textContent = P.pts; $('hd').textContent = P.dbl > 0 ? `×2 · ${Math.ceil(P.dbl)} s` : '';
   $('hh').textContent = Math.max(0, Math.round(P.hp)); $('hbar').style.width = Math.max(0, P.hp) + '%';
-  const it = P.inv[P.sel]; $('hm').textContent = P.rl > 0 ? '··' : P.mag; $('hr').textContent = P.res; $('hwn').textContent = P.rl > 0 ? 'Reloading' : P.mag === 0 ? 'Press R to reload' : 'Sidearm';
-  $('hs').textContent = G.signal && !G.extractOpen ? `Rescue in ${Math.ceil(G.sigT)} s` : G.extractOpen ? 'Rescue at the red flare' : '';
+  const it = P.sel >= 0 && P.inv[P.sel]; if (it) { $('hm').textContent = it.def.uses ? it.n : '∞'; $('hr').textContent = it.def.uses ? it.def.uses : '∞'; $('hwn').textContent = it.def.name } else { $('hm').textContent = P.rl > 0 ? '··' : P.mag; $('hr').textContent = P.res; $('hwn').textContent = P.rl > 0 ? 'Reloading' : P.mag === 0 ? 'Press R to reload' : 'Sidearm' }
+  $('hobj').textContent = G.extractOpen ? 'Get to the red flare' : G.signal ? `Rescue in ${Math.ceil(G.sigT)} s` : G.wave >= 5 ? 'Send the signal at the radio' : 'Survive · signal unlocks at wave 5';
+  $('hs').textContent = '';
   AU.listen(cam);
 }
 
@@ -1250,13 +1281,16 @@ async function boot() {
   await new Promise(r => setTimeout(r, 20));
   buildDistrict(dist); buildStreets(dist, TX); placeSigns(dist); setupWorld();
   await env;
+  if (PHM.sidearm) { const sp = PHM.sidearm.clone(true); sp.rotation.y = Math.PI / 2; const wrap = new T.Group(); wrap.add(sp); fitTo(wrap, .2); const bb = new T.Box3().setFromObject(wrap); wrap.position.set(-(bb.min.x + bb.max.x) / 2, .03 - (bb.min.y + bb.max.y) / 2, -.05 - (bb.min.z + bb.max.z) / 2);
+    gun.children.forEach(c => { if (c.isMesh) c.visible = false }); wrap.traverse(o => { if (o.isMesh) { o.renderOrder = 10; o.material.envMapIntensity = .15; o.material.color.multiplyScalar(.6) } }); gun.add(wrap) }
   await loadSkyline();
   envAll();
   prog('Ready.'); $('loadbar').style.width = '100%';
   state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
-$('go').onclick = () => { AU.init(); openLex('free') };
+$('go').onclick = () => { AU.init(); resume(); G.inter = 8; showHeld(); tips() };
+function tips() { const T0 = ['Left click · shoot', 'Hold right click · aim', 'R · reload', 'E at a glowing station · spend points', 'Your first shrine word is free']; T0.forEach((t, i) => setTimeout(() => msg(t), 600 + i * 3200)) }
 let objShown = false; function showObjective() { if (objShown) return; objShown = true; const e = $('obj'); e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity .8s'; e.style.opacity = 0 }, 6000) }
 boot();
-window.__g = { composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
+window.__g = { reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
