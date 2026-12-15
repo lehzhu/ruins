@@ -29,3 +29,5 @@
 | Asset | Source | License |
 |---|---|---|
 | `assets/station/old_mosaic_floor_*`, `dirty_tiles_*`, `painted_metal_shutter_*` | [Poly Haven](https://polyhaven.com) | CC0 |
+
+The main game ships Three.js r128 and its example scripts from [three@0.128.0](https://www.npmjs.com/package/three/v/0.128.0) under the [MIT license](js/vendor/three-r128/LICENSE). The included meshoptimizer decoder is copyright 2016–2020 Arseny Kapoulkine under the [MIT license](js/vendor/three-r128/LICENSE.meshoptimizer).
