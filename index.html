@@ -15,14 +15,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .hud{position:fixed;pointer-events:none}
 .fx{inset:0;opacity:0;background-size:100% 100%}
 #hurt{background:radial-gradient(ellipse at center,transparent 50%,rgba(200,0,20,.55))}
-#seen{background:radial-gradient(ellipse at center,transparent 62%,rgba(255,42,61,.35))}
+#spot{inset:0}#spot i{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px;border-radius:50%;border-top:5px solid #ffb347;opacity:0;filter:drop-shadow(0 0 6px #ffb347)}#spot i:after{content:"";position:absolute;left:50%;top:-16px;margin-left:-8px;border:8px solid transparent;border-bottom:10px solid #ffb347}
 #volt{background:radial-gradient(ellipse at center,transparent 58%,rgba(45,226,230,.45))}
 #glow{background:radial-gradient(ellipse at center,transparent 55%,rgba(255,150,60,.4))}
 #pick{background:radial-gradient(ellipse at center,transparent 50%,rgba(45,226,230,.6))}
 #blood.low{animation:beat 1s infinite}@keyframes beat{50%{filter:brightness(1.5)}}
 #dir{inset:0}#dir i{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;border-radius:50%;border-top:6px solid rgba(255,40,60,.85);opacity:0;transition:opacity .6s}
 #cross{left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px}
-#cross:before{content:'';position:absolute;left:22px;top:22px;width:4px;height:4px;border-radius:50%;background:rgba(238,243,255,.9);box-shadow:0 0 3px #000}
+#cross:before{content:'';position:absolute;left:21px;top:21px;width:6px;height:6px;border-radius:50%;background:#f4f7ff;box-shadow:0 0 0 1.5px rgba(0,0,0,.85)}
+#cross circle.trk{stroke:rgba(255,255,255,.18);stroke-dasharray:none;stroke-dashoffset:0;stroke-width:1.5}
 #cross circle{fill:none;stroke:var(--red);stroke-width:3;stroke-dasharray:113;stroke-dashoffset:113;transform:rotate(-90deg);transform-origin:center}
 #hit{left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .15s}
 #hit:before,#hit:after{content:'';position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#fff;transform:rotate(45deg)}#hit:after{transform:rotate(-45deg)}
@@ -47,6 +48,7 @@ button.alt{background:transparent;border-color:var(--line);color:var(--ink)}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .loop{display:flex;align-items:center;gap:6px;margin:14px 0;flex-wrap:wrap}
+@media(max-width:520px){.loop{display:grid;grid-template-columns:auto auto auto;justify-content:start}.loop i:nth-of-type(2){display:none}}
 .loop span{border:1px solid var(--cyan);color:var(--cyan);padding:4px 12px;font-weight:700}.loop span.r{border-color:var(--red);color:var(--red)}
 .loop i{width:22px;height:2px;background:var(--dim);position:relative}.loop i:after{content:'';position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--dim);border-right:0}
 .kb{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin:10px 0 4px}.grp{display:grid;justify-items:center;gap:4px}.grp .row{gap:4px}
@@ -60,7 +62,7 @@ button:disabled{opacity:.5;cursor:default}
 .set{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:12px;align-items:center;margin:10px 0}
 .set output{color:var(--dim);text-align:right}
 input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
-.seg{display:flex}.seg button{min-height:38px;padding:0 14px;background:transparent;border-color:var(--line);color:var(--dim);font-size:15px}.seg button[aria-pressed=true]{color:#fff;border-color:var(--red)}
+.seg{display:flex}.seg button{min-height:38px;padding:0 14px;background:transparent;border-color:var(--line);color:var(--dim);font-size:15px}.seg button[aria-pressed=true]{color:#fff;border-color:var(--red);background:rgba(255,42,61,.22)}
 #title{background:linear-gradient(90deg,rgba(3,4,10,.94) 0,rgba(3,4,10,.75) 34%,rgba(3,4,10,0) 62%),url(assets/art/cover-hooded-scavenger.webp) 70% center/cover no-repeat #04050b;justify-content:flex-start;padding-left:max(4vw,16px);backdrop-filter:none}
 #title .card{background:rgba(8,10,22,.55);border-color:rgba(36,48,90,.6);max-width:560px}
 @media(max-width:760px){#title{background-position:78% center;justify-content:center;padding-left:16px}#title .card{background:rgba(8,10,22,.82)}}
@@ -69,9 +71,9 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 </head>
 <body>
 <div id="view"></div>
-<div class="hud fx" id="frost"></div><div class="hud fx" id="blood"></div><div class="hud fx" id="hurt"></div><div class="hud fx" id="seen"></div><div class="hud fx" id="volt"></div><div class="hud fx" id="glow"></div><div class="hud fx" id="pick"></div>
-<div class="hud" id="dir"><i></i></div>
-<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><circle id="ring" cx="24" cy="24" r="18"/></svg></div>
+<div class="hud fx" id="frost"></div><div class="hud fx" id="blood"></div><div class="hud fx" id="hurt"></div><div class="hud fx" id="volt"></div><div class="hud fx" id="glow"></div><div class="hud fx" id="pick"></div>
+<div class="hud" id="dir"><i></i></div><div class="hud" id="spot"><i></i></div>
+<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><circle class="trk" id="trk" cx="24" cy="24" r="18" style="opacity:0"/><circle id="ring" cx="24" cy="24" r="18"/></svg></div>
 <div class="hud" id="hit"></div>
 <div class="hud" id="prompt"><k>E</k><span></span></div>
 <div class="hud" id="say"></div>
@@ -90,19 +92,22 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 </div>
 <div class="bar"><i id="loadbar"></i></div>
 <p class="note" id="loadt">Loading the city…</p>
+<p class="note" id="touchnote" hidden>Play on a computer with a keyboard and mouse.</p>
 <div class="row"><button id="go" type="button" disabled>Write your first word</button><button class="alt" id="opt1" type="button">Settings</button></div>
 </div></div>
 
 <div class="panel" id="lex"><div class="card">
-<h2 id="lext">Your first word</h2>
-<form id="lexf" autocomplete="off"><label for="lexw" style="position:absolute;left:-9999px">Word</label><input id="lexw" maxlength="30" placeholder="ladder, axe, parka…" enterkeyhint="go"><button type="submit">Write word</button></form>
+<h2><label for="lexw" id="lext">Your first word</label></h2>
+<form id="lexf" autocomplete="off"><input id="lexw" maxlength="30" placeholder="ladder, axe, parka…" enterkeyhint="go"><button type="submit">Write word</button></form>
 <p id="lexmsg"></p>
 <div id="sugg"></div>
 </div></div>
 
 <div class="panel" id="paused"><div class="card">
 <h2>Paused</h2>
-<div class="row"><button id="resume" type="button">Resume</button><button class="alt" id="opt2" type="button">Settings</button><button class="alt" id="restart" type="button">Restart run</button></div>
+<p class="note" id="carry"></p>
+<div class="row"><button id="resume" type="button">Resume</button><button class="alt" id="opt2" type="button">Settings</button></div>
+<div class="row" style="margin-top:28px;justify-content:flex-end"><button class="alt" id="restart" type="button" style="border-color:#5a2a30;color:#ff8a94">Restart run</button></div>
 </div></div>
 
 <div class="panel" id="settings"><div class="card">

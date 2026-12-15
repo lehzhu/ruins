@@ -9,6 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let seed = 1337; const srnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 // ---------------------------------------------------------------- settings
+const RMOT = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEF = { sens: 1, fov: 78, vol: .8, inv: 0, gfx: 'high' };
 let S = Object.assign({}, DEF); try { Object.assign(S, JSON.parse(localStorage.getItem('scrawl6-settings') || '{}')) } catch (e) {}
 const saveS = () => { try { localStorage.setItem('scrawl6-settings', JSON.stringify(S)) } catch (e) {} };
@@ -524,7 +525,9 @@ function lookup(raw) {
   const cands = [s, s.replace(/ies$/, 'y'), s.replace(/es$/, ''), s.replace(/s$/, '')];
   for (const c of cands) if (SYN[c]) { const id = SYN[c], a = LIB.get(c) || LIB.get(ITEMS[id].syn[0]); return { id, def: ITEMS[id], asset: a, word: c } }
   for (const c of cands) if (LIB.has(c)) { const a = LIB.get(c); if (!a.concrete) return { err: `“${raw}” is too abstract for the chalk. Try something you could hold.` }; if ((a.size || 0) > 8) return { err: `A whole ${c} is too big for the chalk.` }; return { id: 'asset:' + c, def: genDef(a), asset: a, word: c } }
-  const near = [...LIB.keys()].filter(k => LIB.get(k).concrete && k.startsWith(s.slice(0, 3))).slice(0, 4);
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length] };
+  const pool = [...LIB.keys()].filter(k => LIB.get(k).concrete && (LIB.get(k).size || 0) <= 8).concat(Object.keys(SYN));
+  const near = [...new Set(pool)].map(k => [k, lev(s, k)]).filter(x => x[1] <= Math.max(2, Math.floor(s.length / 3))).sort((a, b) => a[1] - b[1]).slice(0, 5).map(x => x[0]);
   return { err: `The chalk doesn’t know “${raw}”.`, near };
 }
 // generic behaviour from an asset's tags and stats
@@ -574,12 +577,14 @@ R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; 
 addEventListener('mouseup', e => { if (e.button === 0) firing = false });
 R.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function lock() { try { const r = R.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} }
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === R.domElement; if (!locked && state === 'play') pause() });
-function pause() { state = 'pause'; firing = false; show('paused') }
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === R.domElement; if (locked && wantPlay) { wantPlay = false; show(null); state = 'play' } else if (!locked && state === 'play') pause() });
+addEventListener('keydown', e => { if (e.code === 'Escape' && state === 'pause' && $('paused').classList.contains('on')) resume() });
+function pause() { state = 'pause'; firing = false; $('carry').textContent = `${P.shards} shard${P.shards === 1 ? '' : 's'} carried · ${scrap} scrap`; $('resume').textContent = 'Resume'; show('paused') }
 function show(id) { ['title', 'lex', 'paused', 'settings', 'end'].forEach(p => $(p).classList.toggle('on', p === id)); const f = $(id) && $(id).querySelector('button:not([disabled]),input'); if (f) setTimeout(() => f.focus(), 30) }
-function resume() { show(null); state = 'play'; lock() }
+let wantPlay = false;
+function resume() { wantPlay = true; lock(); setTimeout(() => { if (wantPlay && !locked) { $('resume').textContent = 'Click to resume'; if (state !== 'pause') { state = 'pause'; show('paused') } } }, 600) }
 $('resume').onclick = resume;
-$('restart').onclick = () => location.reload();
+$('restart').onclick = () => { const b = $('restart'); if (b.dataset.arm) { location.reload(); return } b.dataset.arm = 1; b.textContent = 'Restart? Click again'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'Restart run' }, 3000) };
 $('again').onclick = () => location.reload();
 let setBack = 'title';
 function openSettings(back) { setBack = back; show('settings'); syncSettings() }
@@ -730,16 +735,16 @@ function shrine(p) {
 function transformer(p) { const G = new T.Group(); G.position.copy(p); scene.add(G); const box = new T.Mesh(new T.BoxGeometry(1.3, 1.5, .9), new T.MeshStandardMaterial({ color: 0x3c5a48, roughness: .6, metalness: .5 })); box.position.y = .75; box.castShadow = true; G.add(box);
   const warn = new T.Mesh(new T.BoxGeometry(.4, .3, .02), new T.MeshBasicMaterial({ color: new T.Color(2.5, 2, .2), toneMapped: false })); warn.position.set(0, 1.1, .46); G.add(warn);
   const spark = new T.Sprite(new T.SpriteMaterial({ map: flakeTex, color: new T.Color(3, 3, 1.4), toneMapped: false, blending: T.AdditiveBlending, transparent: true })); spark.position.set(.4, 1.6, 0); spark.scale.setScalar(.5); G.add(spark);
-  const s = { p: p.clone(), cd: 0, r: 2.6, spark, label: () => s.cd > 0 ? '' : 'Grab live wire: Overcharge', act: () => { if (s.cd > 0) return; s.cd = 90; P.over = 30; msg('Overcharged. Every shot blows out blocks.'); AU.zap(p); noise(p, 45) } }; INT.push(s) }
+  const s = { p: p.clone(), cd: 0, r: 2.6, spark, label: () => s.cd > 0 ? '' : 'Grab the live wire (overcharge)', act: () => { if (s.cd > 0) return; s.cd = 90; P.over = 30; msg('Overcharged. Every shot blows out blocks.'); AU.zap(p); noise(p, 45) } }; INT.push(s) }
 function cooler(p) { const G = new T.Group(); G.position.copy(p); scene.add(G); const b = new T.Mesh(new T.BoxGeometry(1, 2, .8), new T.MeshStandardMaterial({ color: 0xd8dde6, roughness: .4, metalness: .3 })); b.position.y = 1; b.castShadow = true; G.add(b);
   const door = new T.Mesh(new T.BoxGeometry(.82, 1.6, .04), new T.MeshBasicMaterial({ color: new T.Color(1.2, 2.2, 2.4), toneMapped: false })); door.position.set(0, 1.05, .41); G.add(door);
   SPOTS.emitters.push({ p: p.clone().add(V(0, 1.5, 1)), c: 0xbfefff, i: 1, d: 6 });
-  const s = { p: p.clone(), used: 0, r: 2.4, label: () => s.used ? '' : 'Raid cooler: +50 health', act: () => { if (s.used) return; s.used = 1; door.material = door.material.clone(); door.material.color.setRGB(.1, .15, .18); P.hp = Math.min(100, P.hp + 50); msg('Painkillers, still cold. +50 health.'); noise(p, 35) } }; INT.push(s) }
+  const s = { p: p.clone(), used: 0, r: 2.4, label: () => s.used ? '' : 'Raid the cooler (+50 health)', act: () => { if (s.used) return; s.used = 1; door.material = door.material.clone(); door.material.color.setRGB(.1, .15, .18); P.hp = Math.min(100, P.hp + 50); msg('Painkillers, still cold. +50 health.'); noise(p, 35) } }; INT.push(s) }
 function vent(p) { const G = new T.Group(); G.position.copy(p); scene.add(G); const g = new T.Mesh(new T.CylinderGeometry(.6, .6, .05, 24), new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: .6, metalness: .8 })); g.position.y = .03; G.add(g);
   const glow = new T.Mesh(new T.CircleGeometry(.5, 24), new T.MeshBasicMaterial({ color: new T.Color(2.2, .7, .2), toneMapped: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .06; G.add(glow);
   for (let i = 0; i < 18; i++) { const s = new T.Sprite(steamM); s.position.set(p.x, rnd(0, 4), p.z); s.scale.setScalar(rnd(.8, 2)); scene.add(s); STEAM.push({ s, o: p, v: rnd(.6, 1.4) }) }
   heatSrc.push({ p: p.clone(), r: 3.4 }); SPOTS.emitters.push({ p: p.clone().add(V(0, .8, 0)), c: 0xff7a2a, i: 1.4, d: 7 });
-  const s = { p: p.clone(), cd: 0, r: 2.6, label: () => s.cd > 0 ? '' : 'Soak in steam: no cold 60s', act: () => { if (s.cd > 0) return; s.cd = 90; P.soak = 60; P.warm = 100; msg('Warm to the bone. No cold for 60 s.') } }; INT.push(s) }
+  const s = { p: p.clone(), cd: 0, r: 2.6, label: () => s.cd > 0 ? '' : 'Warm up in steam', act: () => { if (s.cd > 0) return; s.cd = 90; P.soak = 60; P.warm = 100; msg('Warm to the bone. No cold for 60 s.') } }; INT.push(s) }
 
 // derelict streetcars frozen on the real Queen St / Spadina tracks (generic livery, destructible voxels)
 function streetcars() {
@@ -853,10 +858,10 @@ function sugg(list) { $('sugg').innerHTML = list.map(w => `<button type="button"
 $('sugg').onclick = e => { const b = e.target.closest('button'); if (b) { $('lexw').value = b.dataset.w; $('lexf').requestSubmit() } };
 $('lexf').addEventListener('submit', e => {
   e.preventDefault(); const w = $('lexw').value.trim(); const r = lookup(w);
-  const bad = (t, near) => { $('lexmsg').textContent = t; $('lexmsg').style.color = 'var(--amber)'; AU.ui(false); if (near && near.length) sugg(near) };
+  const bad = (t, near) => { $('lexmsg').textContent = t; $('lexmsg').style.color = 'var(--amber)'; AU.ui(false); const base = lexMode === 'free' ? STARTERS : ['railgun', 'jetpack', 'emp', 'grenade launcher', 'sledgehammer', 'medkit']; sugg([...new Set((near || []).concat(base))].slice(0, 6)) };
   if (r.err) return bad(r.err, r.near);
-  if (lexMode === 'free' && (r.def.tier || 1) >= 3) return bad(`${r.def.name} is too heavy for a first word. Earn it at a Chalk Shrine.`);
-  give(r); P.words.push(r.def.name); AU.chalk(); resume(); msg(r.def.name); showStrip();
+  if (lexMode === 'free' && (r.def.tier || 1) >= 3) return bad(`\u201c${w}\u201d = ${r.def.name}: too heavy for a first word. Earn it at a Chalk Shrine.`);
+  give(r); P.words.push(r.def.name); AU.chalk(); resume(); msg(r.def.name); showStrip(); setTimeout(showObjective, 900);
 });
 function give(r) { const d = r.def; if (d.passive === 'parka') P.parka = true; if (d.passive === 'armor') P.armor = true; if (d.passive === 'stealth') P.stealth = true; if (d.passive === 'ride') P.ride = true;
   const ex = P.inv.find(i => i.id === r.id); if (ex && d.uses) { ex.n += d.uses } else if (!ex) { const it = { id: r.id, def: Object.assign({}, d, { asset: d.asset || r.asset }), n: d.uses || 0, cd: 0 }; if (P.inv.length >= 4) P.inv[P.sel] = it; else { P.inv.push(it); P.sel = P.inv.length - 1 } } showHeld() }
@@ -865,14 +870,14 @@ function give(r) { const d = r.def; if (d.passive === 'parka') P.parka = true; i
 let sayT = 0; function msg(t) { const e = $('say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => e.style.opacity = 0, 2600) }
 function fx(id, v) { const e = $(id), t = (+v).toFixed(2); if (e.style.opacity !== t) e.style.opacity = t }
 function flash(id, v) { $(id).style.opacity = v || 1 }
-function ringP(f) { $('ring').style.strokeDashoffset = (113 * (1 - Math.min(1, f))).toFixed(1) }
+function ringP(f) { $('ring').style.strokeDashoffset = (113 * (1 - Math.min(1, f))).toFixed(1); $('trk').style.opacity = f > 0 ? 1 : 0 }
 function edgeTex(kind) {
   const w = 480, h = 270, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), Dd = im.data;
   const N = 32, G = []; for (let i = 0; i < (N + 1) * (N + 1); i++) G.push(Math.random()); const sm = t => t * t * (3 - 2 * t);
   const vn = (x, y) => { x = (x % 1) * N; y = (y % 1) * N; const xi = x | 0, yi = y | 0, xf = sm(x - xi), yf = sm(y - yi), i = yi * (N + 1) + xi, a = G[i], b = G[i + 1], cc = G[i + N + 1], d = G[i + N + 2]; return a + (b - a) * xf + (cc - a) * yf + (a - b - cc + d) * xf * yf };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h, r = Math.hypot((u - .5) * 2, (v - .5) * 2); const n = vn(u, v) * .5 + vn(u * 2.3 + .1, v * 2.3 + .3) * .3 + vn(u * 5.1 + .7, v * 5.1 + .2) * .2; let A, Rr, Gc, Bb;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h, r = kind === 'frost' ? Math.hypot((u - .5) * 2, (v - .5) * 2) * (v > .5 ? 1.05 : .93) : Math.hypot((u - .5) * 2.15, (v - .5) * 1.55); const n = vn(u, v) * .5 + vn(u * 2.3 + .1, v * 2.3 + .3) * .3 + vn(u * 5.1 + .7, v * 5.1 + .2) * .2; let A, Rr, Gc, Bb;
     if (kind === 'frost') { const f = r - .9 + (n - .5) * .6; A = clamp(f * 2.6, 0, .9); const fine = vn(u * 9.7 + .3, v * 9.7 + .6); A = Math.min(1, A * (.75 + fine * .5)); Rr = 210 + fine * 45; Gc = 228 + fine * 27; Bb = 255 }
-    else { const dr = vn(u * 3.1 + .5, .37) * .6 + vn(u * 11.7 + .2, .61) * .4, dl = .08 + vn(u * 2.3 + .9, .2) * .22; const top = v < dl && dr > .62 ? (dl - v) / dl * (dr - .62) * 6 : 0; const f = r - .95 + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
+    else { const dr = vn(u * 3.1 + .5, .37) * .6 + vn(u * 11.7 + .2, .61) * .4, dl = .04 + vn(u * 2.3 + .9, .2) * .08; const top = v < dl && dr > .62 ? (dl - v) / dl * (dr - .62) * 6 : 0; const f = r - .95 + (n - .5) * .7 + top; A = clamp(f * 2.2, 0, .92); Rr = 55 + n * 80; Gc = n * 6; Bb = 6 + n * 8 }
     const k = (y * w + x) * 4; Dd[k] = Rr; Dd[k + 1] = Gc; Dd[k + 2] = Bb; Dd[k + 3] = A * 255 }
   g.putImageData(im, 0, 0);
   if (kind === 'frost') { g.strokeStyle = 'rgba(235,245,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 70; i++) { const side = i % 4; let x = side === 0 ? 0 : side === 1 ? w : Math.random() * w, y = side < 2 ? Math.random() * h : side === 2 ? 0 : h; let a = Math.atan2(h / 2 - y, w / 2 - x) + rnd(-.6, .6), L = rnd(20, 70); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; g.lineTo(x, y); a += rnd(-.5, .5) } g.stroke() } }
@@ -880,7 +885,7 @@ function edgeTex(kind) {
 }
 $('frost').style.backgroundImage = `url(${edgeTex('frost')})`; $('blood').style.backgroundImage = `url(${edgeTex('blood')})`;
 function interact() { const n = P.near; if (n && n.label()) n.act() }
-function die(why) { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {} $('endt').textContent = 'Lost in the snow'; $('endd').textContent = `${why} The ${P.shards} shard${P.shards === 1 ? '' : 's'} you carried are gone. Drones downed: ${P.kills}.`; show('end') }
+function die(why) { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {} $('endt').textContent = 'Lost in the snow'; $('endd').textContent = `${why} The ${P.shards} shard${P.shards === 1 ? '' : 's'} you carried are gone. Drones\u00a0downed:\u00a0${P.kills}.`; show('end') }
 function extract() { state = 'end'; try { document.exitPointerLock() } catch (e) {} let best = 0; try { best = +localStorage.getItem('scrawl6-best') || 0; if (P.shards > best) localStorage.setItem('scrawl6-best', P.shards) } catch (e) {}
   $('endt').textContent = 'Extracted'; $('endd').textContent = `Out with ${P.shards} signal shard${P.shards === 1 ? '' : 's'}${P.shards > best ? ' · new best' : best ? ` · best ${best}` : ''}. Drones downed: ${P.kills}. Words: ${P.words.join(', ')}.`; show('end') }
 
@@ -976,15 +981,16 @@ function update(dt) {
   SH.forEach(s => { if (s.taken) return; s.m.rotation.y += dt * 2; if (s.m.position.distanceTo(p.clone().add(V(0, 1, 0))) < 1.5) { s.taken = 1; scene.remove(s.m); P.shards++; flash('pick'); AU.ui(true); msg(`Shard ${P.shards}`) } });
   DYN.forEach(l => { if (l.life !== undefined) { l.life -= dt; l.intensity = l.life > 0 ? 2 + Math.random() * .4 : 0; if (l.life <= 0) l.life = undefined } });
   INT.forEach(s => { if (s.cd > 0) s.cd -= dt; if (s.spark) s.spark.visible = s.cd <= 0 && Math.random() < .5; if (s.rings) s.rings.forEach((r, i) => r.rotation.z += dt * (i ? -1 : 1) * (s.spent ? .2 : 1.2)) });
-  let near = null, nd = 9; INT.forEach(s => { const dd = s.p.distanceTo(p); if (dd < s.r && dd < nd) { nd = dd; near = s } }); P.near = near;
+  let near = null, nd = 9; const fw = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); INT.forEach(s => { const to = s.p.clone().sub(p); to.y = 0; const dd = to.length(); const facing = dd < 1.2 || to.normalize().dot(fw) > .82; if (dd < s.r && dd < nd && facing) { nd = dd; near = s } }); P.near = near;
   const pr = $('prompt'), lb = near && !inscribe ? near.label() : ''; if (lb) { pr.style.display = 'flex'; pr.lastChild.textContent = lb } else pr.style.display = 'none';
   if (inscribe) { const s = inscribe.s; if (s.p.distanceTo(p) > 6) { inscribe = null; msg('You left the shrine. The inscription breaks.'); ringP(0) } else { inscribe.t += dt; ringP(inscribe.t / 10); if (inscribe.t >= 10) { s.spent = 1; s.rm.color.setRGB(.15, .3, .3); inscribe = null; ringP(0); openLex('shrine') } } }
   if (p.distanceTo(EX) < 4) { if (!surged) { surged = true; msg('Flare lit. Hold for 8 seconds.'); for (let i = 0; i < 2; i++) { const d = makeDrone(V(EX.x + rnd(-30, 30), 26, EX.z - 30)); d.alert = 12; d.last.copy(P.p) } } exT += dt; ringP(exT / 8); if (exT >= 8) extract() } else if (exT > 0) { exT = 0; if (!inscribe) ringP(0) }
   // screen-edge status effects
   const seen = drones.some(d => !d.dead && d.see && d.see.pl);
-  fx('frost', clamp((65 - P.warm) / 55, 0, 1)); fx('blood', clamp((75 - P.hp) / 65, 0, 1) ** .8); $('blood').classList.toggle('low', P.hp < 30);
+  fx('frost', clamp((65 - P.warm) / 55, 0, 1)); fx('blood', clamp((75 - P.hp) / 65, 0, 1) ** .8); $('blood').classList.toggle('low', P.hp < 30 && !RMOT);
   fx('hurt', Math.max(0, +$('hurt').style.opacity - dt * 1.8)); fx('pick', Math.max(0, +$('pick').style.opacity - dt * 1.5));
-  fx('seen', seen ? .55 + Math.sin(tt * 8) * .25 : 0); fx('volt', P.over > 0 ? .35 + Math.random() * .35 : 0); fx('glow', nearHeat || P.soak > 0 ? .6 : 0);
+  const seer = drones.find(d => !d.dead && d.see && d.see.pl); const spEl = $('spot').firstChild; if (seer) { const d = seer.g.position.clone().sub(P.p), f2 = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); spEl.style.transform = `rotate(${Math.atan2(f2.x * d.z - f2.z * d.x, f2.x * d.x + f2.z * d.z)}rad)`; spEl.style.opacity = RMOT ? .9 : (.65 + Math.sin(tt * 6) * .3).toFixed(2); if (!P.wasSeen) AU.ui(false) } else spEl.style.opacity = 0; P.wasSeen = !!seer;
+  fx('volt', P.over > 0 ? (RMOT ? .45 : .4 + Math.sin(tt * 3) * .12) : 0); fx('glow', nearHeat || P.soak > 0 ? .6 : 0);
   if (AU.wind) AU.wind.gain.value = .1 + edge * .3;
   AU.listen(cam);
 }
@@ -1016,9 +1022,10 @@ async function boot() {
   await loadSkyline();
   envAll();
   prog('Ready.'); $('loadbar').style.width = '100%';
-  state = 'title'; $('go').disabled = false; $('go').focus();
+  state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
-$('go').onclick = () => { AU.init(); openLex('free'); setTimeout(() => { fx('obj', 1); $('obj').style.opacity = 1; setTimeout(() => $('obj').style.opacity = 0, 5000) }, 400) };
+$('go').onclick = () => { AU.init(); openLex('free') };
+let objShown = false; function showObjective() { if (objShown) return; objShown = true; $('obj').style.opacity = 1; setTimeout(() => $('obj').style.opacity = 0, 6000) }
 boot();
 window.__g = { P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
