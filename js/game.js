@@ -1008,7 +1008,7 @@ function frame(t) {
 // ---------------------------------------------------------------- boot
 async function boot() {
   resize(); applyGfx(); state = 'loading'; requestAnimationFrame(frame);
-  const env = new Promise(res => { LOAD.total++; new T.RGBELoader().setDataType(T.UnsignedByteType).load(AURL('assets/hdr/modern_buildings_night_1k.hdr'), h => { const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
+  const env = new Promise(res => { LOAD.total++; tl.load(AURL('assets/hdr/modern_buildings_night_1k_rgbe.png'), h => { h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   const distP = fetch('data/district.json').then(r => r.json());
   const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(AURL(`assets/people/scavenger-${k}.glb`), g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
