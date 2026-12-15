@@ -1,7 +1,13 @@
 # Scrawl: Ruins of the Six
 
-A word-summoning puzzle game set in post-apocalyptic Toronto. Type a noun (adjectives work too: *flaming*, *flying*, *frozen*, *giant*, *electric*) and it appears in the scene. Pip, a young scavenger with magic chalk, tries to use whatever you write to solve each landmark's problem, from Union Station to the CN Tower.
+Write a word. Get an item. Get out of frozen Toronto alive.
 
-**Play:** https://lehzhu.github.io/ruins/
+**Play:** https://lehzhu.github.io/ruins/ · [Design](DESIGN.md) · [Original 2D prototype](classic.html)
 
-Everything is in a single `index.html`: no build step, no dependencies. Open it in a browser to play locally.
+```mermaid
+flowchart LR
+  A[Write word] --> B[Loot] --> C{Shrine} --> B
+  B --> D[Extract]
+```
+
+Single `index.html`. Open it in a browser.
