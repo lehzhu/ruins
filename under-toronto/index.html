@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Under Toronto: Dundas</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui;color:#eee}#hud{position:fixed;left:12px;top:12px;font-size:14px;line-height:1.5;text-shadow:0 0 4px #000}#scan{color:#ff4a3d;font-weight:700}#msg{position:fixed;bottom:20%;width:100%;text-align:center;font-size:18px}#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;cursor:pointer;text-align:center}</style></head>
+<body><div id="hud"><div id="scan"></div><div id="slots"></div><div id="goal"></div></div><div id="msg"></div>
+<div id="start"><div><h2>UNDER TORONTO: DUNDAS</h2><p>Click to start. WASD to move, mouse to look, E to grab or use.</p><p>Grab 3 parts, fix the station panel, then reach the Queen gate.<br>Be in a cover room (green light) when CIVIC scans.</p></div></div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x050810,0.06);S.add(new THREE.HemisphereLight(0x223355,0x000000,0.25));
+const C=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,200);C.position.set(0,1.6,0);
+const ctl=new PointerLockControls(C,document.body);const st=document.getElementById('start');st.onclick=()=>ctl.lock();ctl.addEventListener('lock',()=>st.style.display='none');ctl.addEventListener('unlock',()=>{if(!over)st.style.display='flex'});
+// rooms: x,z,w,d,name,cover
+const rooms=[[0,0,14,10,'Concourse',0],[0,-11,6,12,'Fare line',1],[-12,-20,20,6,'Southbound platform',0],[12,-20,20,6,'Northbound platform',0],[16,0,18,4,'PATH to Eaton Centre',0],[28,0,8,8,'Eaton Centre cut',1],[0,-30,4,14,'Tunnel to Queen',0]];
+const wall=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:0.8}),floor=new THREE.MeshStandardMaterial({color:0x111114,roughness:0.2,metalness:0.6});
+const boxes=[];
+for(const [x,z,w,d,n,cov] of rooms){const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floor);f.rotation.x=-Math.PI/2;f.position.set(x,0,z);S.add(f);const c=f.clone();c.material=wall;c.rotation.x=Math.PI/2;c.position.y=4;S.add(c);boxes.push({x,z,w,d,n,cov});const L=new THREE.PointLight(cov?0x30ff80:0xff9040,cov?6:4,14);L.position.set(x,3.5,z);S.add(L);}
+function inRoom(p){return boxes.find(b=>Math.abs(p.x-b.x)<=b.w/2-0.3&&Math.abs(p.z-b.z)<=b.d/2-0.3)}
+const items=[];function item(x,z,kind,col){const m=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.4),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.6}));m.position.set(x,0.4,z);m.userData.kind=kind;S.add(m);items.push(m);}
+item(-18,-20,'part',0x40c0ff);item(18,-21,'part',0x40c0ff);item(30,2,'part',0x40c0ff);item(5,2,'panel',0xffd040);
+const gate=new THREE.Mesh(new THREE.BoxGeometry(4,4,0.3),new THREE.MeshStandardMaterial({color:0xff2020,emissive:0xff2020,emissiveIntensity:0.8,transparent:true,opacity:0.7}));gate.position.set(0,2,-26);S.add(gate);
+let parts=0,fixed=false,over=false,scanT=30;const keys={};onkeydown=e=>{keys[e.code]=1;if(e.code=='KeyE')use()};onkeyup=e=>keys[e.code]=0;
+const msg=t=>{const m=document.getElementById('msg');m.textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>m.textContent='',2500)};
+function use(){const p=C.position;for(const it of items){if(!it.visible||it.position.distanceTo(new THREE.Vector3(p.x,0.4,p.z))>1.6)continue;if(it.userData.kind=='part'){it.visible=false;parts++;msg('Part grabbed');}else if(it.userData.kind=='panel'){if(parts>=3){fixed=true;it.material.color.set(0x30ff80);gate.visible=false;msg('Station fixed. The Queen tunnel is open.');}else msg('The panel needs 3 parts');}}}
+function end(t){over=true;ctl.unlock();st.innerHTML='<div><h2>'+t+'</h2><p>Reload to play again.</p></div>';st.style.display='flex';}
+const clk=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),0.05);if(ctl.isLocked&&!over){const sp=4*dt,old=C.position.clone();if(keys.KeyW)ctl.moveForward(sp);if(keys.KeyS)ctl.moveForward(-sp);if(keys.KeyD)ctl.moveRight(sp);if(keys.KeyA)ctl.moveRight(-sp);const r=inRoom(C.position);if(!r||(gate.visible&&C.position.z<-25.5))C.position.copy(old);scanT-=dt;if(scanT<=0){const here=inRoom(C.position);if(here&&here.cov){msg('CIVIC scanned. You stayed hidden.');scanT=30;}else return end('CIVIC found you');}if(fixed&&C.position.z<-34)end('You reached Queen');}
+const here=inRoom(C.position);document.getElementById('scan').textContent='CIVIC scan in '+Math.ceil(scanT)+'s';document.getElementById('slots').textContent='Parts: '+'\u25A0'.repeat(parts)+'\u25A1'.repeat(3-parts);document.getElementById('goal').textContent=(here?here.n:'')+(here&&here.cov?' (cover)':'');items.forEach(i=>i.rotation.y+=dt);R.render(S,C);})();
+onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
+</script></body></html>
