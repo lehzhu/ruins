@@ -190,6 +190,12 @@ function furnish() {
         else { if (r < .14) add('bed', x + .5, fy, z + .5, rot); else if (r < .32) { add('table', x + .5, fy, z + .5, rot); add('chair', x + .5 + Math.cos(rot) * .7, fy, z + .5 + Math.sin(rot) * .7, rot + Math.PI); if (srnd() < .5) add('bottle', x + .5, fy + .78, z + .5, rot) } else if (r < .45) { add('desk', x + .5, fy, z + .5, rot); add('computer', x + .5, fy + .76, z + .5, rot) } else if (r < .55 && wall) add('shelf', x + .5, fy, z + .5, rot); else if (r < .65) add('television', x + .5, fy, z + .5, rot); else if (r < .75) add('lamp', x + .5, fy, z + .5, rot); else if (r < .85) add('bag', x + .5, fy, z + .5, rot); else add('chair', x + .5, fy, z + .5, rot) } } }) });
   const one = V(1, 1, 1), q = new T.Quaternion(), M2 = new T.Matrix4(), M3 = new T.Matrix4();
   for (const w in T0) { const list = place[w]; if (!list.length) continue; const a = T0[w];
+    const ph = PHW[w] && PHM[PHW[w]];
+    if (ph) { ph.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(ph); const lift = -bb.min.y;
+      ph.traverse(o => { if (!o.isMesh) return; const im = new T.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+        list.forEach(([x, y, z, rot], i) => { q.setFromAxisAngle(V(0, 1, 0), rot); M2.compose(V(x, y + lift, z), q, one); M3.multiplyMatrices(M2, o.matrixWorld); im.setMatrixAt(i, M3) });
+        scene.add(im); list.forEach(([x, y, z], i) => PROPS.push({ p: V(x, y + .4, z), im, i })) });
+      continue }
     const tmp = buildAsset(a), bb = new T.Box3().setFromObject(tmp), sz = bb.getSize(V(0, 0, 0)), m = Math.max(sz.x, sz.y, sz.z) || 1;
     const sc = Math.min(1, Math.max(.15, a.size || 1) / m) * (w === 'bed' ? 1 : 1), lift = -bb.min.y * sc;
     tmp.children.forEach(part => { part.updateMatrix(); const im = new T.InstancedMesh(part.geometry, part.material, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
@@ -667,7 +673,7 @@ function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; composer.
 
 const look = () => V(0, 0, -1).applyQuaternion(cam.quaternion);
 const eye = () => P.p.clone().add(V(0, 1.62, 0));
-function hitAt(px, py, pz) { const r = .3; for (let x = Math.floor(px - r); x <= Math.floor(px + r); x++) for (let y = Math.floor(py); y <= Math.floor(py + 1.7); y++) for (let z = Math.floor(pz - r); z <= Math.floor(pz + r); z++) if (solid(x, y, z) || (y < 3 && TREES.has(key(x, 0, z)))) return true; return false }
+function hitAt(px, py, pz) { const r = .3; for (let x = Math.floor(px - r); x <= Math.floor(px + r); x++) for (let y = Math.floor(py); y <= Math.floor(py + 1.7); y++) for (let z = Math.floor(pz - r); z <= Math.floor(pz + r); z++) if (solid(x, y, z) || (y < 3 && TREES.has(key(x, 0, z))) || (y < 1 && PCOL.has(key(x, 0, z)))) return true; return false }
 
 // viewmodel: gloved hand + compact sidearm
 const VM = new T.Group(); cam.add(VM);
@@ -688,7 +694,7 @@ function showHeld() {
   if (held) { VM.remove(held); held = null }
   const it = P.inv[P.sel]; if (!it || it.def.passive) return;
   const a = it.def.asset || (LIB.get(it.def.syn ? it.def.syn[0] : '') || null);
-  held = new T.Group(); const mdl = a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888'));
+  held = new T.Group(); const mdl = phFor(it) || (a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888')));
   held.add(fitTo(mdl, it.def.b === 'gun' || it.def.b === 'melee' ? .55 : .3)); held.position.set(-.26, -.3, -.55); held.rotation.set(.1, .5, 0);
   held.traverse(o => { if (o.isMesh) o.renderOrder = 10 }); VM.add(held);
 }
@@ -725,6 +731,11 @@ function human(coat) {
   return { G, legs, arms };
 }
 const PEOPLE = [];
+// CC0 Poly Haven scans: word -> model file
+const PHW = { table: 'WoodenTable_01', chair: 'WoodenChair_01', bed: 'old_bed_frame', desk: 'metal_office_desk', shelf: 'wooden_bookshelf_worn', bookshelf: 'wooden_bookshelf_worn', box: 'cardboard_box_01', television: 'Television_01', tv: 'Television_01', lamp: 'desk_lamp_arm_01', bag: 'trashbag', trash: 'trashbag', garbage: 'trashbag', basket: 'plastic_crate_01', bottle: 'plastic_bottle_gallon', hydrant: 'fire_hydrant', 'fire hydrant': 'fire_hydrant', can: 'metal_trash_can', bin: 'metal_trash_can', tire: 'old_tyre', tyre: 'old_tyre', crate: 'wooden_crate_01', barrel: 'barrel_03', propane: 'propane_tank', sledgehammer: 'sledgehammer_01', hammer: 'sledgehammer_01', axe: 'wooden_axe', ladder: 'wooden_ladder', flashlight: 'signal_flashlight', torch: 'signal_flashlight', lantern: 'Lantern_01', emp: 'Lantern_01', medkit: 'medical_box', 'first aid kit': 'medical_box', medicine: 'medical_box', jerrycan: 'metal_jerrycan', fuel: 'metal_jerrycan', gasoline: 'metal_jerrycan', ammo: 'ammo_box', ammunition: 'ammo_box', 'gas mask': 'old_gas_mask', mask: 'old_gas_mask', generator: 'portable_generator', wrench: 'pipe_wrench', bucket: 'wooden_bucket_01', binoculars: 'binoculars', radio: 'boombox', boombox: 'boombox', stereo: 'boombox' };
+const PHM = {};
+function phModel(word) { const id = PHW[word]; return id && PHM[id] ? PHM[id].clone(true) : null }
+function phFor(it) { const d = it.def; const ws = [it.id.replace(/^asset:/, ''), d.asset && d.asset.word, ...(d.syn || [])].filter(Boolean); for (const w of ws) { const m = phModel(w); if (m) return m } return null }
 function personModel() {
   if (!PEOPLE.length) return null;
   const src = pick(PEOPLE), m = T.SkeletonUtils.clone(src), bones = {}; m.position.y = src.userData.lift || 0;
@@ -753,6 +764,18 @@ function makeCoon(p) {
 }
 
 // ---------------------------------------------------------------- world spots
+const PCOL = new Set();
+function streetProps() {
+  const kinds = ['fire_hydrant', 'metal_trash_can', 'utility_box_01', 'old_tyre', 'wooden_crate_01', 'barrel_03', 'propane_tank', 'cement_bag', 'trashbag'].filter(k => PHM[k]);
+  if (!kinds.length) return; const place = {}; kinds.forEach(k => place[k] = []);
+  SPOTS.lamps.forEach((l, i) => { if (srnd() < .55) return; const k = kinds[Math.floor(srnd() * kinds.length)]; const off = (srnd() - .5) * 6, along = V(-l.nz, 0, l.nx);
+    const x = l.x + along.x * off + l.nx * .4, z = l.z + along.z * off + l.nz * .4; if (solid(Math.floor(x), 0, Math.floor(z))) return; place[k].push([x, z, srnd() * 6.28]); if (k !== 'trashbag' && k !== 'cement_bag') PCOL.add(key(Math.floor(x), 0, Math.floor(z))) });
+  const one = V(1, 1, 1), q = new T.Quaternion(), M2 = new T.Matrix4(), M3 = new T.Matrix4();
+  kinds.forEach(k => { const list = place[k]; if (!list.length) return; const ph = PHM[k]; ph.updateMatrixWorld(true); const lift = -new T.Box3().setFromObject(ph).min.y + .14;
+    ph.traverse(o => { if (!o.isMesh) return; const im = new T.InstancedMesh(o.geometry, o.material, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+      list.forEach(([x, z, r], i) => { q.setFromAxisAngle(V(0, 1, 0), r); M2.compose(V(x, lift, z), q, one); M3.multiplyMatrices(M2, o.matrixWorld); im.setMatrixAt(i, M3) }); scene.add(im);
+      list.forEach(([x, z], i) => PROPS.push({ p: V(x, .5, z), im, i })) }) });
+}
 function freeCell(x, z, r) { for (let k = 0; k < 400; k++) { const a = k * 2.399, d = Math.sqrt(k) * (r || 1.2); const px = Math.floor(x + Math.cos(a) * d), pz = Math.floor(z + Math.sin(a) * d); if (Math.hypot(px, pz) < RMAX - 4 && !solid(px, 0, pz) && !solid(px, 1, pz) && !solid(px, 2, pz) && !TREES.has(key(px, 0, pz))) return V(px + .5, 0, pz + .5) } return V(x, 0, z) }
 let EXB = null, EX = V(0, 0, 140), SPAWN = V(-130, 0, 0);
 function roadPoint(name, far) { const r = D.data.roads.filter(r => r.n === name).flatMap(r => r.pts).filter(p => Math.hypot(p[0], p[1]) < RMAX - 12); if (!r.length) return null; r.sort((a, b) => far(b) - far(a)); return r[0] }
@@ -774,6 +797,7 @@ function setupWorld() {
   { const [x, z] = dk([...tallest.inside][Math.floor(tallest.inside.size / 2)]); shrine(V(x + .5, tallest.H, z + .5)) }
   { const big = B.slice().sort((a, b) => b.area - a.area)[0]; const [x, z] = dk([...big.inside][Math.floor(big.inside.size / 3)]); shrine(V(x + .5, 0, z + .5)) }
   streetcars();
+  streetProps();
   transformer(freeCell(-60, 8, 1)); transformer(freeCell(70, -10, 1));
   vent(freeCell(SPAWN.x + 14, SPAWN.z + 3, 1)); vent(freeCell(40, 2, 1)); vent(freeCell(2, 60, 1)); vent(freeCell(-2, -70, 1));
   cooler(freeCell(-90, 12, 1)); cooler(freeCell(95, -12, 1));
@@ -868,7 +892,7 @@ function strip() { return [0, 1, 2, 3].map(i => { const it = P.inv[i]; if (!it) 
 function showStrip() { const s = $('strip'); s.innerHTML = strip(); s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => s.style.opacity = 0, 2200) }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 function placePoint(maxd) { const h = cast(eye(), look(), maxd || 6); return h ? V(h.x + h.n[0] + .5, h.y + h.n[1], h.z + h.n[2] + .5) : P.p.clone().add(V(-Math.sin(P.yaw) * 2, 0, -Math.cos(P.yaw) * 2)) }
-function propAt(p, it, size) { const a = it.def.asset; if (!a || !a.parts || !a.parts.length) return null; const g = fitTo(buildAsset(a), size || Math.min(3, Math.max(.4, a.size || 1))); g.position.copy(p); scene.add(g); return g }
+function propAt(p, it, size) { const a = it.def.asset; const ph = phFor(it); if (!ph && (!a || !a.parts || !a.parts.length)) return null; const g = ph ? (size ? fitTo(ph, size) : ph) : fitTo(buildAsset(a), size || Math.min(3, Math.max(.4, a.size || 1))); g.position.copy(p); scene.add(g); return g }
 function useItem() {
   const it = P.inv[P.sel]; if (!it) { msg('Empty slot. Earn words at Chalk Shrines.'); AU.ui(false); return } const D0 = it.def;
   if (D0.passive) { msg(`${D0.name} is always on.`); return } if (it.cd > 0) return;
@@ -1085,9 +1109,12 @@ async function boot() {
   const env = new Promise(res => { LOAD.total++; tl.load(AURL('assets/hdr/modern_buildings_night_1k_rgbe.png'), h => { h.encoding = T.RGBEEncoding; h.minFilter = h.magFilter = T.NearestFilter; h.generateMipmaps = false; h.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(R); ENVT = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) });
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   const distP = fetch('data/district.json').then(r => r.json());
+  const phIds = [...new Set(Object.values(PHW))];
+  const phP = Promise.all(phIds.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props/${id}.glb`), g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); PHM[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(AURL(`assets/people/scavenger-${k}.glb`), g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const libP = Promise.all(['nouns-01', 'nouns-02', 'nouns-03', 'nouns-04', 'nouns-05', 'nouns-06', 'nouns-07', 'nouns-08', 'nouns-09', 'nouns-10', 'weapons'].map(f => fetch(`data/assets/${f}.json`).then(r => r.json()).catch(() => [])));
-  const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP]);
+  await MeshoptDecoder.ready;
+  const [tx, dist, lib] = await Promise.all([TXP, distP, libP, pplP, phP]);
   const TX = { brick: tx[0], conc: tx[1], snow: tx[2], asph: tx[3], metal: tx[4] };
   lib.flat().forEach(a => { if (a && a.word && !LIB.has(a.word)) LIB.set(a.word, a) });
   MATS = [triMat(TX.brick, { scale: .55, snow: 1 }), triMat(TX.conc, { scale: .45, snow: 1, nstr: .8 }), glassMat(), triMat(TX.snow, { scale: .4, snow: 0, rough: .9, nstr: .5 }), triMat(TX.metal, { scale: .5, snow: .8, metal: 1, rough: 1 })];
