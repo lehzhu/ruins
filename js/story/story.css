@@ -87,6 +87,7 @@ strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spac
 #boss:before{content:'';position:absolute;right:100%;top:-1em;background-size:contain;width:5em;height:5em}
 #boss.wrap:before{background-image:url(../../assets/story/shawarma_wrap_zombie_1024_256.png)}
 #boss.bowl:before{background-image:url(../../assets/story/bowl_zombie_1024_256.png)}
+#boss.toronto:before{background-image:url(../../assets/story/toronto_man.png)}
 
 #belt,#effect{font-size:.63em;margin-top:.5em}
 #belt{color:#ffcf85}

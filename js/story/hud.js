@@ -65,12 +65,15 @@ export function hud(s,me,p,fx,heading) {
   $('boss').hidden=!boss;
   if (boss) {
     const wrap=boss.kind==='wrap';
-    $('boss').querySelector('span').textContent=wrap?(boss.windup?'Incoming rush':'Giant wrap'):'Giant bowl';
+    const toronto=boss.kind==='toronto';
+    $('boss').querySelector('span').textContent=toronto ?
+      (s.enemies.some(e=>e.hype>0)?'Last train / crowd rush':'The Toronto Man') :
+      wrap?(boss.windup?'Incoming rush':'Giant wrap'):'Giant bowl';
     $('boss').querySelector('meter').value=boss.hp/boss.maxHp;
     $('boss').className=boss.kind;
   }
   const transfer=[3,5,8].includes(s.wave);
-  label('caption',pause?((transfer?story[s.map]+'  /  ':'')+'Round '+(s.wave+1)+' in '+Math.ceil(s.breakTime)+'s'):t<4?story[0]:'');
+  label('caption',pause?((transfer?story[s.map]+'  /  ':'')+'Round '+(s.wave+1)+' in '+Math.ceil(s.breakTime)+'s'):t<4 && s.wave===1?story[0]:'');
   label('prompt',p.reload?'Reloading':nearbyStation(p,s.map)?'[X] Supplies':
     !frenzy && !sword && !p.ammo?(p.reserve?'[R] Reload':'Empty   /   [V] Melee'):!p.battery?'Battery empty':'');
   $('damage').style.opacity=fx.hurt;

@@ -218,6 +218,24 @@ test('Charging wrap telegraphs, resists knockdown and hits once for 30. Bowl add
   }
 });
 
+test('Union boss rallies nearby regulars temporarily, without changing their base speed', () => {
+  const {state,step}=createGame([0],()=>.5);
+  state.wave=7;
+  state.remaining=state.enemies.length=0;
+  step(15+dt);
+  const boss=state.enemies[0];
+  assert.deepEqual([state.map,state.wave,boss.kind,boss.boss],[2,8,'toronto',true]);
+  step(1.2);
+  const other=state.enemies[1], speed=other.speed;
+  Object.assign(other,{x:boss.x+2,z:boss.z,y:boss.y});
+  boss.special=dt;
+  step(dt);
+  assert.ok(other.hype>2.9);
+  step(3);
+  assert.equal(other.hype,0);
+  assert.equal(other.speed,speed);
+});
+
 test('All spawns connect to home and both stations on every map', () => {
   for (const map of maps) {
     const nav = navigatorFor(map);
@@ -244,6 +262,7 @@ test('Play all ten rounds through normal spawning, scoring and shop actions', ()
   let seed = 200;
   const { state, step } = createGame([0], () => (seed = seed * 16807 % 2147483647) / 2147483647);
   const p = state.players[0], visits = [], bosses = [];
+  const firstSeen = new Map();
   let floor;
   const distance = e => Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z);
   let map = -1;
@@ -258,6 +277,7 @@ test('Play all ten rounds through normal spawning, scoring and shop actions', ()
       visits.push(map);
       if (state.enemies[0].boss) bosses.push(state.wave);
     }
+    for (const e of state.enemies) if (!firstSeen.has(e.kind)) firstSeen.set(e.kind,state.wave);
     const input = {};
     if (p.hp < 61) input.buy = 'heal';
     else if (p.reserve < 30) input.buy = 'ammo';
@@ -270,7 +290,8 @@ test('Play all ten rounds through normal spawning, scoring and shop actions', ()
   }
   assert.equal(state.phase, 'won');
   assert.deepEqual(visits, [0,0,0,1,1,2,2,2,3,3]);
-  assert.deepEqual(bosses, [5, 10]);
+  assert.deepEqual(bosses, [5, 8, 10]);
+  assert.deepEqual(Object.fromEntries(firstSeen),{wrap:1,bowl:1,falafel:2,stack:4,toronto:8});
   assert.ok(p.kills >= 152);
   assert.equal(p.level, 3);
   assert.equal(state.remaining, 0);

@@ -14,6 +14,18 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const dec = (n, dt) => n - dt < 1e-8 ? 0 : n - dt;
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0;
 
+const bosses = {
+  5: {kind:'wrap', hp:35, interval:7},
+  8: {kind:'toronto', hp:45, interval:8},
+  10: {kind:'bowl', hp:65, interval:10}
+};
+
+function regular(wave,id) {
+  if (wave>=2 && id%4===3) return 'falafel';
+  if (wave>=4 && id%4===0) return 'stack';
+  return id%2 ? 'wrap' : 'bowl';
+}
+
 export function nearbyStation(p, mapIndex) {
   const map = maps[mapIndex];
   return map.stations.find(s => distance(s, p) <= 2.6 && clear(map.floor, p, s));
@@ -208,7 +220,7 @@ function approach(enemy, toward, floor, dt, enemies) {
   const dx = toward.x - enemy.x, dz = toward.z - enemy.z, len = Math.hypot(dx, dz);
   if (len < .001) return;
   enemy.yaw = Math.atan2(dx, dz);
-  const step = Math.min(len, enemy.speed * dt);
+  const step = Math.min(len, enemy.speed * (enemy.hype>0 ? 1.45 : 1) * dt);
   let vx = dx * step / len, vz = dz * step / len;
   for (const other of enemies) {
     if (enemy === other || other.down) continue;
@@ -222,6 +234,7 @@ function approach(enemy, toward, floor, dt, enemies) {
 }
 
 function tickEnemy(e, state, nav, dt, visible) {
+  if (e.hype) e.hype=dec(e.hype,dt);
   e.attack = dec(e.attack, 3 * dt);
   e.bite = dec(e.bite, dt);
   e.down = dec(e.down, dt);
@@ -235,6 +248,14 @@ function tickEnemy(e, state, nav, dt, visible) {
 
   if (e.boss) {
     e.special = dec(e.special, dt);
+    if (e.kind==='toronto' && !e.special) {
+      // Last train: hype up the nearby crowd, without permanently stacking speed.
+      e.attack=1;
+      e.special=bosses[8].interval;
+      for (const other of state.enemies) {
+        if (!other.boss && distance(e,other)<9) other.hype=3;
+      }
+    }
     if (e.kind === 'bowl' && !e.special) {
       state.remaining += 2;
       e.special = 10;
@@ -303,14 +324,14 @@ export function createGame(colors, random = Math.random) {
     });
     const start = choices.length ? choices : spawns;
     const pos = enemies.length === 0 && spawnTimer === 0 ? start[0] : start[Math.floor(random() * start.length)];
-    const hp = boss ? (wave === 5 ? 35 : 65) * scaling : Math.round(2 + 4 * (wave - 1) / 9);
-    const kind = (boss ? wave === 10 : nextId % 2 === 0) ? 'bowl' : 'wrap';
-    const speed = (1.15 + wave * .13) * (boss ? .75 : 1);
+    const kind = boss ? bosses[wave].kind : regular(wave,nextId);
+    const hp = boss ? bosses[wave].hp * scaling : Math.round(2 + 4 * (wave - 1) / 9) + (kind==='stack' ? 1 : 0);
+    const speed = (1.15 + wave * .13) * (boss ? .75 : kind==='falafel' ? 1.33 : kind==='stack' ? .8 : 1);
     const target = players.find(p => p.hp);
     enemies.push({
       ...pos, yaw: Math.atan2(target.x - pos.x, target.z - pos.z),
       id: nextId++, hp, maxHp: hp, kind, boss, scale: boss ? 1.35 : 1,
-      speed, down: 0, attack: 0, bite: .5, windup: 0, rush: 0, special: wave === 5 ? 7 : 10
+      speed, down: 0, attack: 0, bite: .5, windup: 0, rush: 0, special: bosses[wave]?.interval ?? 0
     });
     spawnTimer = Math.max(.35, 1.6 - wave * .08) / scaling;
   }
@@ -325,7 +346,7 @@ export function createGame(colors, random = Math.random) {
       Object.assign(p,{hp:100,ammo:magSize,reserve:gear.sidearm.reserve,reload:0,cooldown:0});
     });
     scaling = 1 + (state.players.length - 1) * .5;
-    const boss = state.wave % 5 === 0;
+    const boss = !!bosses[state.wave];
     state.remaining = (6 + (state.wave - 1) * 2) * scaling + Number(boss);
     spawnTimer = 0;
     spawn(boss);

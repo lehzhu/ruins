@@ -1,5 +1,53 @@
 import { maps } from './map.js';
-import { furniture } from './models.js';
+import { cityboyJJ, furniture, speakerLegend } from './models.js';
+
+function spectator(scene,camera) {
+  const jj=cityboyJJ.clone(), head=jj.getObjectByName('Head');
+  jj.position.set(-12.77,1,2.69);
+  jj.rotation.y=-1.05;
+  scene.add(jj);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const local=new THREE.Vector3();
+  return {
+    update(dt) {
+      jj.worldToLocal(local.copy(camera.position));
+      const yaw=local.lengthSq()<16 && local.z>0 ? Math.atan2(local.x,local.z) : 0;
+      head.rotation.y=reduce.matches ? 0 : THREE.MathUtils.damp(head.rotation.y,THREE.MathUtils.clamp(yaw,-.58,.58),5,dt);
+    },
+    dispose() { scene.remove(jj) }
+  };
+}
+
+function streetPerformer(scene) {
+  const dancer=speakerLegend.clone();
+  dancer.position.set(-12.7,1,4.32);
+  dancer.rotation.y=-1.97;
+  scene.add(dancer);
+  const torso=dancer.getObjectByName('torso'), speaker=dancer.getObjectByName('Speaker');
+  const arms=[-1,1].map(s=>dancer.getObjectByName('arm'+s));
+  const legs=[-1,1].map(s=>dancer.getObjectByName('leg'+s));
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  return {
+    update(time) {
+      // One turn per two beats. The speaker stays level as he rocks underneath it.
+      const beat=reduce.matches ? .15 : time*Math.PI*1.9;
+      const sway=Math.sin(beat);
+      torso.rotation.z=.049*sway;
+      torso.rotation.y=.18*Math.cos(beat);
+      torso.position.y=-.037*sway*sway;
+      speaker.rotation.set(0,beat-torso.rotation.y,-torso.rotation.z,'ZYX');
+      for (let i=0;i<2;i++) {
+        const side=i*2-1;
+        arms[i].rotation.x=-.22+.47*side*Math.sin(beat-.35);
+        arms[i].rotation.z=side*(.18+.1*Math.cos(2*beat));
+        legs[i].rotation.z=side*.21;
+        legs[i].rotation.x=.24*side*sway;
+        legs[i].position.y=.86+.055*Math.max(0,sway*side);
+      }
+    },
+    dispose() { scene.remove(dancer) }
+  };
+}
 
 // Build the Station shell as a single indexed batch per material. Adjacent
 // solids hide faces and darken the corners of the remaining ones.
@@ -159,6 +207,28 @@ function profileFor(map) {
 
 function dressStation(profile, { atlas, batch, signs, shop, txt, arrow, random, grime, rig }) {
   const { geo, plat, name, accentCss } = profile;
+  // A single old gig bill occasionally survives the outbreak at Union.
+  if (geo.gate && !plat.old && Math.random()<.2) {
+    const bill=atlas.sign(256,448,(g,w,h)=>{
+      g.fillStyle='#10121b';
+      g.fillRect(0,0,w,h);
+      txt(g,'TORONTO   /   2067',16,26,18,'#f9d598','left',700);
+      for (let i=0;i<22;i++) {
+        g.fillStyle=i%2 ? '#ff5429' : '#db2727';
+        const dx=Math.sqrt(1-((i-10.5)/11)**2)*106;
+        g.fillRect(128-dx,57+9*i,dx*2,7);
+      }
+      g.fillStyle='#10121b';
+      for (let i=0;i<20;i++) g.fillRect(12*i,220-36*Math.sin(i*7)**2,12,76);
+      g.fillRect(142,102,5,142);
+      g.fillRect(134,145,21,9);
+      txt(g,'DRAKE',13,276,61,'#f4ead8','left',900);
+      txt(g,'THE WEEKND',15,328,32,'#f4ead8','left',900);
+      txt(g,'ONE NIGHT   /   SKYDOME',15,378,17,'#f9d598','left',700);
+      txt(g,'CANCELLED',15,418,32,'#ff5429','left',900);
+    },.45,.75);
+    batch.quad('prop',-21,2.47,7.91,1.15,2,Math.PI,bill);
+  }
   const panel = (headline, sub) => atlas.sign(752, 132, (g, w, h) => {
     g.fillStyle = '#0a0e11';
     g.fillRect(0, 0, w, h);
@@ -271,6 +341,13 @@ export function createWorld(renderer, scene, camera, onSound, mapIndex = 0) {
     manager, dress, furniture, seed: 2067 + mapIndex });
   meshShell(level, voxels.values(), solid);
   const updateShadows = contactShadows(level);
+  const performer=mapIndex===0 && speakerLegend ? streetPerformer(scene) : null;
+  const guest=mapIndex===0 && cityboyJJ ? spectator(scene,camera) : null;
+  if (performer || guest) {
+    const downlight=new T.PointLight(0xffe2c4,6,3.5,1.5);
+    downlight.position.set(-13.84,3.32,3.5);
+    level.root.add(downlight);
+  }
   if (mapIndex===0) {
     const chair=level.interactables.find(a=>a.kind==='chair' && a.pos.x>-12 && a.pos.x<-6 && a.pos.z<2);
     if (chair) { chair.knock(1,0,4); chair.update(.1,0,[]); chair.update(.1,.1,[]) }
@@ -313,12 +390,16 @@ export function createWorld(renderer, scene, camera, onSound, mapIndex = 0) {
     }
   };
   function update(dt, time, players) {
+    performer?.update(time);
+    guest?.update(dt);
     level.setPointScale(renderer.domElement.height, camera.fov);
     level.update(dt, time, players);
     scene.environment=level.materials.finish.envMap || null;
     updateShadows(players);
   }
   function dispose() {
+    performer?.dispose();
+    guest?.dispose();
     // The user can switch levels before the texture loader finishes.
     manager.onLoad = null;
     scene.environment=null;
