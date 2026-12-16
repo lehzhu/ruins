@@ -300,7 +300,7 @@ export function createRenderer(canvas,onSound) {
       rim.intensity=4.4*source.power;
     }
     const lit=flares(state.players,player,camera,time,renderer.getDrawingBufferSize(size).y);
-    world.update(dt,time,[...state.players,...state.enemies]);
+    world.update(dt,time,[...state.players,...state.enemies],state.guests);
     expose(scene,camera,dt,light,zoom,reset,state,pulse,streams,lit);
     return zoom;
   }

@@ -1,15 +1,30 @@
 import { maps } from './map.js';
 import { cityboyJJ, furniture, speakerLegend } from './models.js';
 
+function positionGuest(model,pose,dt) {
+  if (!pose) return;
+  const {x,y,z,yaw}=pose;
+  const blend=1-Math.exp(-18*dt);
+  if (Math.hypot(model.position.x-x,model.position.z-z)>3) model.position.set(x,y,z);
+  else model.position.lerp(pose,blend);
+  const turn=yaw-model.rotation.y;
+  model.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+}
+
 function spectator(scene,camera) {
   const jj=cityboyJJ.clone(), head=jj.getObjectByName('Head');
+  const legs=[-1,1].map(s=>jj.getObjectByName('leg'+s));
   jj.position.set(-12.77,1,2.69);
   jj.rotation.y=-1.05;
   scene.add(jj);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const local=new THREE.Vector3();
   return {
-    update(dt) {
+    update(dt,time,pose) {
+      positionGuest(jj,pose,dt);
+      const stride=pose?.running && !reduce.matches ? .55*Math.sin(time*13) : 0;
+      legs[0].rotation.x=stride;
+      legs[1].rotation.x=-stride;
       jj.worldToLocal(local.copy(camera.position));
       const yaw=local.lengthSq()<16 && local.z>0 ? Math.atan2(local.x,local.z) : 0;
       head.rotation.y=reduce.matches ? 0 : THREE.MathUtils.damp(head.rotation.y,THREE.MathUtils.clamp(yaw,-.58,.58),5,dt);
@@ -28,7 +43,8 @@ function streetPerformer(scene) {
   const legs=[-1,1].map(s=>dancer.getObjectByName('leg'+s));
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   return {
-    update(time) {
+    update(dt,time,pose) {
+      positionGuest(dancer,pose,dt);
       // One turn per two beats. The speaker stays level as he rocks underneath it.
       const beat=reduce.matches ? .15 : time*Math.PI*1.9;
       const sway=Math.sin(beat);
@@ -36,12 +52,13 @@ function streetPerformer(scene) {
       torso.rotation.y=.18*Math.cos(beat);
       torso.position.y=-.037*sway*sway;
       speaker.rotation.set(0,beat-torso.rotation.y,-torso.rotation.z,'ZYX');
+      const running=pose?.running && !reduce.matches;
       for (let i=0;i<2;i++) {
         const side=i*2-1;
         arms[i].rotation.x=-.22+.47*side*Math.sin(beat-.35);
         arms[i].rotation.z=side*(.18+.1*Math.cos(2*beat));
-        legs[i].rotation.z=side*.21;
-        legs[i].rotation.x=.24*side*sway;
+        legs[i].rotation.z=running?0:side*.21;
+        legs[i].rotation.x=side*(running ? .55*Math.sin(time*13) : .24*sway);
         legs[i].position.y=.86+.055*Math.max(0,sway*side);
       }
     },
@@ -341,9 +358,9 @@ export function createWorld(renderer, scene, camera, onSound, mapIndex = 0) {
     manager, dress, furniture, seed: 2067 + mapIndex });
   meshShell(level, voxels.values(), solid);
   const updateShadows = contactShadows(level);
-  const performer=mapIndex===0 && speakerLegend ? streetPerformer(scene) : null;
-  const guest=mapIndex===0 && cityboyJJ ? spectator(scene,camera) : null;
-  if (performer || guest) {
+  const performer=speakerLegend ? streetPerformer(scene) : null;
+  const guest=cityboyJJ ? spectator(scene,camera) : null;
+  if (mapIndex===0 && (performer || guest)) {
     const downlight=new T.PointLight(0xffe2c4,6,3.5,1.5);
     downlight.position.set(-13.84,3.32,3.5);
     level.root.add(downlight);
@@ -389,9 +406,9 @@ export function createWorld(renderer, scene, camera, onSound, mapIndex = 0) {
       scene.add(level.root);
     }
   };
-  function update(dt, time, players) {
-    performer?.update(time);
-    guest?.update(dt);
+  function update(dt, time, players, guests) {
+    performer?.update(dt,time,guests?.[1]);
+    guest?.update(dt,time,guests?.[0]);
     level.setPointScale(renderer.domElement.height, camera.fov);
     level.update(dt, time, players);
     scene.environment=level.materials.finish.envMap || null;

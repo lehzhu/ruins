@@ -9,7 +9,7 @@ export const gear = {
 };
 export const slots=Object.keys(gear);
 export const doses = {frenzy:'Frenzy', resistance:'Resistance', invisible:'Invisibility', flare:'Flare'};
-export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:4000,resistance:500,invisible:500,flare:400};
+export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:1000,resistance:500,invisible:500,flare:400};
 // One tier per player, shared across all equipment slots.
 export const beamLevels=[1,1.35,1.7,2.05,2.2,2.35];
 export const beamPower=p=>p.light && p.battery>0 ? beamLevels[p.flashLevel??0] : 0;

@@ -17,7 +17,7 @@ const main={
   sword:{name:'Sword',mag:0,reserve:0,reload:0,delay:.59,power:3},
   flame:{name:'Flamethrower',mag:60,reserve:180,reload:2,delay:.1,power:.85}
 };
-const cabinetPrices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:4000,resistance:500,invisible:500,flare:400};
+const cabinetPrices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:1000,resistance:500,invisible:500,flare:400};
 
 test('Combat stats match main and cabinet prices match the progression table',()=>{
   assert.deepEqual(gear,main);

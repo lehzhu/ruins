@@ -341,6 +341,40 @@ function approach(enemy, toward, floor, dt, enemies, players, chase = 0) {
   for (let i = 0; i < hops; i++) moveAmong(floor, enemy, players, vx / hops, vz / hops);
 }
 
+function followPlayers(state, nav, dt) {
+  nav.update(state.players,state.time);
+  for (const guest of state.guests) {
+    const route=nav.route(guest,state.players);
+    if (!route) continue;
+    let {target,toward}=route;
+    // Resolve close encounters immediately, even inside the same navigation cell.
+    for (const p of state.players) {
+      if (p.hp && distance(guest,p)<distance(guest,target) && clear(nav.floor,guest,p,true)) {
+        target=toward=p;
+      }
+    }
+    const gap=distance(guest,target);
+    guest.target=target.id;
+    // Circle nearby teammates in opposite directions, turning back at walls.
+    if (state.players.length>1 && toward===target && gap<guest.spacing+.5) {
+      const angle=Math.atan2(guest.x-target.x,guest.z-target.z);
+      for (let i=0;i<2;i++) {
+        const turn=angle+guest.direction*.55;
+        const point={x:target.x+guest.spacing*Math.sin(turn),z:target.z+guest.spacing*Math.cos(turn)};
+        point.y=nav.floor(point.x,point.z);
+        if (point.y!=null && clear(nav.floor,guest,point,true)) {
+          toward=point;
+          break;
+        }
+        guest.direction*=-1;
+      }
+    }
+    guest.running=toward!==target || gap>guest.spacing;
+    if (guest.running) approach(guest,toward,nav.floor,dt,state.guests,state.players,gap);
+    else guest.yaw=Math.atan2(target.x-guest.x,target.z-guest.z);
+  }
+}
+
 const biteDelay={falafel:.2,wrap:.35,bowl:.46,stack:.58};
 function tickEnemy(e, state, nav, dt, visible) {
   if (e.hype) e.hype=dec(e.hype,dt);
@@ -431,12 +465,19 @@ export function createGame(colors, random = Math.random, demoWave = null) {
     players: colors.map(player), enemies: [], drops: [], grenades:[], bursts:[], wave: 0, map: 0, time: 0,
     phase: 'fight', remaining: 0, breakTime: 0, bites: [], impacts: []
   };
-  let nav, nextId = 1, spawnTimer = 0, scaling = 1;
+  let nav, guestNav, nextId = 1, spawnTimer = 0, scaling = 1;
 
   function transfer(mapIndex) {
     state.map = mapIndex;
     state.drops.length=state.grenades.length=state.bursts.length=state.bites.length=state.impacts.length=0;
     nav = navigatorFor(maps[mapIndex]);
+    // Guests also follow invisible players, without revealing them to enemies.
+    guestNav = navigatorFor(maps[mapIndex]);
+    const home=maps[mapIndex].home;
+    state.guests=[-1,1].map(side=>({
+      x:home.x-Math.sin(home.yaw)*2.25, y:home.y, z:home.z+side*.81,
+      yaw:home.yaw, speed:4.8, spacing:side<0?1.6:2.4, direction:side, running:false
+    }));
     state.players.forEach((p, i) => place(p, maps[mapIndex], i - (state.players.length - 1) / 2));
   }
 
@@ -503,6 +544,7 @@ export function createGame(colors, random = Math.random, demoWave = null) {
       updatePlayer(p, inputs[p.id] || {}, state, dt, random, first, nav.floor);
     }
     ordnance(state,dt,nav.floor,random,damage);
+    followPlayers(state,guestNav,dt);
     if (state.phase === 'break') {
       state.breakTime = dec(state.breakTime, dt);
       if (!state.breakTime) startRound();
