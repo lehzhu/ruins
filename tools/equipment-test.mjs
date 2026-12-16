@@ -146,7 +146,7 @@ test('Frenzy requires taps, blocks damage, eats regulars one by one and hits bos
   const {state,p,send,shop,enemy}=run();
   shop();
   send({buy:'frenzy'});
-  assert.equal(p.points,16000);
+  assert.equal(p.points,19000);
   Object.assign(enemy,{x:p.x+1,z:p.z,bite:0,hp:10});
   const boss={...enemy,id:77,boss:true,hp:35,x:p.x+1.6};
   state.enemies.push(boss);

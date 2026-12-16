@@ -79,7 +79,7 @@ Each gear unlock adds 150 points to remaining gear prices. Purchased guns come l
 | Flare | 400 | A blazing red-orange road flare lights the station far past the flashlight. Teammates see its light too. |
 | Resistance | 500 | Halves bite damage |
 | Invisibility | 500 | Enemies ignore you. [Teammates see a translucent outline](docs/screenshots/invisibility.jpg). |
-| Frenzy | 4,000 | [Dim vision and a red pulse](docs/screenshots/frenzy.jpg), immunity and manual grabs. Eat a nearby regular or deal 6 damage to a boss. |
+| Frenzy | 1,000 | [Dim vision and a red pulse](docs/screenshots/frenzy.jpg), immunity and manual grabs. Eat a nearby regular or deal 6 damage to a boss. |
 
 Buy doses at stations. Carry one spare and run one effect at a time. Each lasts 20 seconds. Frenzy uses Falcon Neo’s animated gloves and jaw, with separate sounds for the reach, bite and chew. See the [Frenzy asset guide](docs/falcon-frenzy.md) and [explosion sheet guide](docs/falcon-burst.md).
 

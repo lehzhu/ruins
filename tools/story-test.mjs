@@ -437,6 +437,45 @@ test('Distant enemies catch up at 2.75x, bosses at 1.6x, easing to normal by ten
   }
 });
 
+test('Both guests follow solo players across stairs on every map', () => {
+  for (const wave of [1,4,6,9]) {
+    const {state,step}=createGame([0],()=>.5,wave);
+    const map=maps[state.map], p=state.players[0];
+    Object.assign(p,map.spawns.at(-1));
+    state.phase='break';
+    state.breakTime=40;
+    step(30);
+    assert.equal(state.guests.length,2);
+    for (const g of state.guests) {
+      assert.ok(Math.hypot(g.x-p.x,g.z-p.z,g.y-p.y)<2.5,map.name);
+      assert.equal(g.y,map.floor(g.x,g.z));
+    }
+  }
+});
+
+test('Multiplayer guests keep running when players stand still', () => {
+  const {state,step}=createGame([0,1],()=>.5);
+  step(1);
+  const before=structuredClone(state.guests);
+  step(.3);
+  state.guests.forEach((g,i)=>assert.ok(Math.hypot(g.x-before[i].x,g.z-before[i].z)>.5));
+});
+
+test('Guests independently switch to passing players and ignore downed players', () => {
+  const {state,step}=createGame([0,1],()=>.5);
+  const [a,b]=state.players;
+  const targets=()=>step(dt).guests.map(g=>g.target);
+  assert.deepEqual(targets(),[0,1]);
+  [a.z,b.z]=[b.z,a.z];
+  assert.deepEqual(targets(),[1,0]);
+  b.hp=0;
+  assert.deepEqual(targets(),[0,0]);
+  a.x=-20;
+  const before=state.guests.map(g=>g.x);
+  step(.5);
+  state.guests.forEach((g,i)=>assert.ok(g.x<before[i]-1));
+});
+
 test('Catch-up speed never tunnels through walls, kiosks or survivors', () => {
   for (const [index, map] of maps.entries()) {
     const { state, step } = createGame([0, 1], () => .5);
