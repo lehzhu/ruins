@@ -1,0 +1,376 @@
+// One simulation per solo run or co-op room. Only the plain state object
+// crosses the wire. Timers, random rolls and item claims live here.
+import { maps } from './map.js';
+import { clear, move, navigatorFor } from './nav.js';
+
+import {grab, toss, ordnance} from './abilities.js';
+import {gear, starter, purchase, equip} from './equipment.js';
+export {prices} from './equipment.js';
+export const reloadSeconds=gear.sidearm.reload;
+export const magSize=gear.sidearm.mag;
+export const mapForWave = wave => wave <= 3 ? 0 : wave <= 5 ? 1 : wave <= 8 ? 2 : 3;
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const dec = (n, dt) => n - dt < 1e-8 ? 0 : n - dt;
+const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0;
+
+export function nearbyStation(p, mapIndex) {
+  const map = maps[mapIndex];
+  return map.stations.find(s => distance(s, p) <= 2.6 && clear(map.floor, p, s));
+}
+
+// Only the power bank is enabled. Future items define their own payload on
+// drop and consume it once when a survivor claims it.
+const pickups = {
+  bank: {
+    chance: .075,
+    roll(r) { return { capacity: r < .65 ? 12 : r < .90 ? 24 : 40 }; },
+    collect(p, drop) {
+      if (p.battery + p.charge >= 100) return false;
+      p.charge += drop.capacity;
+      return true;
+    }
+  }
+};
+
+function updateLight(p, wave, dt) {
+  const drain = p.light ? (.4 + .1 * (wave - 1)) * dt : 0;
+  const transfer = Math.min(p.charge, dt * 3, 100 - p.battery + drain);
+  p.charge = dec(p.charge, transfer);
+  p.battery = Math.min(100, dec(p.battery + transfer, drain));
+  if (!p.battery) p.light = false;
+}
+
+function player(id) {
+  return {
+    id, hp:100, points:500, weapon:'sidearm', pack:{}, ...starter('sidearm'),
+    grenades:2, tossDelay:0, tosses:0, slashes:0,
+    dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
+    battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
+    kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
+  };
+}
+
+function place(p, map, offset) {
+  Object.assign(p, map.home, { pitch: 0 });
+  move(map.floor, p, 0, offset);
+}
+
+function control(p, input, dt) {
+  if (Number.isFinite(input.yaw)) p.yaw = input.yaw;
+  if (Number.isFinite(input.pitch)) p.pitch = Math.max(-1.55, Math.min(1.55, input.pitch));
+  const f = axis(input.forward), s = axis(input.strafe);
+  const stride = (input.sprint ? 7.8 : 4.6) * dt / Math.max(1, Math.hypot(f, s));
+  const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+  return [(s * cos - f * sin) * stride, (-f * cos - s * sin) * stride];
+}
+
+// Intersect a finite cylinder from feet to crown. For a fallen zombie the
+// same axis lies on the floor, pointing backwards along its frozen yaw.
+function intersect(origin, dir, enemy) {
+  const r = .42 * enemy.scale, height = 1.95 * enemy.scale;
+  const x = origin.x - enemy.x, z = origin.z - enemy.z;
+  const y = origin.y - enemy.y - (enemy.down ? r : 0);
+  const sin = Math.sin(enemy.yaw), cos = Math.cos(enemy.yaw);
+  const h = enemy.down ? -sin * x - cos * z : y;
+  const dh = enemy.down ? -sin * dir.x - cos * dir.z : dir.y;
+  const a = 1 - dh * dh;
+  const b = x * dir.x + y * dir.y + z * dir.z - h * dh;
+  const c = x * x + y * y + z * z - h * h - r * r;
+  const disc = b * b - a * c;
+  if (disc < 0 || (a < 1e-8 && c > 0)) return;
+  const root = Math.sqrt(disc);
+  let enter = a < 1e-8 ? 0 : Math.max(0, (-b - root) / a);
+  let exit = a < 1e-8 ? Infinity : (-b + root) / a;
+  if (Math.abs(dh) < 1e-8) {
+    if (h < 0 || h > height) return;
+  } else {
+    const bottom = -h / dh, top = (height - h) / dh;
+    enter = Math.max(enter, Math.min(bottom, top));
+    exit = Math.min(exit, Math.max(bottom, top));
+  }
+  if (exit < enter) return;
+  // Classify standing hits where the ray passes closest to the centre
+  // line. Otherwise at bite distance, aiming at a toe hits the front of
+  // an invisible body cylinder well above the visible foot.
+  const t = enemy.down || a < 1e-8 ? enter : Math.max(enter, Math.min(exit, -b / a));
+  const localY = (h + t * dh) / enemy.scale;
+  return { enemy, t: enter, region: localY < .4 ? 'foot' : localY >= 1.35 ? 'head' : 'body' };
+}
+
+function trace(p, state, reach, floor, yaw=p.yaw, pitch=p.pitch) {
+  const origin = { x: p.x, y: p.y + 1.62, z: p.z };
+  const cp = Math.cos(pitch);
+  const dir = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
+  let nearest;
+  for (const enemy of state.enemies) {
+    const hit = intersect(origin, dir, enemy);
+    if (hit && (!nearest || hit.t < nearest.t)) nearest = hit;
+  }
+  if (!nearest || nearest.t > reach) return;
+  const end = { x: p.x + nearest.t * dir.x, y: origin.y + nearest.t * dir.y, z: p.z + nearest.t * dir.z };
+  if (clear(floor, origin, end)) return nearest;
+}
+
+function fire(p, state, melee, random, floor) {
+  const item=gear[p.weapon];
+  const sword=!melee && p.weapon==='sword';
+  if (melee) p.swings++;
+  else if (sword) p.slashes++;
+  else { p.shots++; p.ammo-- }
+  p.cooldown=melee ? .55 : item.delay;
+  const power=melee?1:item.power*(1+p.level*.5);
+  const reach=melee?1.8:sword?2.55:Infinity;
+  const hits=new Map();
+  const count=melee?1:sword?9:p.weapon==='shotgun'?7:1;
+  // Resolve the whole fan against one snapshot, then credit each target once.
+  for (let i=0;i<count;i++) {
+    const a=i*Math.PI/3, offset=i===0?0:1;
+    const dx=sword ? (i-4)*.135 : offset*.108*Math.cos(a);
+    const dy=sword ? 0 : offset*.085*Math.sin(a);
+    const hit=trace(p,state,reach,floor,p.yaw+dx,p.pitch+dy);
+    if (!hit) continue;
+    const old=hits.get(hit.enemy);
+    if (!old) hits.set(hit.enemy,{...hit,power});
+    else if (!sword) old.power+=power;
+  }
+  if (hits.size) p.lastGain=0;
+  for (const hit of hits.values()) damage(p,state,hit.enemy,hit.region,hit.power,random);
+}
+
+function damage(p,state,enemy,region,power,random) {
+  const head = region === 'head', foot = region === 'foot';
+  enemy.hp -= power * (head ? 2.6 : foot ? .5 : 1);
+  if (foot && !enemy.boss) enemy.down = 10;
+  p.hits++;
+  let gain=10;
+  p.lastHit = region;
+  if (enemy.hp <= 1e-8) {
+    p.kills++;
+    if (head) p.headshots++;
+    gain += head ? 200 : 100;
+    state.enemies.splice(state.enemies.indexOf(enemy), 1);
+    state.remaining--;
+    const { id, x, y, z } = enemy;
+    for (const [kind, item] of Object.entries(pickups)) {
+      if (random() < item.chance) state.drops.push({ id, x, y, z, kind, ...item.roll(random()) });
+    }
+  }
+  p.lastGain+=gain;
+  p.points+=gain;
+}
+
+function updatePlayer(p, input, state, dt, random, first, floor) {
+  p.effectTime=dec(p.effectTime,dt);
+  if (!p.effectTime) p.effect=null;
+  if (!p.hp) return;
+  move(floor, p, ...control(p, input, dt));
+  if (first && input.light && p.battery > 0) p.light = !p.light;
+  updateLight(p, state.wave, dt);
+  for (let i = state.drops.length - 1; i >= 0; i--) {
+    const drop = state.drops[i];
+    if (distance(drop, p) <= 1.6 && pickups[drop.kind].collect(p, drop)) state.drops.splice(i, 1);
+  }
+  if (first && input.equip) equip(p,input.equip);
+  if (first && typeof input.buy === 'string' && nearbyStation(p,state.map)) purchase(p,input.buy);
+  p.tossDelay=dec(p.tossDelay,dt);
+  if(first && input.toss && !p.tossDelay && p.grenades) toss(p,state);
+  if(first && input.use && p.dose && !p.effect) {
+    p.effect=p.dose;
+    p.dose=null;
+    p.effectTime=20;
+    if(p.effect==='frenzy') p.reload=0;
+  }
+  const item=gear[p.weapon];
+  p.cooldown = dec(p.cooldown, dt);
+  if (p.cooldown<.01 || !p.effect) p.grabbed=null;
+  if (p.effect==='frenzy') {
+    if (first && (input.melee || input.grab)) grab(p,state,random,floor,damage);
+    return;
+  }
+  if (p.reload) {
+    p.reload = dec(p.reload, dt);
+    if (!p.reload) {
+      const count = Math.min(item.mag - p.ammo, p.reserve);
+      p.ammo += count;
+      p.reserve -= count;
+    }
+    return;
+  }
+  if (((first && input.reload) || (input.fire && !p.ammo)) && p.ammo < item.mag && p.reserve) {
+    p.reload = item.reload;
+  } else if (!p.cooldown && ((first && input.melee) || (input.fire && (p.ammo || p.weapon==='sword')))) {
+    fire(p, state, first && input.melee, random, floor);
+  }
+}
+
+function approach(enemy, toward, floor, dt, enemies) {
+  const dx = toward.x - enemy.x, dz = toward.z - enemy.z, len = Math.hypot(dx, dz);
+  if (len < .001) return;
+  enemy.yaw = Math.atan2(dx, dz);
+  const step = Math.min(len, enemy.speed * dt);
+  let vx = dx * step / len, vz = dz * step / len;
+  for (const other of enemies) {
+    if (enemy === other || other.down) continue;
+    const x = enemy.x - other.x, z = enemy.z - other.z, d = x * x + z * z;
+    if (d > 0 && d < .55) {
+      vx += dt * x * 1.8;
+      vz += dt * z * 1.8;
+    }
+  }
+  move(floor, enemy, vx, vz);
+}
+
+function tickEnemy(e, state, nav, dt, visible) {
+  e.attack = dec(e.attack, 3 * dt);
+  e.bite = dec(e.bite, dt);
+  e.down = dec(e.down, dt);
+  if (e.down) return;
+  const path = nav.route(e, visible);
+  if (!path) return;
+  const { target, toward, distance: dist } = path;
+  const floor = nav.floor;
+  const direct = target === toward;
+  if (direct && !e.windup && !e.rush) e.yaw = Math.atan2(target.x - e.x, target.z - e.z);
+
+  if (e.boss) {
+    e.special = dec(e.special, dt);
+    if (e.kind === 'bowl' && !e.special) {
+      state.remaining += 2;
+      e.special = 10;
+      e.attack = 1;
+    }
+    if (e.kind === 'wrap') {
+      // Lock the heading before the dash so a sidestep can dodge it.
+      if (!e.special && direct) {
+        e.windup = 1;
+        e.special = 7;
+      }
+      if (e.windup) {
+        e.windup = dec(e.windup, dt);
+        if (!e.windup) e.rush = 1.25;
+        return;
+      }
+      if (e.rush) {
+        e.rush = dec(e.rush, dt);
+        e.attack = 1;
+        const x = e.x, z = e.z;
+        move(floor, e, Math.sin(e.yaw) * 10 * dt, Math.cos(e.yaw) * 10 * dt);
+        const victim = visible.find(p => p.hp && distance(e, p) < 1.35 && clear(floor, e, p, true));
+        if (victim) {
+          if (victim.effect!=='frenzy') victim.hp=Math.max(0,victim.hp-30);
+          e.bite = 1.3;
+          e.rush = 0;
+        } else if (Math.hypot(e.x - x, e.z - z) < 8 * dt) e.rush = 0;
+        return;
+      }
+    }
+  }
+  if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies);
+  if (direct && dist < 1.35 * e.scale && !e.bite) {
+    if (target.effect!=='frenzy') target.hp=Math.max(0,target.hp-(target.effect==='resistance'?7.5:15));
+    e.attack = 1;
+    e.bite = e.boss ? 1.3 : .95;
+  }
+}
+
+export function createGame(colors, random = Math.random) {
+  if (!Array.isArray(colors) || !colors.length || new Set(colors).size !== colors.length ||
+      !colors.every(id => Number.isInteger(id) && id >= 0 && id < 4)) throw new Error('Invalid colour slots');
+  const state = {
+    players: colors.map(player), enemies: [], drops: [], grenades:[], bursts:[], wave: 0, map: 0, time: 0,
+    phase: 'fight', remaining: 0, breakTime: 0
+  };
+  let nav, nextId = 1, spawnTimer = 0, scaling = 1;
+
+  function transfer(mapIndex) {
+    state.map = mapIndex;
+    state.drops.length=state.grenades.length=state.bursts.length=0;
+    nav = navigatorFor(maps[mapIndex]);
+    state.players.forEach((p, i) => place(p, maps[mapIndex], i - (state.players.length - 1) / 2));
+  }
+
+  function spawn(boss = false) {
+    const { players, wave, enemies } = state;
+    const { spawns } = maps[state.map];
+    const choices = spawns.filter(s => {
+      const d = Math.min(...players.filter(p => p.hp).map(p => distance(s, p)));
+      return d >= 7 && d <= 26 && !enemies.some(e => distance(s, e) < 1.5);
+    });
+    const start = choices.length ? choices : spawns;
+    const pos = enemies.length === 0 && spawnTimer === 0 ? start[0] : start[Math.floor(random() * start.length)];
+    const hp = boss ? (wave === 5 ? 35 : 65) * scaling : Math.round(2 + 4 * (wave - 1) / 9);
+    const kind = (boss ? wave === 10 : nextId % 2 === 0) ? 'bowl' : 'wrap';
+    const speed = (1.15 + wave * .13) * (boss ? .75 : 1);
+    const target = players.find(p => p.hp);
+    enemies.push({
+      ...pos, yaw: Math.atan2(target.x - pos.x, target.z - pos.z),
+      id: nextId++, hp, maxHp: hp, kind, boss, scale: boss ? 1.35 : 1,
+      speed, down: 0, attack: 0, bite: .5, windup: 0, rush: 0, special: wave === 5 ? 7 : 10
+    });
+    spawnTimer = Math.max(.35, 1.6 - wave * .08) / scaling;
+  }
+
+  function startRound() {
+    state.wave++;
+    state.phase = 'fight';
+    state.players.forEach((p, i) => {
+      if (p.hp) return;
+      place(p, maps[state.map], i - (state.players.length - 1) / 2);
+      equip(p,'sidearm');
+      Object.assign(p,{hp:100,ammo:magSize,reserve:gear.sidearm.reserve,reload:0,cooldown:0});
+    });
+    scaling = 1 + (state.players.length - 1) * .5;
+    const boss = state.wave % 5 === 0;
+    state.remaining = (6 + (state.wave - 1) * 2) * scaling + Number(boss);
+    spawnTimer = 0;
+    spawn(boss);
+  }
+
+  function tick(dt, inputs, first) {
+    state.time += dt;
+    for (const p of state.players) updatePlayer(p, inputs[p.id] || {}, state, dt, random, first, nav.floor);
+    ordnance(state,dt,nav.floor,random,damage);
+    if (state.phase === 'break') {
+      state.breakTime = dec(state.breakTime, dt);
+      if (!state.breakTime) startRound();
+      return;
+    }
+    if (state.remaining === 0) {
+      if (state.wave === 10) state.phase = 'won';
+      else {
+        state.phase = 'break';
+        state.breakTime = 15;
+        const destination = mapForWave(state.wave + 1);
+        if (destination !== state.map) transfer(destination);
+      }
+      return;
+    }
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && state.enemies.length < Math.min(18, state.remaining)) spawn();
+    const visible=state.players.filter(p=>p.hp && p.effect!=='invisible');
+    nav.update(visible,state.time);
+    for (const e of state.enemies) tickEnemy(e,state,nav,dt,visible);
+    if (!state.players.some(p => p.hp)) state.phase = 'lost';
+  }
+
+  function step(dt, inputs = {}) {
+    let first = true;
+    while (dt > 1e-8 && (state.phase === 'fight' || state.phase === 'break')) {
+      const slice = Math.min(dt, 1 / 30);
+      tick(slice, inputs, first);
+      dt -= slice;
+      first = false;
+    }
+    return state;
+  }
+
+  function remove(id) {
+    state.grenades=state.grenades.filter(g=>g.owner!==id);
+    state.players = state.players.filter(p => p.id !== id);
+    if (state.phase !== 'won' && !state.players.some(p => p.hp)) state.phase = 'lost';
+  }
+
+  transfer(0);
+  startRound();
+  return { state, step, remove };
+}

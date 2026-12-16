@@ -144,12 +144,26 @@ if(sUp<0.){sAlb=vec3(.055,.058,.062);sR=.9;sTn=vec2(0.);}
 if(sUp!=0.){vec2 g=suv/uTile.xy;vec2 f=fract(g);vec2 e=min(f,1.-f)*uTile.xy;float dd=min(e.x,e.y);float gr=(1.-smoothstep(.006,.012+sFw,dd))*clamp(.03/(sFw+1e-5),0.,1.);
  float h=sHash(floor(g));sAlb*=(.85+.15*h)*(1.-.55*gr)*(1.-.7*step(.93,h)*smoothstep(.2,.7,sFbm(suv*1.7)));}
 #endif
+#ifdef S_PATINA
+if (sUp == 0.) {
+  float high = vWP.y - (vWP.y < 5. ? 1. : 6.);
+  float stain = sFbm(suv*vec2(5.,.65));
+  float foot = 1.-smoothstep(.1, .3 + stain*.85, high);
+  float leak = smoothstep(1.2, 3., high)*smoothstep(.48,.84,stain);
+  float weather = clamp(foot + leak + .23*sVn(suv*13.), 0., 1.);
+  sAlb *= mix(vec3(1.),vec3(.4,.3,.2),weather);
+  sR = mix(sR,.57,weather);
+}
+#endif
 #ifdef S_DOME
 if(sUp>0.){vec2 f=fract(suv/.06)-.5;float d=length(f);float k=clamp(.02/(sFw+1e-5),0.,1.);sTn+=normalize(f+1e-4)*smoothstep(.36,.2,d)*step(.08,d)*.9*k;sAlb*=1.-.25*smoothstep(.3,.42,d)*k;
  sAlb*=mix(.55,1.,smoothstep(.2,.65,sFbm(vWP.xz*1.3)));}
 #endif
 #ifdef S_WET
 if(sUp>0.){float w=sFbm(vWP.xz*uWet.y)*.65+sFbm(vWP.xz*uWet.y*3.7+9.)*.35;float pud=smoothstep(uWet.x,uWet.x+.1,w)*uWet.z;
+ #ifdef S_PATINA
+ pud *= smoothstep(.24,.54,sVn(vWP.xz*2.2)+.14*sVn(vWP.xz*14.));
+ #endif
  float rp=0.; sAlb*=mix(1.,.5,pud);sR=mix(sR,.09,pud);sTn*=1.-pud*.94;
  float damp=smoothstep(uWet.x-.22,uWet.x,w)*uWet.z;sR=mix(sR,sR*.45,damp);sAlb*=mix(1.,.78,damp);}
 #endif
@@ -209,8 +223,8 @@ Rig.prototype.update = function (dt, t, sound) { for (const s of this.segs) { le
 Rig.prototype.paint = function (g, k) { const A = this.glowAttr; if (!A) return; for (let j = g.start; j < g.start + g.count; j++) A.setXYZ(j, g.col[0] * k, g.col[1] * k, g.col[2] * k); this.dirty = true };
 
 // ------------------------------------------------------------------ materials
-function makeMaterials(aurl, rig, atlasTex, V) {
-  const L = new T.TextureLoader(), cache = {}, tex = (p, srgb) => { if (cache[p]) return cache[p]; const t = L.load(aurl(p)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.encoding = T.LinearEncoding; return cache[p] = t };
+function makeMaterials(aurl, rig, atlasTex, V, manager) {
+  const L = new T.TextureLoader(manager), cache = {}, tex = (p, srgb) => { if (cache[p]) return cache[p]; const t = L.load(aurl(p)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.encoding = T.LinearEncoding; return cache[p] = t };
   const set = (dir, n) => ({ d: tex(`assets/${dir}/${n}_diff.jpg`, 1), n: tex(`assets/${dir}/${n}_nor.jpg`), a: tex(`assets/${dir}/${n}_arm.jpg`) });
   const S = { wall: set('tex', 'concrete_wall_004'), cfloor: set('tex', 'concrete_floor_03'), mosaic: set('station', 'old_mosaic_floor'), dtile: set('station', 'dirty_tiles'), shutter: set('station', 'painted_metal_shutter'), snow: set('tex', 'snow_02') };
   const uT = { value: 0 }, M = { uTime: uT, all: [] };
@@ -221,6 +235,7 @@ function makeMaterials(aurl, rig, atlasTex, V) {
   const std = (o, defs, u) => { const m = patch(new T.MeshStandardMaterial(Object.assign({ vertexColors: true }, o)), defs, u, rig.U); M.all.push(m); return m };
   const F = V.floors;
   M.finish = std({}, { S_SURF: 1, S_MAPA: 1, S_TILE: 1, S_FLOOR: 1, S_WET: 1 }, U([S.wall, .22, 0, 1, .5], [S[F.B[0]], ...F.B.slice(1)], [S[F.C[0]], ...F.C.slice(1)], { uTile: V.tile, uTileCol: V.tileCol, uGrout: V.grout, uFT: F.joint, uWet: V.wet }));
+  if (V.patina) M.finish.defines.S_PATINA = 1;
   M.conc = std({}, { S_SURF: 1, S_MAPA: 1, S_PANEL: 1, S_WET: 1 }, U([S.wall, .3, .35, 1.05, .9, [1.25, 1.25, 1.27]], null, null, { uTile: [2, 2, 0, 0], uWet: [.6, .35, 1, 0] }));
   M.metal = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.cfloor, .6, 0, .85, .25, [2.1, 2.1, 2.1]], null, null, { uMetal: .45 }));
   M.steel = std({}, { S_SURF: 1, S_MAPA: 1 }, U([S.shutter, .9, .1, .55, .35, [1.5, 1.5, 1.5]], null, null, { uMetal: .9 }));
@@ -261,6 +276,7 @@ void main(){vec3 p=position;float t=uTime*aP.y+aP.z*37.;float a=1.;vec3 c=vec3(.
  else{float f=fract(t);float ff=clamp(f/.25,0.,1.);p.y-=ff*ff*aB.y;a=step(f,.25)*.8;c=vec3(.6,.72,.85);}
  vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(sz*uScale/max(-mv.z,.1),1.,14.);vC=vec4(c,a*clamp(sz*uScale/max(-mv.z,.1),.25,1.));}`,
     fragmentShader: 'varying vec4 vC;void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d)*4.;if(r>1.)discard;gl_FragColor=vec4(vC.rgb,vC.a*(1.-r));}' });
+  M.textures = Object.values(cache).concat(atlasTex, M.hazeTex, M.glassCrack.map);
   return M;
 }
 function crackTex() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = 'rgba(150,190,200,.2)'; g.fillRect(0, 0, 256, 256); const r = rng(77);
@@ -276,10 +292,10 @@ const HZ_SHAFT = [.01, .02, .49, .98], HZ_GLOW = [.51, .02, .99, .98];
 // ================================================================== BUILD
 Station.build = function (o) {
   T = o.T || window.THREE; GBOX = new T.BoxGeometry(1, 1, 1); GPLANE = new T.PlaneGeometry(1, 1); M4a = new T.Matrix4(); GCYL = {};
-  const variant = VARIANTS[o.variant] ? o.variant : 'bayview', V = VARIANTS[variant], R = rng(o.seed || 11), VT = o.VT || { BRICK: 0, CONC: 1, GLASS: 2, SNOW: 3, METAL: 4 };
+  const variant = VARIANTS[o.variant] ? o.variant : 'bayview', V = o.profile || VARIANTS[variant], R = rng(o.seed || 11), VT = o.VT || { BRICK: 0, CONC: 1, GLASS: 2, SNOW: 3, METAL: 4 };
   const aurl = o.aurl || (p => p), solid = o.solid || null, sound = (n, p, v) => { if (o.onSound) o.onSound(n, p, v == null ? 1 : v) };
   const root = new T.Group(); root.name = 'station-' + variant; o.scene.add(root);
-  const B = new Batch(), A = new Atlas(2048), rig = new Rig(), M = makeMaterials(aurl, rig, A.tex(), V), W0 = A.white; B.kuv = { prop: W0, stain: W0 };
+  const B = new Batch(), A = new Atlas(2048), rig = new Rig(), M = makeMaterials(aurl, rig, A.tex(), V, o.manager), W0 = A.white; B.kuv = { prop: W0, stain: W0 };
   const IA = [], UPD = [], PTS = [], DRIPS = [], REAL = [], OUT = { enemySpawns: [], waypoints: [], shopSpots: [], navBoxes: [] };
   const v3 = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -378,13 +394,25 @@ Station.build = function (o) {
   const KDEF = { vend: { w: .95, h: 1.86, d: .78, mass: 3.2, cols: [0xc8202a, 0x2a62c8, 0xd8d8dc, 0xe0a020, 0x20a060], n: 14, snd: 'vend_crash' }, bin: { w: .5, h: .95, d: .5, mass: 1, cols: [0xd8d4c8, 0x8a6a40, 0xc8202a, 0x3a3a3a, 0xe8e8e8, 0x2a62c8], n: 12, snd: 'bin_crash' },
     chair: { w: .45, h: .85, d: .45, mass: .5, cols: [], n: 0, snd: 'chair_clatter' }, table: { w: .8, h: .74, d: .8, mass: 1.6, cols: [0xe8e8e8, 0x8a6a40, 0xc8202a], n: 5, snd: 'table_crash' } };
   function addKnock(kind, x, y, z, yaw, col) { const K = KDEF[kind], g = new T.Group(), inner = new T.Group(); g.add(inner); g.position.set(x, y, z); root.add(g); const w = K.w / 2, dd = K.d / 2, h = K.h;
-    const m = part(b => {
+    const m = o.furniture?.[kind]?.clone() || part(b => {
       if (kind === 'vend') { b.box('p', -w, 0, -dd, w, h, dd, col || 0x1c2026, [.7, 1], W0); b.quad('p', 0, h * .5, dd + .004, K.w * .94, h * .96, 0, SG.vend); b.box('p', -w * .7, .12, dd, w * .3, .3, dd + .03, 0x08090a, null, W0) }
       else if (kind === 'bin') { b.box('p', -w, 0, -dd, w, h * .8, dd, col || 0x3f464e, [.55, 1], W0); b.box('p', -w - .02, h * .8, -dd - .02, w + .02, h, dd + .02, 0x2a2e33, null, W0); b.quad('p', 0, h * .89, dd + .024, K.w * .6, h * .1, 0, [W0[0], W0[1], W0[2], W0[3]], 0x050505); b.quad('p', 0, h * .45, dd + .004, .3, .3, 0, SG.bin) }
       else if (kind === 'chair') { const c = col || 0xb02a2a; b.box('p', -w, .42, -dd, w, .46, dd, c, null, W0); b.box('p', -w, .46, -dd, w, h, -dd + .04, c, null, W0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => b.cyl('p', i * (w - .03), 0, j * (dd - .03), i * (w - .03), .42, j * (dd - .03), .014, 0x9da1a6, 5)) }
       else { b.add('p', new T.CylinderGeometry(w, w, .035, 14), new T.Matrix4().setPosition(0, h, 0), col || 0xd9d6cf, null, W0); b.cyl('p', 0, 0, 0, 0, h, 0, .035, 0x70747a, 8); b.add('p', new T.CylinderGeometry(.26, .28, .03, 12), new T.Matrix4().setPosition(0, .015, 0), 0x70747a, null, W0) } });
-    m.rotation.y = yaw || 0; inner.add(m); const base = v3(x, y, z), rad = Math.max(w, dd), prevA = new Map();
-    const a = reg({ kind, box: bx3(x - rad, y, z - rad, x + rad, y + h, z + rad), th: 0, om: 0, dir: null, down: false, pos: v3(x, y + h / 2, z), group: g, hits: 0,
+    if (V.hall && V.patina && kind==='table' && z < 3 && Math.floor(x)%3!==0) {
+      // Abandoned takeout travels with its table when the furniture tips.
+      const tray = part(b=>{
+        b.box('p',-.21,h+.019,-.15,.19,h+.042,.13,0x762b22,null,W0);
+        b.box('p',-.17,h+.043,-.12,.09,h+.049,.11,0xddd3b9,null,W0);
+        b.cyl('p',.14,h+.043,0,.14,h+.23,0,.054,0xc3361b,10);
+        b.cyl('p',.14,h+.23,0,.14,h+.25,0,.059,0xeee1b7,10);
+        b.cyl('p',.14,h+.25,0,.115,h+.34,0,.006,0xeee1b7);
+      });
+      tray.rotation.y=x;
+      inner.add(tray);
+    }
+    m.rotation.y = yaw || 0; inner.add(m); const base = v3(x, y, z), rad = Math.max(w, dd), prevA = new WeakMap();
+    const a = reg({ kind, box: bx3(x - rad, y, z - rad, x + rad, y + h, z + rad), th: 0, om: 0, dir: null, down: false, pos: v3(x, y + h / 2, z), group: g, sharedModel: o.furniture?.[kind] ? m : null, hits: 0,
       knock(dx, dz, s) { if (this.down) return; const L = Math.hypot(dx, dz) || 1; if (!this.dir || this.th < .02) { this.dir = v3(dx / L, 0, dz / L); g.position.copy(base).addScaledVector(this.dir, rad); inner.position.copy(this.dir).multiplyScalar(-rad); this.ax = v3(0, 1, 0).cross(this.dir).normalize() } this.om += s / K.mass },
       hit(p, nn, f) { this.hits++; const dx = nn ? -nn.x : Math.random() - .5, dz = nn ? -nn.z : Math.random() - .5; if (this.down) { sound('metal_ping', p, .6); sparks(p, 3, nn); if (K.n && this.hits < 8) spill(p, { y: .5 }, 2, K.cols, .05, .1, 2); return }
         this.knock(dx, dz, .9 + f * 1.1); sparks(p, kind === 'vend' ? 7 : 3, nn); sound(kind === 'vend' ? 'vend_hit' : 'metal_ping', p, .8);
@@ -439,7 +467,7 @@ Station.build = function (o) {
     for (let i = 0; i < 26; i++) { const c = ['255,80,180', '80,200,255', '255,170,70', '255,60,50'][Math.floor(R() * 4)], x = R() * w, y = h * (.55 + R() * .45), r = 6 + R() * 22, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${c},.55)`); rg.addColorStop(1, `rgba(${c},0)`); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2) } }, .85, .8);
   // ---------------- lights
   const real = (x, y, z, col, inten, dist, seg) => { if (REAL.length >= 8) return null; inten *= .5; const l = new T.PointLight(col, inten, dist, 1.6); l.position.set(x, y, z); root.add(l); REAL.push(l); if (seg) seg.real.push([l, inten]); return l };
-  const COOL = [.78, .9, 1.0];
+  const COOL = V.fluorescent || [.78, .9, 1.0];
   const glowQuad = (x, y, z, s, col, k) => { for (const yaw of [0, Math.PI / 2]) B.quad('haze', x, y, z, s, s, yaw, HZ_GLOW, [col[0] * k, col[1] * k, col[2] * k]); B.quad('haze', x, y, z, s, s, 0, HZ_GLOW, [col[0] * k, col[1] * k, col[2] * k], -Math.PI / 2) };
   /* a run of fluorescent fixtures along x (or z with ax:'z').  Fixtures are grouped into tube-light segments of `seg` metres; mode(i) picks ok/flick/dying/dead per segment.
      Every tube is shootable: it pops, goes dark and takes its share of the light with it. */
@@ -719,7 +747,10 @@ Station.build = function (o) {
     for (const [x, z] of Hc.bins) addKnock('bin', x, 1, z, 0);
     for (const [x, z] of Hc.planters) { B.box('conc', x, 1, z, x + 2.4, 1.55, z + .8, 0x9a9c9e); B.box('paint', x + .08, 1.5, z + .08, x + 2.32, 1.56, z + .72, 0x2a2018); for (let i = 0; i < 9; i++) { const px = x + .2 + R() * 2, pz = z + .2 + R() * .4; B.cyl('paint', px, 1.55, pz, px + (R() - .5) * .5, 1.9 + R() * .7, pz + (R() - .5) * .3, .008, 0x4a3a22, 4) } }
     B.box('paint', x0, 1, z1 - .02, x1, 1.14, z1, 0x151515); B.quad('prop', Hc.signX, 4.3, z1 - .02, 2.6, .52, Math.PI, SG.wayUp);
-    posterFrame(x0 + 6, 2.6, z1, Math.PI, SG.ads[1], 1.15, 2.0); screen(x0 + 10.5, 2.7, z1, Math.PI, 1.1, 1.95, SG.ads[4], .6); screen(x1 - 2.5, 2.7, z1, Math.PI, 1.1, 1.95, SG.ads[2], .8);
+    posterFrame(x0 + 6, 2.6, z1, Math.PI, SG.ads[1], 1.15, 2.0);
+    if (V.patina) posterFrame(x0 + 10.5, 2.7, z1, Math.PI, SG.ads[1], 1.1, 1.95);
+    else screen(x0 + 10.5, 2.7, z1, Math.PI, 1.1, 1.95, SG.ads[4], .6);
+    screen(x1 - 2.5, 2.7, z1, Math.PI, 1.1, 1.95, SG.ads[2], .8);
     litter(x0, -4.8, x1, z1 - .3, 1, 60); drip(x0 + 7.3, 4.7, 2.2, 3.7); drip(x1 - 9.6, 4.7, -3.1, 3.7); drip(x0 + 15.2, 4.7, 5.6, 3.7); cctv(x0 + 1, 4.7, z1 - 1, Math.PI * .75); cctv(x1 - 1, 4.7, -4, -Math.PI * .5);
     OUT.shopSpots.push({ x: x1 - .4, y: 2.4, z: -4, kind: 'wall-buy', face: [-1, 0, 0] });
   }
@@ -770,6 +801,7 @@ Station.build = function (o) {
     reg({ kind: 'train', box: TR.bounds, pos: v3(stopX, 2, zc), hit(p, nn) { sound('metal_ping', p, .9); sparks(p, 6, nn) } }); return TR }
 
   // ---------------- assemble the chosen variant
+  if (o.dress) o.dress({ batch: B, atlas: A, signs: SG, rig, addHang, shop, ad, dust, glowQuad, grime, txt, arrow, random: R });
   if (V.plat) platform(V.plat); if (V.hall) hall(V.hall); concourse(V.geo);
   const G = V.geo;
   const train = V.plat ? makeTrain(-1.8, V.plat.stopX || 0, 2) : { state: 'none', x: 0, speed: 0, doors: 0, rumble: 0, bounds: new T.Box3(), auto: false, arrive() { return false }, depart() { return false }, update() {} };
@@ -787,10 +819,17 @@ Station.build = function (o) {
   { const n = PTS.length, p = new Float32Array(n * 3), a = new Float32Array(n * 4), b = new Float32Array(n * 3); PTS.forEach((q, i) => { p.set([q[0], q[1], q[2]], i * 3); a.set([q[3], q[4], q[5], q[6]], i * 4); b.set([q[7], q[8], q[9]], i * 3) });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aP', new T.BufferAttribute(a, 4)); g.setAttribute('aB', new T.BufferAttribute(b, 3)); const pm = new T.Points(g, M.pts); pm.frustumCulled = false; pm.renderOrder = 9; root.add(pm) }
   let nVox = 0; for (const e of VX.values()) { if (o.addVox) o.addVox(e[0], e[1], e[2], e[3], e[4], -1); nVox++ }
+  if (V.power != null) {
+    for (const s of rig.segs) {
+      s.inten *= V.power;
+      for (const binding of s.real) binding[1] *= V.power;
+    }
+    for (const light of REAL) light.intensity *= V.power;
+  }
   rig.update(0, 0, null);
 
   // ---------------- runtime
-  let envs = null, envZone = -1; const one = [];
+  let envs = null, envZone = -1; const one = [], probes = [];
   const level = Object.assign(OUT, {
     variant, root, spawn: V.spawn, lights: REAL, train, interactables: IA, voxelCount: nVox, triangles: Math.round(B.tris()),
     bounds: { min: { x: -64, y: 0, z: -10 }, max: { x: 70, y: 13, z: 31 } },
@@ -812,10 +851,36 @@ Station.build = function (o) {
     /* raycast + hit in one call; returns the raycast result (or null) */
     shoot(origin, dir, maxDist, force) { const h = level.raycast(origin, dir, maxDist); if (h) level.hit(h.point, h.normal, force); return h },
     /* reflections: renders two cube probes of the level itself (call after the voxel chunks exist) so wet floors mirror the tubes */
-    bakeEnv(renderer, scene) { scene = scene || o.scene; const pm = new T.PMREMGenerator(renderer), out = []; for (const p of V.probe) { const rt = new T.WebGLCubeRenderTarget(256), cc = new T.CubeCamera(.1, 120, rt); cc.position.set(p[0], p[1], p[2]); scene.add(cc); cc.update(renderer, scene); scene.remove(cc); out.push(pm.fromCubemap(rt.texture).texture); rt.dispose() } pm.dispose();
+    bakeEnv(renderer, scene) { scene = scene || o.scene; const pm = new T.PMREMGenerator(renderer), out = [];
+      for (const probe of probes) probe.dispose();
+      probes.length = 0;
+      for (const p of V.probe) {
+        const rt = new T.WebGLCubeRenderTarget(256), cc = new T.CubeCamera(.1, 120, rt);
+        cc.position.set(...p); scene.add(cc); cc.update(renderer, scene); scene.remove(cc);
+        const probe = pm.fromCubemap(rt.texture);
+        probes.push(probe); out.push(probe.texture); rt.dispose();
+      }
+      pm.dispose();
       envs = out; envZone = -1; for (const m of M.all) { m.envMap = out[0]; m.envMapIntensity = m === M.glass ? .5 : .65; m.needsUpdate = true } return out },
     setPointScale(viewportHeightPx, fovDeg) { M.pts.uniforms.uScale.value = viewportHeightPx * .5 / Math.tan((fovDeg || 70) * Math.PI / 360) },
-    dispose() { o.scene.remove(root); root.traverse(q => { if (q.geometry) q.geometry.dispose() }) }
+    dispose() {
+      o.scene.remove(root);
+      if (Station.current === level) Station.current = null;
+      const materials = new Set(M.all), textures = new Set(M.textures);
+      // Story furniture shares GLB buffers and textures across locations.
+      for (const a of IA) if (a.sharedModel) a.sharedModel.parent.remove(a.sharedModel);
+      root.traverse(q => {
+        if (q.geometry) q.geometry.dispose();
+        if (q.isInstancedMesh) q.dispose();
+        if (q.material) materials.add(q.material);
+      });
+      for (const m of materials) {
+        if (m.map) textures.add(m.map);
+        m.dispose();
+      }
+      for (const texture of textures) texture.dispose();
+      for (const probe of probes) probe.dispose();
+    }
   });
   Station.current = level;
   return level;

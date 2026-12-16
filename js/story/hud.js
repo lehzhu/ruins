@@ -1,0 +1,84 @@
+import { maps } from './map.js';
+import {gear,doses,offer} from './equipment.js';
+import { nearbyStation } from './sim.js';
+import { createMinimap } from './minimap.js';
+
+export const $=id=>document.getElementById(id);
+export const names=['Orange','Blue','Red','Purple'];
+const story=[
+  'The PATH is sealed. Hold the food court.',
+  'Bloor–Yonge • The transfer tunnels are infected.',
+  'Union • Every outbound train is empty.',
+  'TMU / Eaton Centre • Clear the last outbreak.'
+];
+function label(id,text) {
+  const el=$(id);
+  if (el.textContent!==text) el.textContent=text;
+}
+const pad=n=>String(Math.floor(n)).padStart(2,'0');
+const details={
+  ammo:['Refill ammo','Current weapon only'], damage:['Upgrade','+50% base damage'],
+  heal:['Heal','Restore 40 HP'], grenade:['Grenade','One charge · carry up to 3'],
+  smg:['2 · SMG','Rapid fire · 32 rounds'],shotgun:['3 · Shotgun','Wide spread · 6 rounds'],
+  sword:['4 · Sword','Sweeping arc · unlimited'],
+  resistance:['Resistance','Half damage from bites'],invisible:['Invisibility','Enemies lose sight of you'],
+  frenzy:['Frenzy','Immune · eat with V or click']
+};
+export function shop(p) {
+  label('wallet',p.points+' PTS');
+  label('current',gear[p.weapon].name+' ×'+(1+p.level*.5).toFixed(1)+' · Supplies');
+  for (const b of document.querySelectorAll('[data-buy]')) {
+    const key=b.dataset.buy;
+    const {price,reason,available}=offer(p,key);
+    const [title,description]=details[key];
+    if (!b.firstChild) {
+      const note=document.createElement('small');
+      note.textContent=description;
+      b.append(document.createElement('span'),title,note);
+    }
+    b.firstChild.textContent=reason || price+' PTS';
+    b.disabled=!available;
+  }
+}
+let minimap;
+export function hud(s,me,p,fx) {
+  minimap??=createMinimap($('minimap'),$('mapped'));
+  minimap(s,p);
+  const pause=s.phase==='break', t=s.time;
+  label('timer',pad(t/3600)+':'+pad(t/60%60)+':'+pad(t%60));
+  label('location',maps[s.map].name.toUpperCase()+'  /  2067');
+  label('round','Round '+pad(s.wave)+' / 10   ·   '+(pause?'Clear':s.remaining+' left'));
+  label('hp',String(Math.ceil(p.hp)));
+  label('points',p.points+' PTS');
+  const frenzy=p.effect==='frenzy', sword=p.weapon==='sword';
+  label('ammo',frenzy?'FRENZY':sword?'∞':p.ammo+' / '+p.reserve);
+  label('tier',frenzy?'[V] / CLICK · GRAB':gear[p.weapon].name+' ×'+(1+p.level*.5).toFixed(1));
+  label('belt','[G] ×'+p.grenades+'  ·  [Q] '+(doses[p.dose]||'Empty'));
+  label('effect',p.effect?doses[p.effect]+' '+Math.ceil(p.effectTime)+'s':'');
+  $('effect').className=p.effect||'';
+  label('charge',String(Math.ceil(p.battery)));
+  label('light',' / 100  '+(p.light?'ON':'OFF')+(p.charge>0?'  +'+Math.ceil(p.charge):''));
+  $('battery').classList.toggle('low',p.battery<20);
+  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(q.hp||'DOWN')).join(' · '));
+  label('spectate',me.hp?'':'Down  /  Watching '+names[p.id]+'  /  Return next round');
+  const boss=s.enemies.find(e=>e.boss);
+  $('boss').hidden=!boss;
+  if (boss) {
+    const wrap=boss.kind==='wrap';
+    $('boss').querySelector('span').textContent=wrap?(boss.windup?'Incoming rush':'Giant wrap'):'Giant bowl';
+    $('boss').querySelector('meter').value=boss.hp/boss.maxHp;
+    $('boss').className=boss.kind;
+  }
+  const transfer=[3,5,8].includes(s.wave);
+  label('caption',pause?((transfer?story[s.map]+'  /  ':'')+'Round '+(s.wave+1)+' in '+Math.ceil(s.breakTime)+'s'):t<4?story[0]:'');
+  label('prompt',p.reload?'Reloading':nearbyStation(p,s.map)?'[X] Supplies':
+    !frenzy && !sword && !p.ammo?(p.reserve?'[R] Reload':'Empty   /   [V] Melee'):!p.battery?'Battery empty':'');
+  $('damage').style.opacity=fx.hurt;
+  $('hit').style.opacity=fx.hit;
+  $('gain').style.opacity=Math.min(1,fx.gain*2);
+  if (fx.gain>0) {
+    label('gain','+'+p.lastGain+' '+({head:'Headshot',foot:'Foot hit',body:'',blast:'Blast',eat:'Devoured',strike:'Strike'}[p.lastHit]||''));
+    label('hit','×');
+  }
+  if (!$('shop').hidden) shop(me);
+}
