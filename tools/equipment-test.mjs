@@ -47,7 +47,7 @@ test('Station keeps ammo and damage levels per slot, rejects unowned gear, retai
   send({buy:'sword'});
   send({buy:'ammo'});
   send({buy:'sword'});
-  assert.equal(p.points,20000-900-600-1200-150-750);
+  assert.equal(p.points,20000-300-200-550-75-550);
   assert.equal(p.pack.smg.ammo,32);
   p.hp=0;
   state.wave=3;
@@ -63,11 +63,12 @@ test('Automatic fire, separate reload, spread and sweeping arc',()=>{
   const {state,p,send,shop,enemy}=run();
   shop();
   send({buy:'smg'});
+  send({buy:'ammo'});
   send({fire:true},.5);
   assert.ok(p.shots>=5);
   send({reload:true},1.7);
   assert.equal(p.ammo,32);
-  assert.equal(p.reserve,160-p.shots);
+  assert.equal(p.reserve,32-p.shots);
   send({buy:'shotgun'});
   Object.assign(p,maps[0].home);
   Object.assign(enemy,{x:p.x+2,z:p.z,hp:5});
@@ -124,14 +125,14 @@ test('One carried dose, no stacking, resistance halves bites and expires after 2
   send({buy:'invisible'});
   assert.equal(p.points,19500);
   Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
-  send({use:true});
-  assert.equal(p.hp,92.5);
+  send({use:true},.37);
+  assert.deepEqual([p.hp,p.armour],[100,7.5]);
   send({buy:'invisible'});
   send({use:true});
   assert.equal(p.effect,'resistance');
   assert.equal(p.dose,'invisible');
   state.enemies.length=state.remaining=0;
-  send({},19.93);
+  send({},p.effectTime-.005);
   assert.equal(p.effect,'resistance');
   send({},.01);
   assert.equal(p.effect,null);
@@ -159,12 +160,120 @@ test('Invisible players are ignored and the AI retargets visible teammates',()=>
   send({buy:'invisible'});
   Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
   Object.assign(state.players[1],{x:p.x+2,z:p.z});
-  send({use:true});
+  send({use:true},.37);
   assert.equal(p.hp,100);
-  assert.equal(state.players[1].hp,85);
+  assert.deepEqual([state.players[1].hp,state.players[1].armour],[100,0]);
   state.players[1].hp=0;
   enemy.bite=0;
   send({},.4);
   assert.equal(p.hp,100);
   assert.equal(enemy.bite,0);
+});
+
+import {beamPower,offer} from '../js/story/equipment.js';
+
+test('Flashlight power is personal, capped, battery gated and survives slot changes',()=>{
+  const {state,p,send,shop}=run([0,1]);
+  const other=state.players[1];
+  send({buy:'flashlight'});
+  assert.equal(p.flashLevel,0);
+  shop();
+  for (const cost of [250,500,1000,2000,3000]) {
+    const before=p.points;
+    assert.equal(offer(p,'flashlight').price,cost);
+    send({buy:'flashlight'});
+    assert.equal(p.points,before-cost);
+  }
+  send({buy:'flashlight'});
+  assert.equal(p.points,13250);
+  assert.equal(offer(p,'flashlight').reason,'Maxed');
+  send({buy:'sword'});
+  assert.equal(beamPower(p),2.35);
+  assert.equal(beamPower(other),1);
+  send({light:true});
+  assert.equal(beamPower(p),0);
+  p.light=true; p.battery=0;
+  assert.equal(beamPower(p),0);
+});
+
+test('One magazine per purchase, gentle independent refill curves and no charge at capacity',()=>{
+  const {p,send,shop}=run();
+  shop();
+  send({buy:'shotgun'});
+  assert.deepEqual([p.ammo,p.reserve,p.points],[6,0,19600]);
+  assert.equal(offer(p,'smg').price,450);
+  for(let i=0;i<12;i++) {
+    p.ammo=p.reserve=0;
+    const before=p.points;
+    send({buy:'ammo'});
+    assert.deepEqual([p.ammo,p.reserve,before-p.points],[6,0,Math.min(175,75+i*10)]);
+  }
+  send({buy:'smg'});
+  assert.deepEqual([p.ammo,p.reserve,offer(p,'ammo').price],[32,0,75]);
+  p.ammo=12;
+  send({buy:'ammo'});
+  assert.deepEqual([p.ammo,p.reserve],[32,12]);
+  p.reserve=160;
+  const before=p.points;
+  send({buy:'ammo'});
+  assert.equal(p.points,before);
+  assert.equal(offer(p,'ammo').price,85);
+  send({equip:'shotgun'});
+  assert.equal(offer(p,'ammo').price,175);
+});
+
+test('Recovery waits five seconds, stops at 25 HP and never revives a teammate',()=>{
+  const {state,p,send}=run([0,1]);
+  state.enemies.length=state.remaining=0;
+  state.players[1].hp=0;
+  Object.assign(p,{hp:12,armour:0,recoveryDelay:5});
+  send({},4.5);
+  assert.deepEqual([p.hp,p.armour],[12,0]);
+  send({},1.5);
+  assert.ok(Math.abs(p.hp-17)<1e-6 && Math.abs(p.armour-10)<1e-6);
+  send({},3);
+  assert.deepEqual([p.hp,p.armour,state.players[1].hp],[25,15,0]);
+  p.hp=60;
+  send({},1);
+  assert.equal(p.hp,60);
+});
+
+test('Armour upgrades are personal and power banks work with a full battery',()=>{
+  const {state,p,send,shop}=run([0,1]);
+  shop();
+  for (const capacity of [20,25,30,30]) {
+    send({buy:'armour'});
+    assert.equal(p.armour,capacity);
+  }
+  assert.equal(p.points,20000-300-700-1400);
+  assert.equal(state.players[1].armour,15);
+  Object.assign(p,{light:false,battery:100,armour:0,recoveryDelay:5});
+  state.drops.push({id:500,kind:'bank',x:p.x,y:p.y,z:p.z,capacity:12});
+  send({});
+  assert.deepEqual([p.armour,p.charge,state.drops.length],[30,0,0]);
+});
+
+test('Matched tiers sustain the beam and surplus regenerates up to full',()=>{
+  const {state,p,shop,send}=run([0,1]);
+  shop();
+  p.battery=50;
+  send({buy:'regen'});
+  send({},1);
+  assert.ok(Math.abs(p.battery-50.2)<.01);
+  for (let level=1;level<=5;level++) {
+    send({buy:'flashlight'});
+    if (level>1) send({buy:'regen'});
+    const before=p.battery;
+    send({},.2);
+    assert.equal(p.battery,before);
+  }
+  send({buy:'regen'});
+  assert.equal(p.regenLevel,5);
+  assert.equal(state.players[1].regenLevel,0);
+  assert.equal(p.points,20000-6750-2950);
+  send({light:true},1);
+  assert.ok(Math.abs(p.battery-52.2)<.02);
+  p.battery=99.99;
+  send({});
+  assert.equal(p.battery,100);
 });

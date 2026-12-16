@@ -65,13 +65,17 @@ meter::-webkit-meter-optimum-value{background:var(--red)}
 #right{right:var(--edge);text-align:right;transform-origin:top right;transform:perspective(550px) rotateY(-16deg) rotateZ(-3deg) skewX(6deg)}
 .vital{display:flex;align-items:center;gap:.5em}
 .vital:before{content:"";background:currentColor;width:1.15em;height:1.15em;clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%)}
-#battery:before{clip-path:polygon(47% 0,90% 0,59% 40%,89% 40%,18% 100%,39% 55%,8% 55%)}
+#armour:before{clip-path:polygon(47% 0,90% 0,59% 40%,89% 40%,18% 100%,39% 55%,8% 55%)}
 strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spacing:.06em}
 .vital small{font-size:.9em;opacity:.82;white-space:pre}
 #points{font-size:1.32em;color:#fff3ca}
 #ammo{color:#ff8542}
 #team,#tier{color:#b4c1bf;font-size:.63em;margin-top:.6em}
-#battery{color:#ffe333;margin-top:.27em}
+#armour{color:#ffe333;margin-top:.22em}
+#armour.empty{color:#ff9865}
+#battery{margin-top:.5em;font-size:.85em;color:#c1d6de}
+#battery strong,#battery small{font:inherit}
+#battery strong{color:inherit}
 #battery.low{color:#ff5646}
 #boss,#caption{top:9%;max-width:43vw}
 @media(max-width:790px){.recording #location{display:none}#boss,#caption{top:26%}#round{font-size:.82em}.recording header{font-size:.69em}}
@@ -115,3 +119,4 @@ strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spac
 #mapped{color:#b4c1bf;font-size:.5em;margin-top:.45em;text-align:right;letter-spacing:.08em;white-space:nowrap}
 #hud #right{top:calc(var(--edge) + 7.9em)}
 @media(max-width:790px){#map{width:6.5em}#hud #right{top:calc(var(--edge) + 6.2em)}}
+#hit.critical{color:#ffcd63;text-shadow:0 0 9px #ed633d;font-size:36px}

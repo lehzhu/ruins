@@ -68,7 +68,7 @@ test('A pillar blocks hits and a closer wrap shields one behind it', () => {
   assert.equal(state.enemies[0], e);
 });
 
-test('Power bank odds, one owner, partial refill, increasing drain and light toggle', () => {
+test('Power bank odds, one owner, partial refill, wave-independent drain and light toggle', () => {
   for (const [chance, roll, capacity] of [[.075, 0, 0], [.074, .649, 12], [0, .65, 24], [0, .90, 40]]) {
     const samples = [chance, roll];
     const { state, step } = createGame([1, 2], () => samples.shift() ?? .5);
@@ -82,15 +82,16 @@ test('Power bank odds, one owner, partial refill, increasing drain and light tog
     assert.equal(first.charge, capacity);
     assert.equal(second.charge, 0);
     step(1);
-    near(first.battery, 33);
-    near(second.battery, 30);
+    near(first.battery, 34+dt);
+    near(second.battery, 31+dt);
     step(1, { 2: { light: true } });
-    near(second.battery, 29.6);
+    near(second.battery, 31+dt);
     state.wave = 10;
     step(1);
-    near(second.battery, 28.3);
+    near(second.battery, 31+dt);
+    second.flashLevel=5;
     second.battery = .001;
-    step(.1);
+    step(dt);
     assert.equal(second.battery, 0);
     assert.equal(second.light, false);
   }
@@ -110,13 +111,13 @@ test('Station enforces range, funds, upgrade cap, ammo and healing', () => {
   buy('ammo');
   assert.equal(p.ammo, 15);
   assert.equal(p.reserve, 90);
-  assert.equal(p.points, 100);
+  assert.equal(p.points, 175);
   buy('damage');
   assert.equal(p.level, 0);
   p.points = 4000;
   for (let i = 0; i < 4; i++) buy('damage');
   assert.equal(p.level, 3);
-  assert.equal(p.points, 200);
+  assert.equal(p.points, 2300);
   p.ammo = 9;
   p.reserve = 4;
   step(reloadSeconds + .1, { 0: { reload: true } });
@@ -160,8 +161,8 @@ test('Simultaneous bites leave independent team markers at impact through the fa
   const [e] = state.enemies;
   Object.assign(e, { x: a.x + 1, z: a.z, bite: 0 });
   state.enemies.push({ ...e, id: 99, x: b.x - 1, z: b.z });
-  step(dt);
-  assert.deepEqual([a.hp, b.hp], [85, 92.5]);
+  step(.32); assert.equal(a.hp,100); step(.03);
+  assert.deepEqual([a.hp,b.hp,a.armour,b.armour],[100,100,0,7.5]);
   const impacts = state.enemies.map(({x,z}) => ({ x, z, time: state.time }));
   assert.deepEqual(state.bites, impacts);
   e.x += 3;
@@ -177,11 +178,11 @@ test('Simultaneous bites leave independent team markers at impact through the fa
 test('Frenzy blocks bite markers, repeated hits count separately and transfers clear them', () => {
   const { state, step } = createGame([0], () => .5);
   const [p] = state.players, [e] = state.enemies;
-  Object.assign(p, { effect: 'frenzy', effectTime: .3 });
+  Object.assign(p, { effect: 'frenzy', effectTime: .5 });
   Object.assign(e, { x: p.x + 1, z: p.z, bite: 0 });
   step(dt);
   assert.deepEqual(state.bites, []);
-  step(1.95);
+  step(2.98);
   assert.equal(state.bites.length, 2);
   assert.ok(state.bites[0].time < state.bites[1].time);
   state.wave = 3;
@@ -212,7 +213,7 @@ test('Charging wrap telegraphs, resists knockdown and hits once for 30. Bowl add
       step(1);
       assert.ok(e.rush > 0);
       step(1.2);
-      assert.equal(p.hp, 70);
+      assert.deepEqual([p.hp,p.armour],[85,0]);
       assert.deepEqual(state.bites, []);
     } else assert.equal(state.remaining, 3);
   }
@@ -295,4 +296,41 @@ test('Play all ten rounds through normal spawning, scoring and shop actions', ()
   assert.ok(p.kills >= 152);
   assert.equal(p.level, 3);
   assert.equal(state.remaining, 0);
+});
+
+test('Different bite speeds allow time to dodge and reset after a miss',()=>{
+  const durations=[];
+  for(const kind of ['falafel','wrap','bowl','stack']){
+    const {state,step}=createGame([0],()=>.5);
+    const [p]=state.players, [e]=state.enemies;
+    Object.assign(e,{kind,x:p.x+1,z:p.z,speed:0,bite:0});
+    step(.1);
+    assert.ok(e.anticipation>0 && p.hp===100);
+    e.x+=2;
+    step(dt);
+    assert.equal(e.anticipation,0);
+    e.x-=2;
+    let n=0;
+    while(p.armour===15 && n<30){step(dt); n++}
+    assert.deepEqual([p.hp,p.armour],[100,0]);
+    durations.push(n);
+  }
+  assert.deepEqual(durations,[6,11,14,18]);
+});
+
+test('Impact snapshot preserves hit position, reaction and fatal pose after removal',()=>{
+  const {state,step}=createGame([0],()=>.5);
+  const [p]=state.players,[e]=state.enemies;
+  step(dt,{0:aim(p,e,1)});
+  assert.equal(state.impacts[0].region,'body');
+  assert.equal(state.impacts[0].fatal,false);
+  step(.25);
+  step(dt,{0:aim(p,e)});
+  const hit=state.impacts.at(-1);
+  assert.equal(hit.region,'head');
+  assert.equal(hit.pose.kind,e.kind);
+  assert.ok(hit.fatal && Number.isFinite(hit.y));
+  assert.ok(!state.enemies.includes(e));
+  step(5.6);
+  assert.equal(state.impacts.length,0);
 });
