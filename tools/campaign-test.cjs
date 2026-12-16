@@ -2,14 +2,16 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM,
     args: ['--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: {width: 960, height: 600} });
     const errors = [];
     page.on('pageerror', e => { console.error(e); errors.push(e.message) });
     await page.addInitScript(() => localStorage.setItem('scrawl6-settings', '{"gfx":"low"}'));
-    await page.goto(process.env.BASE_URL || 'http://localhost:8108/', {waitUntil:'domcontentloaded', timeout:120000});
+    const entry = new URL(process.env.BASE_URL || 'http://localhost:8108/');
+    entry.searchParams.set('level','bayview');
+    await page.goto(entry.href, {waitUntil:'domcontentloaded', timeout:120000});
     async function ready() {
       await page.waitForFunction(() => window.__g?.state() === 'title', null, {timeout:120000});
     }

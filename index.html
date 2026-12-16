@@ -1,177 +1,102 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scrawl: Ruins of the Six</title>
-<meta name="claude:search" content="A first-person survival extraction game in a frozen, neon-lit, post-apocalyptic Toronto at night, built on the real streets around Queen Street West and Spadina Avenue. Blow apart destructible brick buildings, evade hunter drones, trade with raccoons, and write words in a chalk lexicon to summon items. Photoreal-leaning cyberpunk winter city with snow, streetcar tracks and neon, in the vein of voxel destruction sandboxes and extraction shooters.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--ink:#eef3ff;--dim:#9aa6c4;--red:#ff2a3d;--cyan:#2de2e6;--amber:#ffb347;--bg:#04050b;--panel:#0a0d1c;--line:#24305a;--s1:8px;--s2:16px;--s3:24px}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 'Chakra Petch',system-ui,sans-serif;overflow:hidden}
-#view{position:fixed;inset:0}#view canvas{display:block;width:100%;height:100%}
-.hud{position:fixed;pointer-events:none}
-.fx{inset:0;opacity:0;background-size:100% 100%}
-#hurt{background:radial-gradient(ellipse at center,transparent 50%,rgba(200,0,20,.55))}
-#spot{inset:0}#spot i{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px;border-radius:50%;border-top:6px solid #ffb347;opacity:0;filter:drop-shadow(0 0 6px #ffb347)}#spot i:after{content:"";position:absolute;left:50%;top:-16px;margin-left:-8px;border:8px solid transparent;border-bottom:10px solid #ffb347}
-#volt{background:radial-gradient(ellipse at center,transparent 58%,rgba(45,226,230,.45))}
-#glow{background:radial-gradient(ellipse at center,transparent 55%,rgba(255,150,60,.4))}
-#pick{background:radial-gradient(ellipse at center,transparent 50%,rgba(45,226,230,.6))}
-#blood.low{animation:beat 1s infinite}@keyframes beat{50%{filter:brightness(1.5)}}
-#dir{inset:0}#dir i{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;border-radius:50%;border-top:6px solid rgba(255,40,60,.85);opacity:0;transition:opacity .6s}
-#cross{left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px}
-#cross:before{content:'';position:absolute;left:21px;top:21px;width:6px;height:6px;border-radius:50%;background:#f4f7ff;box-shadow:0 0 0 1.5px rgba(0,0,0,.85)}
-
-#hit{left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .15s}
-#hit:before,#hit:after{content:'';position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#fff;transform:rotate(45deg)}#hit:after{transform:rotate(-45deg)}
-#hit.kill:before,#hit.kill:after{background:var(--red)}
-#prompt{left:50%;top:calc(50% + 44px);transform:translateX(-50%);display:none;align-items:center;gap:8px;font-weight:600;font-size:15px;text-shadow:0 1px 3px #000}
-#say{left:50%;bottom:16%;transform:translateX(-50%);font:24px 'Permanent Marker',cursive;color:#fff;opacity:0;transition:opacity .4s;text-align:center;max-width:80vw;text-shadow:0 2px 6px #000}
-#strip{left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:6px;opacity:0;transition:opacity .4s}
-#strip div{min-width:96px;padding:5px 9px;background:rgba(4,6,14,.6);border:1px solid rgba(45,226,230,.3);font-size:13px;line-height:1.2}
-#strip div.on{border-color:var(--red)}#strip em{display:block;font:15px 'Permanent Marker',cursive;font-style:normal}#strip small{color:var(--dim)}
-#obj{left:50%;top:9%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .8s;text-shadow:0 2px 6px #000}
-#obj b{display:block;font-size:26px;line-height:1.1}#obj span{color:var(--dim)}
-k{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border:1px solid #3a4670;border-bottom-width:3px;background:#121733;font-weight:700;font-size:14px}
-k:empty{visibility:hidden}k.wide{min-width:74px}
-.panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,4,10,.72);padding:var(--s2);overflow:auto;backdrop-filter:blur(2px)}
-.panel.on{display:flex}
-.card{max-width:640px;width:100%;background:var(--panel);border:1px solid var(--line);padding:clamp(18px,4vw,32px)}
-h1{font:700 clamp(34px,6vw,56px)/1.02 'Chakra Petch',sans-serif;margin:0 0 6px}h1 span{color:var(--red)}
-h2{font-size:28px;line-height:1.1;margin:0 0 12px}
-.row{display:flex;gap:var(--s1);flex-wrap:wrap;align-items:center}
-button{font:700 17px 'Chakra Petch',sans-serif;min-height:46px;padding:0 22px;border:1px solid transparent;background:var(--red);color:#fff;cursor:pointer}
-button.alt{background:transparent;border-color:var(--line);color:var(--ink)}
-button.danger{background:transparent;border-color:#5a2a30;color:#ff8a94}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.loop{display:flex;align-items:center;gap:6px;margin:14px 0;flex-wrap:wrap}
-@media(max-width:520px){.loop{display:grid;grid-template-columns:auto auto auto;justify-content:start}.loop i:nth-of-type(2){display:none}}
-.loop span{border:1px solid var(--cyan);color:var(--cyan);padding:4px 12px;font-weight:700}.loop span.r{border-color:var(--red);color:var(--red)}
-.loop i{width:22px;height:2px;background:var(--dim);position:relative}.loop i:after{content:'';position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--dim);border-right:0}
-.kb{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin:10px 0 4px}.grp{display:grid;justify-items:center;gap:4px}.grp .row{gap:4px}
-.grp small{color:var(--dim);font-size:13px}.r{color:var(--red)}.c{color:var(--cyan)}
-.note{font-size:14px;color:var(--dim);margin:8px 0}
-.bar{height:8px;background:#141a36;margin:14px 0 6px}.bar i{display:block;height:100%;width:0;background:var(--cyan);transition:width .2s}
-#lexf{display:flex;gap:10px;flex-wrap:wrap}
-#lexw{flex:1 1 240px;font:24px 'Permanent Marker',cursive;padding:10px 14px;background:#03040a;color:#fff;border:2px solid var(--line);min-height:52px}
-#lexmsg{min-height:28px;color:var(--amber);margin:10px 0 6px}
-#sugg{display:flex;flex-wrap:wrap;gap:6px}#sugg button{min-height:36px;padding:0 12px;font:16px 'Permanent Marker',cursive;background:transparent;border-color:var(--line);color:var(--ink)}
-.set{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:12px;align-items:center;margin:10px 0}
-.set output{color:var(--dim);text-align:right}
-input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
-.seg{display:flex}.seg button{min-height:38px;padding:0 14px;background:transparent;border-color:var(--line);color:var(--dim);font-size:15px}.seg button[aria-pressed=true]{color:#fff;border-color:var(--red);background:rgba(255,42,61,.22)}
-#title{background:linear-gradient(90deg,rgba(3,4,10,.94) 0,rgba(3,4,10,.75) 34%,rgba(3,4,10,0) 62%),url(assets/art/cover-hooded-scavenger.webp) 70% center/cover no-repeat #04050b;justify-content:flex-start;padding-left:max(4vw,16px);backdrop-filter:none}
-#title .card{background:rgba(8,10,22,.55);border-color:rgba(36,48,90,.6);max-width:560px}
-@media(max-width:760px){#title{background-position:78% center;justify-content:center;padding-left:16px}#title .card{background:rgba(8,10,22,.82)}}
-.hb{position:fixed;pointer-events:none;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.8);line-height:1}
-#htl{left:22px;top:18px}#htl small,#htr small{display:block;font-size:12px;letter-spacing:.06em;color:var(--dim);font-weight:600;margin-bottom:4px}
-#hobj{display:block;font-size:14px;letter-spacing:.14em;color:var(--ink);font-weight:600;text-transform:uppercase}#hobj i{font-style:italic;color:#ff7a2a;margin-right:6px}
-#htr{right:22px;top:18px;text-align:right}#htr b{font-size:28px}#htr span{display:block;font-size:14px;color:var(--amber);margin-top:4px}
-#hbl{left:22px;bottom:20px;display:flex;align-items:center;gap:10px}#hbl b{font-size:30px}#hbl i{display:block;width:150px;height:6px;background:rgba(255,255,255,.18)}#hbl i s{display:block;height:100%;background:var(--red)}
-#hbr{right:22px;bottom:20px;text-align:right}#hbr b{font-size:44px}#hbr em{font-style:normal;font-size:20px;color:var(--dim)}#hbr span{display:block;font-size:13px;color:var(--dim);margin-top:4px;font-weight:600}
-#nextw{left:50%;top:24%;transform:translateX(-50%);font-size:26px;opacity:0}
-#wavebig{left:50%;top:30%;transform:translateX(-50%);font-size:64px;color:var(--red);opacity:0}
-#pops{left:calc(50% + 40px);top:calc(50% - 10px);display:grid;gap:2px}.pop{font-size:16px;color:#ffe08a;animation:up .9s forwards}.pop.head{color:#ff8a5a}
-@keyframes up{to{transform:translateY(-26px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.pop{animation:none}}
-@media(prefers-reduced-motion:reduce){#blood.low{animation:none}*{transition:none!important}}
-#lvls{gap:6px;margin:10px 0 4px}#lvls button{padding:6px 12px;font-size:13px;opacity:.6}#lvls button.on{opacity:1;outline:1px solid #ff7a2a}
-#route{color:#ffb678;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
-#title .card{border:0;background:linear-gradient(100deg,#080b12ed,#080b1299);border-left:3px solid #ec633b}
-#brief{color:#dae0ea;max-width:42ch;line-height:1.45;margin:.75em 0}
-#title .kb{margin:14px 0}
-#title .loop{display:none}
-#lvls button.on{outline:none;background:#ede3d1;color:#111}
-#hs{font-size:13px;color:#ffcf91}
-#hobj{max-width:27ch}
-#title .card{max-height:96vh;overflow:auto}
-#title summary{cursor:pointer;color:#cad4e6;font-weight:600}
-#title .bar{height:3px;margin-top:18px}
-#title h1{margin-top:9px;font-size:clamp(30px,4.8vw,50px)}
-#title .card{scrollbar-width:thin}
-</style>
+<title>PATH 2067</title>
+<script>
+  if (new URLSearchParams(location.search).has('level')) location.replace('scrawl.html'+location.search+location.hash);
+</script>
+<link rel="stylesheet" href="js/story/story.css">
 </head>
 <body>
-<div id="view"></div>
-<div class="hud fx" id="frost"></div><div class="hud fx" id="blood"></div><div class="hud fx" id="hurt"></div><div class="hud fx" id="volt"></div><div class="hud fx" id="glow"></div><div class="hud fx" id="pick"></div>
-<div class="hud" id="dir"><i></i></div><div class="hud" id="spot"><i></i></div>
-<div class="hud" id="cross"><svg viewBox="0 0 48 48" width="48" height="48"><g transform="rotate(-90 24 24)"><circle id="trk" cx="24" cy="24" r="18" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="6" style="opacity:0"/><circle id="ring" cx="24" cy="24" r="18" fill="none" stroke="#ff2a3d" stroke-width="4" stroke-dasharray="113" stroke-dashoffset="113"/></g></svg></div>
-<div class="hud" id="hit"></div>
-<div class="hud" id="prompt"><k>E</k><span></span></div>
-<div class="hud" id="say"></div>
-<div class="hud" id="strip"></div>
-<div class="hb" id="htl"><span id="hobj"></span></div>
-<div class="hb" id="htr"><small>POINTS</small><b id="hp">500</b><span id="hd"></span><span id="hs"></span></div>
-<div class="hb" id="hbl"><b id="hh">100</b><i><s id="hbar" style="width:100%"></s></i></div>
-<div class="hb" id="hbr"><b id="hm">12</b><em> / <span id="hr" style="display:inline;font-size:20px;color:var(--dim)">84</span></em><span id="hwn">Sidearm</span></div>
-<div class="hb" id="nextw"></div><div class="hb" id="wavebig"></div><div class="hb" id="pops"></div>
-<div class="hud" id="obj"><b>Queen &amp; Spadina</b><span>Survive the sweep · spend points at the shrines</span></div>
-
-<div class="panel on" id="title"><div class="card">
-<div id="route"></div><h1>Scrawl<br><span>Ruins of the Six</span></h1>
-<div class="loop"><span class="r">Evade the machines</span><i></i><span>Earn points</span><i></i><span>T · write a word</span><i></i><span>Reach the surface</span></div>
-<div class="row" id="lvls"><button type="button" class="alt" data-l="bayview">Bayview</button><button type="button" class="alt" data-l="line2">Line 2</button><button type="button" class="alt" data-l="path">PATH</button><button type="button" class="alt" data-l="street">Street</button></div>
-<p id="brief"></p><details><summary>Controls</summary><div class="kb">
-<div class="grp"><div class="row"><k></k><k>W</k><k></k></div><div class="row"><k>A</k><k>S</k><k>D</k></div><small>move</small></div>
-<div class="grp"><k class="wide">Shift</k><small>sprint</small><k class="wide">Space</k><small>jump</small></div>
-<div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">fire</b> · <b class="c">aim</b></small></div>
-<div class="grp"><k>T</k><small>write</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>E</k><small>interact</small><k>G</k><small>build</small></div>
-<div class="grp"><div class="row"><k>1</k><k>2</k><k>3</k><k>4</k><k>5</k></div><small>hands · items</small></div>
-</div></details>
-<div class="bar"><i id="loadbar"></i></div>
-<p class="note" id="loadt">Loading the city…</p>
-<p class="note" id="touchnote" hidden>Play on a computer with a keyboard and mouse.</p>
-<div class="row"><button id="go" type="button" disabled>Start</button><button class="alt" id="opt1" type="button">Settings</button></div>
-</div></div>
-
-<div class="panel" id="lex"><div class="card">
-<h2><label for="lexw" id="lext">Your first word</label></h2>
-<form id="lexf" autocomplete="off"><input id="lexw" maxlength="30" placeholder="ladder, axe, parka…" enterkeyhint="go"><button type="submit">Write word</button></form>
-<p id="lexmsg"></p>
-<div id="sugg"></div>
-</div></div>
-
-<div class="panel" id="paused"><div class="card">
-<h2 id="pauseh">Paused</h2>
-<p class="note" id="carry"></p>
-<div class="row"><button id="resume" type="button">Resume</button><button class="alt" id="opt2" type="button">Settings</button></div>
-<div class="row" style="margin-top:28px;justify-content:flex-end"><button class="danger" id="restart" type="button">Restart run</button></div>
-</div></div>
-
-<div class="panel" id="settings"><div class="card">
-<h2>Settings</h2>
-<div class="set"><label for="sens">Mouse speed</label><input id="sens" type="range" min="0.2" max="3" step="0.1"><output id="sensv"></output></div>
-<div class="set"><label for="fov">Field of view</label><input id="fov" type="range" min="60" max="100" step="1"><output id="fovv"></output></div>
-<div class="set"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05"><output id="volv"></output></div>
-<div class="set"><span>Invert look</span><div class="seg" id="inv"><button type="button" data-v="0">Off</button><button type="button" data-v="1">On</button></div><span></span></div>
-<div class="set"><span>Graphics</span><div class="seg" id="gfx"><button type="button" data-v="low">Fast</button><button type="button" data-v="high">Quality</button></div><span></span></div>
-<div class="row"><button id="sdone" type="button">Done</button></div>
-</div></div>
-
-<div class="panel" id="end"><div class="card"><h2 id="endt">Extracted</h2><p id="endd"></p><div class="row"><button id="continueRun" hidden>Continue to Queen &amp; Spadina</button><button id="again" type="button">Run it again</button></div></div></div>
-
+<canvas id="view"></canvas>
+<div id="damage"></div>
+<header><span><i></i> REC &nbsp; <time id="timer">00:00:00</time></span>
+<span id="location">TORONTO &nbsp; / &nbsp; ONTARIO</span></header>
+<main id="menu">
+  <section id="start">
+    <div class="eyebrow">TORONTO UNDERGROUND</div>
+    <h1>PATH <em>2067</em></h1>
+    <p>The virus has turned Toronto into walking shawarma.<br>Survive ten rounds from the PATH to Eaton Centre.</p>
+    <div class="picker"><label>JACKET</label><div id="colors"></div><span id="colorName"></span></div>
+    <div class="actions">
+      <button id="solo" class="primary" disabled>Loading</button>
+      <button id="coop" disabled>Co-op <small>2–4</small></button>
+    </div>
+    <nav><button id="controls">Controls</button><a href="scrawl.html">Play Scrawl ↗</a></nav>
+  </section>
+  <section id="connect" hidden>
+    <div class="eyebrow">STORY &nbsp; / &nbsp; 2–4 PLAYERS</div>
+    <h2>LOCAL CO-OP</h2>
+    <div id="selection"></div>
+    <button class="primary" id="create">Host room</button>
+    <form id="join"><input id="code" required pattern="[A-Za-z]{4}" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Four-letter room code"><button>Join room</button></form>
+    <button class="back">← Back</button>
+  </section>
+  <section id="room" hidden>
+    <div class="eyebrow">LOCAL CO-OP &nbsp; / &nbsp; ROOM CODE</div>
+    <h2 id="pin"></h2>
+    <div id="slots"></div>
+    <button id="launch" class="primary">Start story</button>
+    <button class="back">Leave room</button>
+  </section>
+  <output id="error" role="alert"></output>
+</main>
+<div id="hud" hidden>
+  <div id="round"></div><div id="boss" hidden><span></span><meter max="1"></meter></div>
+  <div id="caption"></div>
+  <div id="cross"></div><div id="hit"></div><div id="gain"></div>
+  <div id="prompt"></div><div id="spectate"></div>
+  <div id="left"><div class="vital"><strong id="hp"></strong><small> / 100</small></div>
+    <div class="vital" id="battery"><strong id="charge"></strong><small id="light"></small></div>
+    <div id="team"></div>
+  </div>
+  <div id="map"><canvas id="minimap" aria-hidden="true"></canvas><div id="mapped"></div></div>
+  <div id="right"><div id="points"></div><strong id="ammo"></strong><div id="tier"></div><div id="belt"></div><div id="effect"></div></div>
+</div>
+<div id="overlay" hidden>
+  <section id="help" hidden>
+    <div class="eyebrow" id="pauseLabel"></div>
+    <h2>CONTROLS</h2>
+    <dl><dt>WASD / Shift</dt><dd>Move / Sprint</dd><dt>Mouse</dt><dd>Look</dd>
+    <dt>Hold right click or E</dt><dd>Aim down sights</dd>
+    <dt>Left click / R</dt><dd>Fire / Reload</dd><dt>V</dt><dd>Knife swipe</dd><dt>F</dt><dd>Flashlight</dd>
+    <dt>1–4 / Wheel</dt><dd>Switch gear</dd><dt>G</dt><dd>Toss grenade</dd>
+    <dt>Q</dt><dd>Use dose</dd><dt>Frenzy · V / Click</dt><dd>Grab / Strike boss</dd>
+    <dt>X</dt><dd>Supply station</dd><dt>Esc</dt><dd>Pause / Resume</dd></dl>
+    <p>Aim for the filling for bonus points. Shoot the feet to knock down regular zombies. Walk over power banks to recharge.</p>
+    <button id="resume" class="primary">Back</button><button class="quit">Quit run</button>
+  </section>
+  <section id="shop" hidden>
+    <div class="eyebrow" id="wallet"></div><h2>SUPPLIES</h2>
+    <div class="shopGrid">
+      <fieldset><legend id="current"></legend>
+        <button data-buy="ammo"></button><button data-buy="damage"></button><button data-buy="heal"></button>
+        <button data-buy="grenade"></button>
+      </fieldset>
+      <fieldset><legend>Gear</legend>
+        <button data-buy="smg"></button><button data-buy="shotgun"></button><button data-buy="sword"></button>
+        <small>Buying equips it. Switch with 1–4 or the wheel.</small>
+      </fieldset>
+      <fieldset><legend>Doses · 20s</legend>
+        <button data-buy="resistance"></button><button data-buy="invisible"></button><button data-buy="frenzy"></button>
+        <small>Carry one dose. Press Q to activate.</small>
+      </fieldset>
+    </div>
+    <button id="close">Back to game</button>
+  </section>
+  <section id="end" hidden>
+    <div class="eyebrow">END OF RECORDING</div><h2 id="result"></h2><p id="stats"></p>
+    <button class="quit primary">Main menu</button>
+  </section>
+</div>
+<div id="tape"></div>
 <script src="js/vendor/three-r128/three.min.js"></script>
 <script src="js/vendor/three-r128/GLTFLoader.js"></script>
 <script src="js/vendor/three-r128/meshopt_decoder.js"></script>
 <script src="js/vendor/three-r128/BufferGeometryUtils.js"></script>
-<script src="js/vendor/three-r128/SkeletonUtils.js"></script>
-<script src="js/vendor/three-r128/CopyShader.js"></script>
-<script src="js/vendor/three-r128/LuminosityHighPassShader.js"></script>
-<script src="js/vendor/three-r128/FXAAShader.js"></script>
-<script src="js/vendor/three-r128/EffectComposer.js"></script>
-<script src="js/vendor/three-r128/RenderPass.js"></script>
-<script src="js/vendor/three-r128/ShaderPass.js"></script>
-<script src="js/vendor/three-r128/UnrealBloomPass.js"></script>
-<script src="js/arch.js"></script>
-<script src="js/ground.js"></script>
-<script src="js/scrawl.js"></script>
 <script src="js/station.js"></script>
-<script src="js/phys.js"></script>
-<script src="js/fp.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/game.js"></script>
+<script type="module" src="js/story/main.js"></script>
 </body>
 </html>

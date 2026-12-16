@@ -1,0 +1,21 @@
+// Load the Blender assets once. Instances share their material maps and meshes.
+const loader=new THREE.GLTFLoader();
+async function model(name) {
+  try {
+    const {scene}=await loader.loadAsync(new URL('../../assets/story/'+name+'.glb',import.meta.url).href);
+    scene.traverse(part=>{
+      if (!part.isMesh) return;
+      part.castShadow=part.receiveShadow=true;
+      part.material.envMapIntensity=.7;
+    });
+    return scene;
+  } catch (err) {
+    console.warn('Using procedural geometry for '+name,err);
+    return null;
+  }
+}
+const [chair,table,foil]=await Promise.all([
+  model('food_court_chair'),model('cafe_table_round'),model('shawarma_foil_cuff')
+]);
+export const furniture={chair,table};
+export const cuff=foil;

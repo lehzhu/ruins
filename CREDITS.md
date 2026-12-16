@@ -45,3 +45,12 @@ Weapon behaviour reference (figures used for capacity, reload steps and handling
 | `assets/station/fonts/Jost-500.woff2`, `Jost-600.woff2` (station-name lettering, stand-in for the TTC's Toronto Subway face) | [Jost](https://github.com/indestructible-type/Jost) by indestructible type, via `@fontsource/jost` 5.3.1 | SIL OFL 1.1 (`assets/station/fonts/OFL.txt`) |
 
 The main game ships Three.js r128 and its example scripts from [three@0.128.0](https://www.npmjs.com/package/three/v/0.128.0) under the [MIT license](js/vendor/three-r128/LICENSE). The included meshoptimizer decoder is copyright 2016–2020 Arseny Kapoulkine under the [MIT license](js/vendor/three-r128/LICENSE.meshoptimizer).
+
+## PATH 2067
+
+- The user supplied the Falcon Neo explosion flipbook at `assets/story/burst.png`. The game adds animated sparks, depth occlusion, light spill and audio. The arcade SMG and shotgun are generated in Three.js. The sword uses the existing Poly Haven model in `assets/props`.
+- Falcon Neo supplied the animated first-person Frenzy rig and the reach, bite and chew sounds in `assets/story/frenzy/`.
+- Falcon Neo Illustration generated the original toasted pita diffuse and normal maps for the 3D wraps and both transparent boss portraits in `assets/story`. The characters are animated Three.js meshes.
+- Falcon Neo also built the food court chair, café table and crinkled foil cuff in Blender. The three GLBs in `assets/story` include their own colour, normal, roughness and metallic maps. The first-person swipe uses the existing fish knife prop.
+- Anton and IBM Plex Mono are bundled locally via Fontsource under the SIL Open Font License. See [Anton](assets/story/anton-LICENSE.txt) and [IBM Plex Mono](assets/story/ibm-plex-mono-LICENSE.txt).
+- Story reuses the Scrawl station kit, sidearm model and audio synth. The four locations are fictionalized for play. The linked moodboard references are for study only.

@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGame} from '../js/story/sim.js';
+import {maps,burstClearance} from '../js/story/map.js';
+
+test('Full-size bursts fit below the local ceiling on both floors and stairs',()=>{
+  for (const map of maps) {
+    const {sx0,sx1,cx1,cz0,cz1}=map.geo;
+    const hallCeiling={path:4.72,line2:4.44,bayview:4.32}[map.variant];
+    for (const [x,z,ceiling] of [
+      [0,4,hallCeiling], [(sx0+sx1)/2,18,8.72],
+      [cx1-4,(cz0+cz1)/2,8.72], [cx1+5,(cz0+cz1)/2,11.93]
+    ]) {
+      const floor=map.floor(x,z);
+      assert.notEqual(floor,null);
+      const y=floor+.09;
+      const size=burstClearance(map,{x,y,z});
+      assert.ok(size>2 && y+size<ceiling, map.name+' at '+x+','+z);
+    }
+  }
+});
+
+const dt=1/30;
+function run(colors=[0]) {
+  const {state,step}=createGame(colors,()=>.5);
+  const [p]=state.players, enemy=state.enemies[0];
+  p.points=20000;
+  enemy.speed=0;
+  const send=(input,seconds=dt)=>step(seconds,{0:input});
+  const shop=()=>Object.assign(p,maps[0].stations[0],{x:-12});
+  return {state,p,enemy,send,shop};
+}
+test('Station keeps ammo and damage levels per slot, rejects unowned gear, retains purchases on revival',()=>{
+  const {state,p,send,shop}=run([0,1]);
+  send({equip:'smg',buy:'smg'});
+  assert.equal(p.weapon,'sidearm');
+  shop();
+  send({buy:'smg'});
+  send({buy:'damage'});
+  send({fire:true});
+  assert.deepEqual([p.weapon,p.ammo,p.level],['smg',31,1]);
+  send({buy:'shotgun'});
+  assert.deepEqual([p.ammo,p.level],[6,0]);
+  send({equip:'smg'});
+  assert.deepEqual([p.ammo,p.level],[31,1]);
+  send({buy:'ammo'});
+  send({buy:'sword'});
+  send({buy:'ammo'});
+  send({buy:'sword'});
+  assert.equal(p.points,20000-900-600-1200-150-750);
+  assert.equal(p.pack.smg.ammo,32);
+  p.hp=0;
+  state.wave=3;
+  state.remaining=state.enemies.length=0;
+  send({},15.1);
+  assert.equal(state.map,1);
+  assert.equal(p.weapon,'sidearm');
+  send({equip:'smg'});
+  assert.equal(p.level,1);
+  assert.equal(p.ammo,32);
+});
+test('Automatic fire, separate reload, spread and sweeping arc',()=>{
+  const {state,p,send,shop,enemy}=run();
+  shop();
+  send({buy:'smg'});
+  send({fire:true},.5);
+  assert.ok(p.shots>=5);
+  send({reload:true},1.7);
+  assert.equal(p.ammo,32);
+  assert.equal(p.reserve,160-p.shots);
+  send({buy:'shotgun'});
+  Object.assign(p,maps[0].home);
+  Object.assign(enemy,{x:p.x+2,z:p.z,hp:5});
+  send({fire:true,pitch:-.23});
+  assert.equal(p.ammo,5);
+  assert.equal(p.kills,1);
+  assert.equal(p.hits,1);
+  shop();
+  send({buy:'sword'},.9);
+  Object.assign(p,maps[0].home);
+  state.enemies=[-1,1].map(s=>({...enemy,x:p.x+1.7,z:p.z+s*.65,id:s+8,hp:2}));
+  send({fire:true,pitch:0});
+  assert.equal(p.kills,3);
+  assert.equal(p.slashes,1);
+  assert.equal(p.ammo,0);
+});
+test('G toss spends once, has a fuse, respects cover and never injures players',()=>{
+  const {state,p,send,shop,enemy}=run([0,1]);
+  shop();
+  send({buy:'grenade'});
+  send({buy:'grenade'});
+  assert.equal(p.grenades,3);
+  assert.equal(p.points,19700);
+  send({toss:true},.8);
+  assert.equal(p.grenades,2);
+  const g=state.grenades[0];
+  assert.ok(g.x>p.x && g.fuse>0);
+  Object.assign(g,{x:-7,z:.5,y:1.09,vx:0,vy:0,vz:0});
+  Object.assign(p,{x:-7,z:.5});
+  Object.assign(state.players[1],{x:-7,z:.4});
+  const at=(id,x,z)=>({...enemy,id,x,z,bite:5});
+  const boss={...at(4,-7,3),hp:35,boss:true};
+  const covered=at(3,-4,.5), far=at(5,-14,.5);
+  state.enemies=[at(1,-7,2.4),at(2,-8,.5),covered,boss,far];
+  state.remaining=state.enemies.length;
+  send({},.36);
+  assert.equal(state.bursts.length,0);
+  send({},.05);
+  assert.equal(state.bursts.length,1);
+  assert.equal(state.grenades.length,0);
+  assert.deepEqual(state.enemies,[covered,boss,far]);
+  assert.equal(boss.hp,25);
+  assert.equal(p.lastGain,230);
+  assert.deepEqual(state.players.map(p=>p.hp),[100,100]);
+  send({},1.2);
+  assert.equal(state.bursts.length,1);
+  send({},.81);
+  assert.equal(state.bursts.length,0);
+});
+test('One carried dose, no stacking, resistance halves bites and expires after 20s',()=>{
+  const {state,p,send,shop,enemy}=run();
+  shop();
+  send({buy:'resistance'});
+  send({buy:'invisible'});
+  assert.equal(p.points,19500);
+  Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
+  send({use:true});
+  assert.equal(p.hp,92.5);
+  send({buy:'invisible'});
+  send({use:true});
+  assert.equal(p.effect,'resistance');
+  assert.equal(p.dose,'invisible');
+  state.enemies.length=state.remaining=0;
+  send({},19.93);
+  assert.equal(p.effect,'resistance');
+  send({},.01);
+  assert.equal(p.effect,null);
+});
+test('Frenzy requires taps, blocks damage, eats regulars one by one and hits bosses for six',()=>{
+  const {state,p,send,shop,enemy}=run();
+  shop();
+  send({buy:'frenzy'});
+  assert.equal(p.points,16000);
+  Object.assign(enemy,{x:p.x+1,z:p.z,bite:0,hp:10});
+  const boss={...enemy,id:77,boss:true,hp:35,x:p.x+1.6};
+  state.enemies.push(boss);
+  send({use:true,grab:true,fire:true},.9);
+  assert.equal(p.grabs,1);
+  assert.equal(p.kills,1);
+  assert.equal(p.hp,100);
+  assert.equal(boss.hp,35);
+  send({melee:true});
+  assert.equal(boss.hp,29);
+  assert.equal(p.ammo,15);
+});
+test('Invisible players are ignored and the AI retargets visible teammates',()=>{
+  const {state,p,send,shop,enemy}=run([0,1]);
+  shop();
+  send({buy:'invisible'});
+  Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
+  Object.assign(state.players[1],{x:p.x+2,z:p.z});
+  send({use:true});
+  assert.equal(p.hp,100);
+  assert.equal(state.players[1].hp,85);
+  state.players[1].hp=0;
+  enemy.bite=0;
+  send({},.4);
+  assert.equal(p.hp,100);
+  assert.equal(enemy.bite,0);
+});
