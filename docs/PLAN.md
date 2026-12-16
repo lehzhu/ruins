@@ -11,7 +11,7 @@ The lunchtime crowd has turned into walking shawarma. Up to four survivors enter
 | 6–8 | Hold Union as battery drain rises. Use the 15-second breaks for purchases. |
 | 9–10 | Fight into TMU / Eaton Centre. Clear the giant bowl and all reinforcements to win. |
 
-Losing all active survivors ends the run. Otherwise a downed player watches a living teammate until the next round. A restart clears inventory, score, timers and enemies. Story includes four equipment slots, grenades and three timed consumables. [Explosion studies](moodboards/explosions.md) informed the Falcon flipbook. Endless play and classes remain future work.
+Losing all active survivors at the same moment ends the run. Otherwise a downed player watches a living teammate through a personal respawn countdown of 60, 120 and then 240 seconds. A restart clears inventory, score, timers and enemies. Story includes four equipment slots, grenades and three timed consumables. [Explosion studies](moodboards/explosions.md) informed the Falcon flipbook. Endless play and classes remain future work.
 
 ## Simulation and co-op
 
