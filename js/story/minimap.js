@@ -1,14 +1,15 @@
 // Camcorder minimap: a north-up floor plan that develops only where the
 // viewer has had line of sight. Built from each level's floor(x, z), so it
-// always matches the walkable geometry. One pixel is half a metre.
+// always matches the walkable geometry. One cell is half a metre.
 import { maps } from './map.js';
 import { colors } from './render.js';
+import { biteHold, biteFade } from './sim.js';
 
 const CELL = 0.5, X0 = -40, Z0 = -8, GW = 224, GH = 84;   // world grid, covers every level
 const VW = 72, VH = 52;                                  // view window in cells (36 × 26 m)
 const SIGHT = 11;                                        // metres the reveal reaches
 const RAYS = 120;
-const PAPER = [247, 243, 223], PHOSPHOR = [121, 255, 116], RED = [255, 73, 61];
+const PAPER = [247, 243, 223], PHOSPHOR = [121, 255, 116];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const team = colors.map(c => [c >> 16 & 255, c >> 8 & 255, c & 255]);
 
@@ -52,11 +53,18 @@ function reveal(level, x, z, now) {
 }
 
 export function createMinimap(canvas, label) {
-  canvas.width = VW; canvas.height = VH;
+  // Keep the dithered floor at its original resolution. Draw small moving
+  // symbols at higher resolution so the arrow retains its point at any yaw.
+  const scale = 3, floor = document.createElement('canvas');
+  floor.width = VW; floor.height = VH;
+  const tiles = floor.getContext('2d');
+  canvas.width = VW * scale; canvas.height = VH * scale;
   const g = canvas.getContext('2d');
-  const img = g.createImageData(VW, VH);
+  g.scale(scale, scale);
+  g.imageSmoothingEnabled = false;
+  const img = tiles.createImageData(VW, VH);
   let frame = 0, lastText = '';
-  return function update(s, viewer) {
+  return function update(s, viewer, heading = viewer.yaw) {
     const level = levels[s.map], now = performance.now() / 1000;
     for (const p of s.players) if (p.hp) {
       if (p === viewer || frame % 4 === 0) reveal(level, p.x, p.z, now);   // teammates map for you too
@@ -99,15 +107,45 @@ export function createMinimap(canvas, label) {
       if (level.seen[j * GW + i] >= 0) dot(st.x, st.z, PHOSPHOR, PLUS);
     }
     for (const p of s.players) if (p !== viewer && p.hp) dot(p.x, p.z, team[p.id], [[0, 0], [1, 0], [0, 1], [1, 1]]);
-    // the viewer: a pixel arrow along the view direction (forward is -sin, -cos of yaw)
-    const fx = -Math.sin(viewer.yaw), fz = -Math.cos(viewer.yaw), arrow = [];
-    for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
-      const along = u * fx + v * fz, across = Math.abs(-u * fz + v * fx);
-      if (along >= -1.6 && along <= 2.6 && across <= (2.6 - along) * .62) arrow.push([u, v]);
-    }
-    dot(viewer.x, viewer.z, RED, arrow);
-    g.putImageData(img, 0, 0);
+    tiles.putImageData(img, 0, 0);
+    g.clearRect(0, 0, VW, VH);
+    g.drawImage(floor, 0, 0, VW, VH);
+    drawMarkers(g, s, viewer, heading);
     const text = maps[s.map].name + '  ·  ' + Math.min(100, Math.round(level.found / level.walkable * 100)) + '% mapped';
     if (text !== lastText) { label.textContent = text; lastText = text; }
   };
+}
+
+function drawMarkers(g, state, viewer, heading) {
+  g.save();
+  g.translate(VW / 2 + .5, VH / 2 + .5);
+  g.strokeStyle = '#100f12';
+  g.lineWidth = 1.4;
+  g.lineJoin = 'round';
+  g.fillStyle = '#ff3027';
+  for (const bite of state.bites ?? []) {
+    const age = state.time - bite.time;
+    g.globalAlpha = Math.max(0, Math.min(1, (biteHold + biteFade - age) / biteFade));
+    const dx = (bite.x - viewer.x) / CELL, dz = (bite.z - viewer.z) / CELL;
+    // Only displace close markers. Preserve their bearing and leave the
+    // arrow fully visible even when the bite comes from straight ahead.
+    const distance = Math.hypot(dx, dz);
+    const offset = distance ? Math.max(1, 7.5 / distance) : 1;
+    g.beginPath();
+    g.arc(dx * offset, distance ? dz * offset : -7.5, 1.6, 0, Math.PI * 2);
+    g.stroke();
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  // Forward is (-sin(yaw), -cos(yaw)) on the north-up map.
+  g.rotate(-heading);
+  g.beginPath();
+  g.moveTo(0, -4.5);
+  g.lineTo(2.25, 2.5);
+  g.lineTo(-2.25, 2.5);
+  g.closePath();
+  g.stroke();
+  g.fillStyle = '#fff9df';
+  g.fill();
+  g.restore();
 }

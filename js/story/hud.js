@@ -41,9 +41,9 @@ export function shop(p) {
   }
 }
 let minimap;
-export function hud(s,me,p,fx) {
+export function hud(s,me,p,fx,heading) {
   minimap??=createMinimap($('minimap'),$('mapped'));
-  minimap(s,p);
+  minimap(s,p,heading);
   const pause=s.phase==='break', t=s.time;
   label('timer',pad(t/3600)+':'+pad(t/60%60)+':'+pad(t%60));
   label('location',maps[s.map].name.toUpperCase()+'  /  2067');

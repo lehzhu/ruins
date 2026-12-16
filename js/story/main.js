@@ -211,7 +211,7 @@ function frame(now) {
     feedback(me,dt);
     const zoomLevel=renderer.draw(state,dt,viewer,me.hp?{yaw,pitch,zoom:aiming()}:viewer,fx);
     $('cross').hidden=zoomLevel>.7 || !!fx.swing || !!fx.slash;
-    hud(state,me,viewer,fx);
+    hud(state,me,viewer,fx,me.hp ? yaw : viewer.yaw);
     if (['won','lost'].includes(state.phase)) finish(state.phase==='won');
   }
   requestAnimationFrame(frame);

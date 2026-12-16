@@ -58,7 +58,9 @@ Buy doses at stations. Carry one spare and run one effect at a time. Each lasts 
 
 The flashlight reveals about ten feet ahead. Switch it off and only the nearest two or three feet remain visible. Sprinting adds strong camera bob, roll and motion blur. Hold aim to steady the view. If your browser releases the mouse on Escape, click the game to capture it again.
 
-The minimap faces north and fills in as you explore. Walk over a power bank to charge gradually. The flashlight drains faster each round. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
+The minimap faces north and fills in as you explore. The long tip of the ivory arrow points where you’re looking. When anyone on the team takes bite damage, a red dot marks where the zombie was when it bit. Everyone sees the dot for three seconds before it fades. Nearby dots sit just outside the arrow to keep your heading visible.
+
+Walk over a power bank to charge gradually. The flashlight drains faster each round. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
 
 ## Development
 

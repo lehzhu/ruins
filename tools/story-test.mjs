@@ -151,6 +151,46 @@ test('Four unique slots, scaling, revival, disconnection and wipe', () => {
   assert.equal(state.time, time);
 });
 
+test('Simultaneous bites leave independent team markers at impact through the fade', () => {
+  const { state, step } = createGame([0, 1], () => .5);
+  const [a, b] = state.players;
+  b.x += 5;
+  b.effect = 'resistance';
+  b.effectTime = 5;
+  const [e] = state.enemies;
+  Object.assign(e, { x: a.x + 1, z: a.z, bite: 0 });
+  state.enemies.push({ ...e, id: 99, x: b.x - 1, z: b.z });
+  step(dt);
+  assert.deepEqual([a.hp, b.hp], [85, 92.5]);
+  const impacts = state.enemies.map(({x,z}) => ({ x, z, time: state.time }));
+  assert.deepEqual(state.bites, impacts);
+  e.x += 3;
+  state.enemies.length = state.remaining = 0;
+  step(3);
+  assert.deepEqual(state.bites, impacts);
+  step(.3);
+  assert.equal(state.bites.length, 2);
+  step(.31);
+  assert.deepEqual(state.bites, []);
+});
+
+test('Frenzy blocks bite markers, repeated hits count separately and transfers clear them', () => {
+  const { state, step } = createGame([0], () => .5);
+  const [p] = state.players, [e] = state.enemies;
+  Object.assign(p, { effect: 'frenzy', effectTime: .3 });
+  Object.assign(e, { x: p.x + 1, z: p.z, bite: 0 });
+  step(dt);
+  assert.deepEqual(state.bites, []);
+  step(1.95);
+  assert.equal(state.bites.length, 2);
+  assert.ok(state.bites[0].time < state.bites[1].time);
+  state.wave = 3;
+  state.enemies.length = state.remaining = 0;
+  step(dt);
+  assert.equal(state.map, 1);
+  assert.deepEqual(state.bites, []);
+});
+
 test('Charging wrap telegraphs, resists knockdown and hits once for 30. Bowl adds two enemies.', () => {
   for (const wave of [5, 10]) {
     const { state, step } = createGame([0], () => .5);
@@ -173,6 +213,7 @@ test('Charging wrap telegraphs, resists knockdown and hits once for 30. Bowl add
       assert.ok(e.rush > 0);
       step(1.2);
       assert.equal(p.hp, 70);
+      assert.deepEqual(state.bites, []);
     } else assert.equal(state.remaining, 3);
   }
 });
