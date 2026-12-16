@@ -10,7 +10,7 @@ import { createGame } from './js/story/sim.js';
 
 const mime = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.json':'application/json',
   '.glb':'model/gltf-binary', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.svg':'image/svg+xml',
-  '.wav':'audio/wav', '.woff2':'font/woff2', '.txt':'text/plain'};
+  '.wav':'audio/wav', '.mp4':'video/mp4', '.woff2':'font/woff2', '.txt':'text/plain'};
 async function serve(req,res) {
   try {
     if (req.url==='/' && process.argv.includes('--demo')) {
@@ -20,6 +20,17 @@ async function serve(req,res) {
     if (!/^(?:(?:assets|data|js)\/[\w .\/-]+|[\w-]+\.html)$/.test(path) ||
         path.split('/').some(part => part.startsWith('.'))) throw Error();
     const file = await readFile(new URL(path, import.meta.url));
+    if (extname(path)==='.mp4') {
+      res.setHeader('Accept-Ranges','bytes');
+      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
+      if (range) {
+        const start=Number(range[1]), end=Math.min(Number(range[2] || file.length-1),file.length-1);
+        if (start>end) return res.writeHead(416,{'Content-Range':`bytes */${file.length}`}).end();
+        res.writeHead(206,{'Content-Type':'video/mp4','Content-Range':`bytes ${start}-${end}/${file.length}`,
+          'Content-Length':end-start+1});
+        return res.end(file.subarray(start,end+1));
+      }
+    }
     res.writeHead(200, {'Content-Type': mime[extname(path)] || 'application/octet-stream'});
     res.end(file);
   } catch {

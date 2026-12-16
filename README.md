@@ -28,6 +28,8 @@ Open [localhost on port 8108](http://localhost:8108). Solo also works with a pla
 
 The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.1 npm start` for this computer only. Set `PORT` to change the port.
 
+**Play solo** opens with a 45-second recording of the outbreak. Press Space or click to skip. Round one waits for the recording to finish. Reduced motion uses still frames with the same captions. Multiplayer and the solo demo start immediately.
+
 ### Solo demo
 
 Run `npm run demo` instead of `npm start`, open http://localhost:8108 and choose **Play demo**. On an existing server, open `/?demo` instead.
