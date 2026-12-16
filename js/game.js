@@ -54,7 +54,7 @@ const grade = new T.ShaderPass(GradeShader); composer.addPass(grade);
 const fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa);
 
 function resize() {
-  const w = innerWidth, h = innerHeight, pr = S.gfx === 'high' ? Math.min(devicePixelRatio, 1.5) : 1;
+  const w = innerWidth, h = innerHeight, pr = S.gfx === 'high' ? Math.min(devicePixelRatio, 1.5, Math.sqrt(2400000/(w*h))) : Math.min(1, Math.sqrt(810000/(w*h)));
   R.setPixelRatio(pr); R.setSize(w, h); composer.setPixelRatio ? composer.setPixelRatio(pr) : 0; composer.setSize(w, h);
   bloom.resolution.set(w / 2, h / 2); if (ssao) ssao.setSize(Math.round(w * pr * .6), Math.round(h * pr * .6));
   fxaa.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); grade.uniforms.uRes.value.set(w, h);
@@ -232,6 +232,14 @@ const BRICKS = [0xffffff, 0xf2e3c4, 0xc7b8a8, 0x9a8f8a, 0xe8d3c0, 0xb5a69a];
 const LEVELS = ['bayview', 'line2', 'path', 'street'];
 const LEVEL = (() => { const q = new URLSearchParams(location.search).get('level'); let l = q; try { l = l || localStorage.getItem('scrawl6-level') } catch (e) {} return LEVELS.includes(l) ? l : 'bayview' })();
 const UNDER = LEVEL !== 'street'; let LVL = null, SSYN = null, liftK = 0;
+const districtName = {bayview:'Bayview', line2:'Line 2', path:'The PATH', street:'Queen & Spadina'}[LEVEL];
+$('route').textContent = 'Toronto  /  ' + districtName;
+$('brief').textContent = UNDER
+  ? 'Hold the platform for three waves. Take the stairs to the surface and bring your gear to Queen & Spadina.'
+  : 'Reach wave five, call for rescue at the radio and hold the flare. Press T to write your first item for free.';
+$('loadt').textContent = 'Loading ' + districtName + '…';
+farPass.enabled = !UNDER;
+renderPass.clear = UNDER;
 const RMAX = UNDER ? 140 : 80, VRAD = 96;
 
 function pip(x, z, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
@@ -458,7 +466,7 @@ const flakeTex = (() => { const c = document.createElement('canvas'); c.width = 
 const SN = 3000, snowPos = new Float32Array(SN * 3), snowVel = new Float32Array(SN);
 for (let i = 0; i < SN; i++) { snowPos[i * 3] = rnd(-45, 45); snowPos[i * 3 + 1] = rnd(0, 40); snowPos[i * 3 + 2] = rnd(-45, 45); snowVel[i] = rnd(.9, 2.2) }
 const snowG = new T.BufferGeometry(); snowG.setAttribute('position', new T.BufferAttribute(snowPos, 3));
-const snow = new T.Points(snowG, new T.PointsMaterial({ size: .11, map: flakeTex, transparent: true, depthWrite: false, opacity: .9, color: 0xdfe8ff })); snow.frustumCulled = false; scene.add(snow);
+const snow = new T.Points(snowG, new T.PointsMaterial({ size: .11, map: flakeTex, transparent: true, depthWrite: false, opacity: .9, color: 0xdfe8ff })); snow.frustumCulled = false; if (!UNDER) scene.add(snow);
 
 // steam from vents
 const STEAM = [];
@@ -585,7 +593,14 @@ function buildAsset(a) {
 function fitTo(g, size) { const b = new T.Box3().setFromObject(g), s = b.getSize(V(0, 0, 0)), m = Math.max(s.x, s.y, s.z) || 1; g.scale.multiplyScalar(size / m); return g }
 
 // ---------------------------------------------------------------- items
+const ladderAsset = {
+  word: 'ladder', size: 3.2, parts: [
+    ...[-.34,.34].map(x => ({s:'box', d:[.075,3.2,.1], p:[x,1.6,0], m:'wood', c:'#b98048'})),
+    ...Array.from({length:10}, (_,i) => ({s:'box', d:[.66,.055,.085], p:[0,.24+i*.3,0], m:'metal', c:'#9ea2a3'}))
+  ]
+};
 const ITEMS = {
+  ladder: { name:'Ladder', tier:1, uses:2, syn:['ladder','step ladder','stepladder'], b:'ladder', asset:ladderAsset },
   hockey: { name: 'Hockey Stick', tier: 1, cd: .55, syn: ['hockey stick', 'stick', 'bat', 'baseball bat', 'club', 'crowbar', 'pipe', 'lead pipe'], b: 'melee', dmg: 2, r: .7 },
   sledge: { name: 'Sledgehammer', tier: 1, cd: 1.2, syn: ['sledgehammer', 'sledge', 'hammer', 'mallet', 'pickaxe', 'pick', 'axe', 'maul'], b: 'smash' },
   flare: { name: 'Flare Gun', tier: 1, uses: 4, syn: ['flare gun', 'flare', 'flaregun', 'firework', 'fireworks', 'torch', 'signal pistol'], b: 'flare' },
@@ -685,7 +700,7 @@ function syncSettings() {
 ['sens', 'fov', 'vol'].forEach(id => $(id).addEventListener('input', () => { S[id] = +$(id).value; syncSettings(); if (id === 'fov') resize(); if (id === 'vol') AU.vol(S.vol) }));
 $('inv').onclick = e => { const b = e.target.closest('button'); if (b) { S.inv = +b.dataset.v; syncSettings() } };
 $('gfx').onclick = e => { const b = e.target.closest('button'); if (b) { S.gfx = b.dataset.v; applyGfx(); syncSettings() } };
-function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; moon.castShadow = hi; R.shadowMap.enabled = hi; resize() }
+function applyGfx() { const hi = S.gfx === 'high'; bloom.enabled = hi; moon.castShadow = hi && !UNDER; R.shadowMap.enabled = hi; resize() }
 
 const look = () => V(0, 0, -1).applyQuaternion(cam.quaternion);
 const eye = () => P.p.clone().add(V(0, 1.62, 0));
@@ -833,8 +848,8 @@ function ammoCrate(p) { const m = phModel('ammo') || new T.Mesh(new T.BoxGeometr
   buyStation(p, 'Buy ammo', 400, () => { P.res = P.resMax; P.inv.forEach(i => { if (i.def.b === 'gun' && i.def.uses) i.n = Math.max(i.n, i.def.uses) }); msg('Ammo refilled') }) }
 function radio(p) { const m = phModel('radio') || new T.Mesh(new T.BoxGeometry(.6, .4, .3), new T.MeshStandardMaterial({ color: 0x333 })); m.position.copy(p).add(V(0, .8, 0)); scene.add(m);
   const t = new T.Mesh(new T.BoxGeometry(1, .8, .6), new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: .6 })); t.position.copy(p).add(V(0, .4, 0)); t.castShadow = true; scene.add(t);
-  const glow = new T.Mesh(new T.PlaneGeometry(.5, .25), new T.MeshBasicMaterial({ color: new T.Color(.4, 2.4, 2.4), toneMapped: false })); glow.position.copy(p).add(V(0, .65, .31)); scene.add(glow); G.radioGlow = glow;
-  INT.push({ p: p.clone(), r: 2.4, label: () => G.signal ? '' : G.wave >= 5 ? 'Send the signal' : 'Relay is still charging', act: () => { if (G.signal) return; if (G.wave < 5) { msg('The relay needs more power. Survive to wave 5.'); AU.ui(false); return } G.signal = 1; G.sigT = 90; msg('Signal sent. Rescue in 90 s. Hold out.'); AU.done() } }) }
+  const glow = new T.Mesh(new T.PlaneGeometry(.5, .25), new T.MeshBasicMaterial({ color: new T.Color(.4, 2.4, 2.4), toneMapped: false })); glow.position.copy(p).add(V(0, .65, .31)); scene.add(glow); G.radioGlow = glow; G.radio = p.clone();
+  INT.push({ p: p.clone(), r: 2.4, label: () => G.signal ? '' : G.wave >= 5 ? 'Send the signal' : `Signal (from wave 5)`, act: () => { if (G.signal) return; if (G.wave < 5) { msg('The relay needs more power. Survive to wave 5.'); AU.ui(false); return } G.signal = 1; G.sigT = 90; msg('Signal sent. Rescue in 90 s. Hold out.'); AU.done() } }) }
 function setupWorld() {
   const q = roadPoint('Queen Street West', p => -p[0]); SPAWN = freeCell(0, 0, 1);
   const s = roadPoint('Spadina Avenue', p => p[1]) || roadPoint('Spadina Avenue', p => -p[1]); EX = freeCell(s ? s[0] : 0, s ? s[1] : 60, 1);
@@ -1038,7 +1053,7 @@ $('lexf').addEventListener('submit', e => {
 // write a word anywhere: first is free, then it costs points (risk = time spent fighting for them)
 const WORD_COST = 950;
 function writeWord() {
-  if (!P.freeWord && P.pts < WORD_COST) { AU.ui(false); flash('blood', .25); return }
+  if (!P.freeWord && P.pts < WORD_COST) { AU.ui(false); msg('Earn ' + (WORD_COST - P.pts) + ' more points to write'); return }
   firing = false;
   Scrawl.openCard({
     to: V(.18, -.18, -.5),
@@ -1077,7 +1092,7 @@ function edgeTex(kind) {
 }
 $('frost').style.backgroundImage = `url(${edgeTex('frost')})`; $('blood').style.backgroundImage = `url(${edgeTex('blood')})`;
 function interact() { const n = P.near; if (n && n.label()) n.act() }
-function die(why) { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {} $('endt').textContent = 'Lost in the snow'; $('endd').textContent = `${why} The ${P.shards} shard${P.shards === 1 ? '' : 's'} you carried are gone. Drones\u00a0downed:\u00a0${P.kills}.`; show('end') }
+function die(why) { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {} $('endt').textContent = UNDER ? 'Down on the platform' : 'Lost in the snow'; $('endd').textContent = `${why} Hostiles down: ${P.kills}.`; show('end') }
 function extract() { state = 'end'; try { document.exitPointerLock() } catch (e) {} let best = 0; try { best = +localStorage.getItem('scrawl6-best') || 0; if (P.shards > best) localStorage.setItem('scrawl6-best', P.shards) } catch (e) {}
   $('endt').textContent = 'Extracted'; $('endd').textContent = `Rescued. Hostiles down: ${P.kills} · points ${P.pts}. Words: ${P.words.join(', ') || 'none'}.`; show('end') }
 
@@ -1103,8 +1118,43 @@ function underTick(dt) {
     if (Math.abs(tr.speed) > 2) { const b = tr.bounds; // (agents on the track are handled in AI.update)
       if (b.containsPoint(P.p.clone().add(V(0, 1, 0))) && !(tr.inside && tr.inside(P.p.x, P.p.y + .5, P.p.z))) hurt(200, 'The train.') } }
 }
-function surface() { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {}
-  $('endt').textContent = 'Surface'; $('endd').textContent = `You climbed out. Hostiles down: ${P.kills} · points ${P.pts}. Words: ${P.words.join(', ') || 'none'}.`; show('end') }
+function surfaceOpen() { return UNDER && AI.director && AI.director.exitOpen }
+// Transfer only run data. A fresh street scene owns its own geometry, AI and timers.
+const carriedFields = ['inv','sel','words','pts','kills','freeWord','armor','parka','stealth','ride','shards'];
+const transferKey = 'scrawl6-transfer';
+function surface() {
+  if (state === 'end') return;
+  state = 'end'; document.exitPointerLock?.();
+  $('endt').textContent = 'Surface';
+  $('endd').textContent = districtName + ' · ' + P.kills + ' hostiles down · ' + P.pts + ' points. Continue with your items and points. Health and ammo refill at the surface.';
+  $('continueRun').hidden = false; show('end');
+}
+$('continueRun').onclick = () => {
+  const payload = { scrap };
+  for (const k of carriedFields) payload[k] = P[k];
+  try { sessionStorage.setItem(transferKey, JSON.stringify(payload)) }
+  catch { $('endd').textContent = 'Allow session storage to carry your items to the surface.'; return }
+  const url = new URL(location.href);
+  url.searchParams.set('level','street'); url.searchParams.set('continue','1');
+  location.replace(url);
+};
+function receiveRun() {
+  const url = new URL(location.href);
+  if (UNDER || !url.searchParams.has('continue')) return;
+  url.searchParams.delete('continue'); history.replaceState(null,'',url);
+  try {
+    const run = JSON.parse(sessionStorage.getItem(transferKey));
+    sessionStorage.removeItem(transferKey);
+    if (!run) return;
+    scrap = run.scrap;
+    for (const k of carriedFields) {
+      if (k in run) P[k] = run[k];
+    }
+    G.wave = 3;
+    $('brief').textContent = 'Wave 4 · ' + P.pts + ' points · ' + P.inv.length + ' items. Send the radio signal at wave five.';
+    $('go').textContent = 'Enter Queen & Spadina';
+  } catch { $('brief').textContent = 'The previous run could not be restored. Start a fresh street run.' }
+}
 // flow field over walkable voxel cells (step up/down 1), rebuilt as the player moves
 const NAV = { m: new Map(), cell: '', t: 0 };
 const walk = (x, y, z) => !solid(x, y, z) && !solid(x, y + 1, z) && solid(x, y - 1, z);
@@ -1168,10 +1218,26 @@ function update(dt) {
   const nearHeat = false, edge = 0; P.warm = 100;
   // visible breath in the cold
   breathT -= dt * (run ? 1.6 : 1); if (breathT <= 0) { breathT = run ? 1.4 : 2.6; breath.material.opacity = clamp((80 - P.warm) / 60, .12, .45); breath.scale.set(.35, .25, 1) } breath.material.opacity = Math.max(0, breath.material.opacity - dt * .35); breath.scale.x += dt * .35; breath.scale.y += dt * .25; breath.position.y = -.12 + (.45 - breath.material.opacity) * .1;
-  // snow follows camera
-  const a = snowPos; const wind = Math.sin(tt * .3) * 1.2 + 1.4;
-  for (let i = 0; i < SN; i++) { a[i * 3 + 1] -= dt * snowVel[i]; a[i * 3] += dt * (wind + Math.sin(tt + i) * .4); if (a[i * 3 + 1] < 0) a[i * 3 + 1] += 40; if (a[i * 3] > 45) a[i * 3] -= 90 } snowG.attributes.position.needsUpdate = true; snow.position.set(p.x, 0, p.z);
-  STEAM.forEach(s => { s.s.position.y += dt * s.v; s.s.position.x += dt * wind * .3; if (s.s.position.y > 5) { s.s.position.set(s.o.x + rnd(-.3, .3), 0, s.o.z + rnd(-.3, .3)) } });
+  // Wrap flakes in world space so walking no longer drags the snowfall along.
+  if (!UNDER) {
+    const gust = RMOT ? .2 : (.5 + .5 * Math.sin(tt * .26)) ** 3;
+    const wind = 1 + 4 * gust;
+    scene.fog.density = .0062 + .004 * gust;
+    snow.material.opacity = .66 + .28 * gust;
+    for (let i = 0; i < SN; i++) {
+      const k = i * 3;
+      snowPos[k] += dt * (wind * snowVel[i] + Math.sin(tt + i) * .4);
+      snowPos[k+1] -= dt * snowVel[i];
+      if (snowPos[k+1] < 0) snowPos[k+1] += 40;
+      snowPos[k] -= 90 * Math.round((snowPos[k] - p.x) / 90);
+      snowPos[k+2] -= 90 * Math.round((snowPos[k+2] - p.z) / 90);
+    }
+    snowG.attributes.position.needsUpdate = true;
+    STEAM.forEach(s => {
+      s.s.position.y += dt * s.v; s.s.position.x += dt * wind * .3;
+      if (s.s.position.y > 5) s.s.position.set(s.o.x + rnd(-.3,.3), 0, s.o.z + rnd(-.3,.3));
+    });
+  }
   BEACONS.forEach((b, i) => b.visible = Math.sin(tt * 1.6 + i * 1.3) > -.3);
   SIGNS.forEach(s => { if (s.flick) s.m.color.setScalar(Math.random() < .93 ? 2.2 : .3) });
   // nearest lights
@@ -1227,8 +1293,11 @@ let perfAcc = 0, perfN = 0, perfDone = false;
 function perfCheck(ms) { if (perfDone || S.gfx !== 'high' || ms <= 0 || ms > 1000) return; perfAcc += ms; perfN++; if (perfAcc > 8000) { const fps = 1000 * perfN / perfAcc; if (fps < 28) { perfDone = true; S.gfx = 'low'; saveS(); applyGfx(); msg(`Switched to Fast graphics (${Math.round(fps)} fps). Change it in Settings.`) } else perfDone = true } }
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (state !== 'play') {
+    requestAnimationFrame(frame); frame.prev = 0; return;
+  }
   if (state === 'play' && !window.__freeze) { update(dt); perfCheck(t - (frame.prev || t)) }
-  else if (state === 'title' || state === 'loading') { const a = t / 26000; cam.position.set(Math.cos(a) * 40, 14, Math.sin(a) * 40); cam.lookAt(0, 8, 0) }
+
   frame.prev = t;
   sky.material.uniforms.uT.value = t / 1000; grade.uniforms.uT.value = t / 1000;
   flush(); farCam.position.copy(cam.position); farCam.quaternion.copy(cam.quaternion); if (farCam.fov !== cam.fov) { farCam.fov = cam.fov; farCam.updateProjectionMatrix() } composer.render(); requestAnimationFrame(frame);
@@ -1243,10 +1312,10 @@ async function boot() {
   const TXP = Promise.all(['red_brick_03', 'concrete_wall_004', 'snow_02', 'asphalt_02', 'rusty_metal_02'].map(texSet));
   if (UNDER) window.Ground = { stamp() {}, update() {}, setEnvMap() {}, material() {}, ribbon() {}, init() { return Promise.resolve() } };
   const GRP = Ground.init({ renderer: R, scene, THREE: T, aurl: AURL, worldRadius: 128 });
-  const distP = fetch('data/hoods/queen-spadina.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('data/district.json').then(r => r.json()));
+  const distP = UNDER ? Promise.resolve(null) : fetch('data/hoods/queen-spadina.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('data/district.json').then(r => r.json()));
   const phIds = [...new Set(Object.values(PHW))];
   const phP = Promise.all(phIds.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props/${id}.glb`), g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); PHM[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
-  const lodP = Promise.all(LODS.map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props-lod/${id}.glb`), g => { PHL[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
+  const lodP = Promise.all((UNDER ? [] : LODS).map(id => new Promise(res => { LOAD.total++; const gl = new T.GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.load(AURL(`assets/props-lod/${id}.glb`), g => { PHL[id] = g.scene; LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const pplP = Promise.all(['a', 'b', 'c'].map(k => new Promise(res => { LOAD.total++; new T.GLTFLoader().load(AURL(`assets/people/scavenger-${k}.glb`), g => { const bb = new T.Box3().setFromObject(g.scene); g.scene.userData.lift = -bb.min.y; PEOPLE.push(g.scene); LOAD.done++; prog(); res() }, undefined, () => { LOAD.done++; res() }) })));
   const libP = Promise.all(['nouns-01', 'nouns-02', 'nouns-03', 'nouns-04', 'nouns-05', 'nouns-06', 'nouns-07', 'nouns-08', 'nouns-09', 'nouns-10', 'weapons'].map(f => fetch(`data/assets/${f}.json`).then(r => r.json()).catch(() => [])));
   await MeshoptDecoder.ready;
@@ -1272,13 +1341,17 @@ async function boot() {
   if (ENVT) Ground.setEnvMap(ENVT);
   if (!UNDER) await loadSkyline(); scene.traverse(o => { if (o.isLight) o.layers.enable(FAR) });
   envAll(); if (LVL) { flush(true); LVL.bakeEnv(R) }
-  prog('Ready.'); $('loadbar').style.width = '100%';
+  receiveRun(); prog('Ready.'); $('loadbar').style.width = '100%';
   state = 'title'; if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) { $('go').hidden = true; $('touchnote').hidden = false } else { $('go').disabled = false; $('go').focus() }
 }
 $('go').onclick = () => { AU.init(); if (!Scrawl._inited) { Scrawl.init({ T, scene, camera: cam, renderer: R, audio: AU.ctx, audioDest: AU.out }); Scrawl._inited = 1 } if (UNDER && !SSYN) SSYN = Station.makeSynth(AU.ctx, AU.out, () => cam.position); resume(); G.inter = 8; showHeld(); tips() };
 function tips() { const T0 = ['T · write a word']; T0.forEach((t, i) => setTimeout(() => msg(t), 600 + i * 3200)) }
 let objShown = false; function showObjective() { if (objShown) return; objShown = true; const e = $('obj'); e.style.transition = 'none'; e.style.opacity = 1; setTimeout(() => { e.style.transition = 'opacity .8s'; e.style.opacity = 0 }, 6000) }
 document.querySelectorAll('#lvls button').forEach(b => { b.classList.toggle('on', b.dataset.l === LEVEL); b.onclick = () => { try { localStorage.setItem('scrawl6-level', b.dataset.l) } catch (e) {} const u = new URL(location.href); u.searchParams.set('level', b.dataset.l); location.href = u.toString() } });
-boot();
+boot().catch(error => {
+  console.error(error);
+  $('loadt').textContent = 'Could not load ' + districtName + '. Check your connection and retry.';
+  $('go').textContent = 'Retry'; $('go').disabled = false; $('go').onclick = () => location.reload();
+});
 window.__g = { AI, aiInit, FP, bullet, LVL: () => LVL, NAV, navDir: q => navDir(q), cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }

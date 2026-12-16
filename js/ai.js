@@ -698,6 +698,8 @@ AI.command = function (eye, dir) { const al = AI.allies(); if (!al.length) retur
   al.forEach((a, i) => { const q = fl[Math.min(fl.length - 1, i * 2)]; a.cmd = V(q[0] + .5, q[1], q[2] + .5); a.cover = null; if (a.state !== 'engage') a.set('holdpos'); else a.tacT = 0; a.W.point = 0; later(.15 + i * .3, () => SND.bark(a, 'move')) }); sayOnce('cmdM', '"Moving."', 3); return 'move' };
 
 // ================================================================== thralls ("Headcount"): a crowd that drifts, stares and surrounds; it only attacks a target a drone has marked
+// rubberbanding (user request): chasers sprint hard toward their target until about 20 m away, then drop to their normal pace
+const RUBBER_NEAR = 20, RUBBER_FAST = 7.6; function rubber(d, base) { return base + (RUBBER_FAST - base) * clamp((d - RUBBER_NEAR) / 6, 0, 1) }
 class Thrall extends Human {
   constructor(pos, o) { super('thrall', pos, o); this.faction = 'neutral'; this.hp = this.maxHp = 3; this.gaitT = rnd(1.2, 1.5); OUTFIT.thrall(this); this.tilt = rnd(-.22, .22); this.aggro = 0; this.prey = null; this.anchor = (o.anchor || pos).clone(); this.set('drift'); this.waitT = rnd(0, 4); this.seesP = false; this.atk = 0; this.spd = rnd(.5, .75); this.voice.f = rnd(70, 110); this.ringA = rnd(0, TAU); this.headK = 2.2 }
   sense() { const h = this.head(), d = h.distanceTo(PLY.head()); this.pd = d; this.seesP = !PLY.dead && d < 12 && los(h, PLY.head()); let prey = null, bd = 34;
@@ -706,7 +708,7 @@ class Thrall extends Human {
   update(dt) { if (this.dead) { this.deadTick(dt); return } this.st += dt; this.senseT -= dt; if (this.senseT <= 0) { this.senseT = .35 + Math.random() * .1; this.sense() } const W = this.W; this.wish.set(0, 0, 0);
     this.aggro = damp(this.aggro, this.prey ? 1 : 0, 3, dt); if (this.eyeGlow) { const k = .07 + this.aggro * .06 + Math.sin(NOW * 9 + this.id) * .012 * this.aggro; this.eyeGlow[0].scale.setScalar(k); this.eyeGlow[1].scale.setScalar(k) }
     if (this.stag > 0) this.stag -= dt; else if (this.prey) { const e = this.prey, vis = this.pos.distanceTo(e.pos) < 14 && los(this.head(), e.head()), tp = vis ? e.pos : e.markPos, d = Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z); this.gaitT = .8; W.reach = d < 5 ? 1 : .35; W.bow = .25; this.lookAt = vis ? e.head() : null;
-      if (d > 1.0) { const f = d > 2.2 ? Nav.flowDir(e.isPlayer ? 'ply' : 'e' + e.id, tp, this.pos) : null, sp = 2.5 + (this.id % 5) * .12; if (f) this.wish.set(f.x * sp, 0, f.z * sp); else this.wish.set((tp.x - this.pos.x) / d * sp, 0, (tp.z - this.pos.z) / d * sp) }
+      if (d > 1.0) { const f = d > 2.2 ? Nav.flowDir(e.isPlayer ? 'ply' : 'e' + e.id, tp, this.pos) : null, sp = rubber(d, 2.5 + (this.id % 5) * .12); this.gaitT = sp > 4 ? .5 : .8; if (f) this.wish.set(f.x * sp, 0, f.z * sp); else this.wish.set((tp.x - this.pos.x) / d * sp, 0, (tp.z - this.pos.z) / d * sp) }
       this.yaw += clamp(angd(this.yaw, Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z)), -5 * dt, 5 * dt); this.atk -= dt;
       if (vis && d < 1.25 && Math.abs(e.pos.y - this.pos.y) < 1.5 && this.atk <= 0) { this.atk = 1.15; this.flv.x -= 6; SND.thud(this.pos, .35); if (e.isPlayer) C.player.hurt(7, WHY.thrall, this.pos); else e.damage(.7, { from: this, dir: V(Math.sin(this.yaw), 0, Math.cos(this.yaw)) }) } }
     else { this.gaitT = 1.35; W.reach = 0; W.bow = 0;

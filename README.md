@@ -14,4 +14,8 @@ flowchart LR
   W -- wave 5+ --> R[Send the signal] --> X[Survive 90 s, reach the flare]
 ```
 
-Single `index.html`. Open it in a browser.
+Serve the repository over HTTP with `python3 -m http.server 8108` and open http://localhost:8108. Use a desktop browser with WebGL, a keyboard and a mouse.
+
+Bayview, Line 2 and PATH each lead to Queen & Spadina. Clear three waves, follow the directions upstairs and choose Continue. The street begins at wave four with your items, points, scrap and word history. Health and ammunition refill. Choosing Street directly starts at wave one. Press T to write, E to interact and F to use an item.
+
+With Playwright and Chromium installed, run `node tools/campaign-test.cjs` against the local server. The test simulates a cleared station and checks the handoff after navigation.

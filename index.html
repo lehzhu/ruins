@@ -79,6 +79,19 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 @media(prefers-reduced-motion:reduce){.pop{animation:none}}
 @media(prefers-reduced-motion:reduce){#blood.low{animation:none}*{transition:none!important}}
 #lvls{gap:6px;margin:10px 0 4px}#lvls button{padding:6px 12px;font-size:13px;opacity:.6}#lvls button.on{opacity:1;outline:1px solid #ff7a2a}
+#route{color:#ffb678;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+#title .card{border:0;background:linear-gradient(100deg,#080b12ed,#080b1299);border-left:3px solid #ec633b}
+#brief{color:#dae0ea;max-width:42ch;line-height:1.45;margin:.75em 0}
+#title .kb{margin:14px 0}
+#title .loop{display:none}
+#lvls button.on{outline:none;background:#ede3d1;color:#111}
+#hs{font-size:13px;color:#ffcf91}
+#hobj{max-width:27ch}
+#title .card{max-height:96vh;overflow:auto}
+#title summary{cursor:pointer;color:#cad4e6;font-weight:600}
+#title .bar{height:3px;margin-top:18px}
+#title h1{margin-top:9px;font-size:clamp(30px,4.8vw,50px)}
+#title .card{scrollbar-width:thin}
 </style>
 </head>
 <body>
@@ -98,16 +111,16 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <div class="hud" id="obj"><b>Queen &amp; Spadina</b><span>Survive the sweep · spend points at the shrines</span></div>
 
 <div class="panel on" id="title"><div class="card">
-<h1>Scrawl: <span>Ruins of the Six</span></h1>
+<div id="route"></div><h1>Scrawl<br><span>Ruins of the Six</span></h1>
 <div class="loop"><span class="r">Evade the machines</span><i></i><span>Earn points</span><i></i><span>T · write a word</span><i></i><span>Reach the surface</span></div>
 <div class="row" id="lvls"><button type="button" class="alt" data-l="bayview">Bayview</button><button type="button" class="alt" data-l="line2">Line 2</button><button type="button" class="alt" data-l="path">PATH</button><button type="button" class="alt" data-l="street">Street</button></div>
-<div class="kb">
+<p id="brief"></p><details><summary>Controls</summary><div class="kb">
 <div class="grp"><div class="row"><k></k><k>W</k><k></k></div><div class="row"><k>A</k><k>S</k><k>D</k></div><small>move</small></div>
 <div class="grp"><k class="wide">Shift</k><small>sprint</small><k class="wide">Space</k><small>jump</small></div>
-<div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">strike</b> · <b class="c">guard</b></small></div>
-<div class="grp"><k>T</k><small>write</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>G</k><small>build</small></div>
+<div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">fire</b> · <b class="c">aim</b></small></div>
+<div class="grp"><k>T</k><small>write</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>E</k><small>interact</small><k>G</k><small>build</small></div>
 <div class="grp"><div class="row"><k>1</k><k>2</k><k>3</k><k>4</k><k>5</k></div><small>hands · items</small></div>
-</div>
+</div></details>
 <div class="bar"><i id="loadbar"></i></div>
 <p class="note" id="loadt">Loading the city…</p>
 <p class="note" id="touchnote" hidden>Play on a computer with a keyboard and mouse.</p>
@@ -138,24 +151,20 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <div class="row"><button id="sdone" type="button">Done</button></div>
 </div></div>
 
-<div class="panel" id="end"><div class="card"><h2 id="endt">Extracted</h2><p id="endd"></p><div class="row"><button id="again" type="button">Run it again</button></div></div></div>
+<div class="panel" id="end"><div class="card"><h2 id="endt">Extracted</h2><p id="endd"></p><div class="row"><button id="continueRun" hidden>Continue to Queen &amp; Spadina</button><button id="again" type="button">Run it again</button></div></div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/meshopt_decoder.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+<script src="js/vendor/three-r128/three.min.js"></script>
+<script src="js/vendor/three-r128/GLTFLoader.js"></script>
+<script src="js/vendor/three-r128/meshopt_decoder.js"></script>
+<script src="js/vendor/three-r128/BufferGeometryUtils.js"></script>
+<script src="js/vendor/three-r128/SkeletonUtils.js"></script>
+<script src="js/vendor/three-r128/CopyShader.js"></script>
+<script src="js/vendor/three-r128/LuminosityHighPassShader.js"></script>
+<script src="js/vendor/three-r128/FXAAShader.js"></script>
+<script src="js/vendor/three-r128/EffectComposer.js"></script>
+<script src="js/vendor/three-r128/RenderPass.js"></script>
+<script src="js/vendor/three-r128/ShaderPass.js"></script>
+<script src="js/vendor/three-r128/UnrealBloomPass.js"></script>
 <script src="js/arch.js"></script>
 <script src="js/ground.js"></script>
 <script src="js/scrawl.js"></script>

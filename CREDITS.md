@@ -43,3 +43,5 @@ Weapon behaviour reference (figures used for capacity, reload steps and handling
 | Asset | Source | Licence |
 |---|---|---|
 | `assets/station/fonts/Jost-500.woff2`, `Jost-600.woff2` (station-name lettering, stand-in for the TTC's Toronto Subway face) | [Jost](https://github.com/indestructible-type/Jost) by indestructible type, via `@fontsource/jost` 5.3.1 | SIL OFL 1.1 (`assets/station/fonts/OFL.txt`) |
+
+The main game ships Three.js r128 and its example scripts from [three@0.128.0](https://www.npmjs.com/package/three/v/0.128.0) under the [MIT license](js/vendor/three-r128/LICENSE). The included meshoptimizer decoder is copyright 2016–2020 Arseny Kapoulkine under the [MIT license](js/vendor/three-r128/LICENSE.meshoptimizer).
