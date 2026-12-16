@@ -226,7 +226,8 @@ function feedback(p,dt) {
       if(p.lastHit!=='eat') sound.effect(p.lastHit==='head'?'head':fx.slash>.4?'sword_hit':fx.swing>.4?'knife_hit':'hit');
     }
     if (p.armour<previous.armour) sound.effect(p.armour?'shield':'breakShield');
-    if (p.hp<previous.hp) { fx.hurt=1; sound.effect('pain') }
+    if (p.hp<previous.hp || p.armour<previous.armour) sound.effect('bite');
+    if (p.hp<previous.hp) fx.hurt=1;
     if (p.charge>previous.charge || p.points<previous.points) sound.effect('pickup');
   }
   for(const b of state.bursts) if(b.time>lastBurst) {
@@ -259,12 +260,16 @@ function frame(now) {
     }
     if (!me.hp && screen==='shop') show('');
     feedback(me,dt);
+    sound.score(me.hp?me.effect:null,true);
     // Flares hiss for everyone nearby, loudest in your own hand.
     sound.flare(Math.max(0,...state.players.map(p=>flarePower(p)/(1+(p===viewer?0:.3*Math.hypot(p.x-viewer.x,p.z-viewer.z))))));
     const zoomLevel=renderer.draw(state,dt,viewer,me.hp?{yaw,pitch,zoom:aiming()}:viewer,fx);
     $('cross').hidden=zoomLevel>.7 || !!fx.swing || !!fx.slash;
     hud(state,me,viewer,fx,me.hp ? yaw : viewer.yaw);
     if (['won','lost'].includes(state.phase)) finish(state.phase==='won');
+  } else {
+    sound.score(null,false);
+    sound.flare(0);
   }
   requestAnimationFrame(frame);
 }
