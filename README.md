@@ -28,6 +28,16 @@ Open [localhost on port 8108](http://localhost:8108). Solo also works with a pla
 
 The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.1 npm start` for this computer only. Set `PORT` to change the port.
 
+### Solo demo
+
+Run `npm run demo` instead of `npm start`, open http://localhost:8108 and choose **Play demo**. On an existing server, open `/?demo` instead.
+
+- **J** pauses and opens the round picker. Choose any round (including bosses 5, 8 and 10) to start it fresh, or press **J** again to go back.
+- **1–5** or the wheel switches between all five weapons. Health, armour, ammo, grenades, flashlight power and spending points replenish automatically.
+- **Q** activates Frenzy for 20 seconds. Click or press **V** to grab. Frenzy reloads when it expires.
+
+Co-op and online rooms always use normal rules.
+
 ### Play online
 
 **Online** on the title screen plays the same co-op Story over the internet. Players see a live list of open public rooms and can join with one click. Hosts can also open a private room and share its four-letter code. Public rooms leave the list once they fill or start. The room screen shows each player's ping.

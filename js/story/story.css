@@ -119,6 +119,9 @@ strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spac
 #shop button:hover:enabled small{color:#253035}
 #shop #close{width:auto;margin-top:1.5em;padding-inline:2em}
 #overlay{box-sizing:border-box}
+#rounds{display:grid;gap:.5em;margin-bottom:1em}
+#rounds .actions button{padding:0;min-height:3em}
+.demo #round:after{content:'[J] Jump to round';display:block;text-align:center;color:#ffb46f}
 @media(max-width:850px){.shopGrid{grid-template-columns:1fr}#shop{width:min(32em,86vw)}}
 
 /* Minimap: a viewfinder of what you've seen, top right, the ammo stack starts under it */

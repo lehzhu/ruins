@@ -240,8 +240,9 @@ export function createRenderer(canvas,onSound) {
   let lastPose, phase=0, gait=0, sprint=0, bankAngle=0;
   function draw(state,dt,player,aim,feedback) {
     time+=dt;
-    const reset=!lastPose || lastPose.id!==player.id || index!==state.map;
-    if (index!==state.map || state.time<lastPose?.time) load(state.map);
+    const reload=index!==state.map || state.time<lastPose?.time;
+    const reset=!lastPose || lastPose.id!==player.id || reload;
+    if (reload) load(state.map);
     poster.visible=false;
     view.root.visible=true;
     if(reset) {

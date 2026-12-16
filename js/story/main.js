@@ -1,6 +1,6 @@
 import {slots,owns} from './equipment.js';
 import {flarePower} from './abilities.js';
-import {createGame,nearbyStation} from './sim.js';
+import {bosses,createGame,mapForWave,nearbyStation} from './sim.js';
 import {maps} from './map.js';
 import {createRenderer} from './render.js';
 import {createAudio} from './audio.js';
@@ -10,6 +10,7 @@ import {lobby} from './lobby.js';
 const canvas=$('view'), sound=createAudio();
 const renderer=createRenderer(canvas,sound.sound);
 const picker=document.querySelector('.picker');
+const demo=new URLSearchParams(location.search).has('demo');
 let id, solo, state, previous, finished=false, screen='start';
 let yaw=maps[0].home.yaw, pitch=0, zoom=false, fire=false, impulses={}, mapIndex=0;
 const keys=new Set();
@@ -61,7 +62,10 @@ function begin(chosen,snapshot) {
   if (finished) return;
   if (!state) {
     id=chosen;
-    if (!snapshot) solo=createGame([id]);
+    if (!snapshot) {
+      solo=createGame([id],Math.random,demo?1:null);
+      $('hud').classList.toggle('demo',demo);
+    }
     show('');
   }
   state=snapshot || solo.state;
@@ -80,6 +84,44 @@ const send=lobby(show,()=>sound.unlock(renderer.camera),lock,begin,()=>{
 $('controls').onclick=()=>show('help');
 $('resume').onclick=$('close').onclick=resume;
 document.querySelectorAll('.quit').forEach(b=>b.onclick=()=>location.reload());
+
+if (demo) {
+  let row, back;
+  for (let wave=1;wave<=10;wave++) {
+    const map=mapForWave(wave);
+    if (wave===1 || map!==mapForWave(wave-1)) {
+      const label=document.createElement('strong');
+      label.textContent=maps[map].name;
+      row=document.createElement('div');
+      row.className='actions';
+      $('rounds').append(label,row);
+    }
+    const button=document.createElement('button');
+    button.textContent=String(wave);
+    if (bosses[wave]) button.append(' - Boss');
+    button.onclick=()=>{
+      solo=createGame([id],Math.random,wave);
+      state=solo.state;
+      finished=false;
+      previous=null;
+      nextGrowl=0;
+      lastBurst=-1;
+      yaw=maps[map].home.yaw;
+      pitch=0;
+      for (const key in fx) fx[key]=0;
+      resume();
+    };
+    row.append(button);
+  }
+  $('cancelJump').onclick=()=>back ? show(back) : resume();
+  addEventListener('keydown',e=>{
+    if (e.code!=='KeyJ' || e.repeat || !solo) return;
+    if (screen==='stages') return $('cancelJump').click();
+    back=screen;
+    show('stages');
+    $('rounds').querySelectorAll('button')[state.wave-1].focus();
+  });
+}
 
 function input() {
   const down=k=>Number(keys.has(k));
@@ -109,7 +151,7 @@ addEventListener('keydown',e=>{
   if (e.code==='Escape') {
     // Never reacquire the pointer while the browser's unlock key is down.
     e.preventDefault();
-    if (screen==='help' || screen==='shop') resumeOnRelease=true;
+    if (screen==='help' || screen==='shop' || screen==='stages') resumeOnRelease=true;
     else if (controls()) show('help');
     return;
   }
@@ -128,6 +170,7 @@ addEventListener('keyup',e=>{
   keys.delete(e.code);
   if (e.code==='Escape' && resumeOnRelease) {
     resumeOnRelease=false;
+    if (screen==='stages') return $('cancelJump').click();
     if (screen==='help' || screen==='shop') resume();
   }
 });
@@ -226,6 +269,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 renderer.title(0);
-$('solo').textContent='Play solo';
+$('solo').textContent=demo?'Play demo':'Play solo';
 $('solo').disabled=$('coop').disabled=$('online').disabled=false;
 requestAnimationFrame(frame);

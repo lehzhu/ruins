@@ -4,7 +4,7 @@ import { maps } from './map.js';
 import { clear, move, navigatorFor } from './nav.js';
 
 import {grab, toss, ordnance} from './abilities.js';
-import {batteryRate, armourMax, gear, starter, purchase, equip} from './equipment.js';
+import {batteryRate, armourMax, gear, slots, starter, purchase, equip} from './equipment.js';
 export {prices} from './equipment.js';
 export const reloadSeconds=gear.sidearm.reload;
 export const magSize=gear.sidearm.mag;
@@ -22,7 +22,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const dec = (n, dt) => n - dt < 1e-8 ? 0 : n - dt;
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0;
 
-const bosses = {
+export const bosses = {
   5: {kind:'wrap', hp:35, interval:7},
   8: {kind:'toronto', hp:45, interval:8},
   10: {kind:'bowl', hp:65, interval:10}
@@ -414,9 +414,19 @@ function tickEnemy(e, state, nav, dt, visible) {
   }
 }
 
-export function createGame(colors, random = Math.random) {
+function refillDemo(p) {
+  const {mag,reserve}=gear[p.weapon];
+  Object.assign(p,{hp:100,armour:armourMax(p),battery:100,ammo:mag,reserve,grenades:3});
+  p.points=Math.max(p.points,9999);
+  if (!p.effect && !p.dose) p.dose='frenzy';
+}
+
+export function createGame(colors, random = Math.random, demoWave = null) {
   if (!Array.isArray(colors) || !colors.length || new Set(colors).size !== colors.length ||
       !colors.every(id => Number.isInteger(id) && id >= 0 && id < 4)) throw new Error('Invalid colour slots');
+  const demo=demoWave!==null;
+  if (demo && (colors.length!==1 || !Number.isInteger(demoWave) || demoWave<1 || demoWave>10))
+    throw new Error('Select a solo demo round from 1 to 10');
   const state = {
     players: colors.map(player), enemies: [], drops: [], grenades:[], bursts:[], wave: 0, map: 0, time: 0,
     phase: 'fight', remaining: 0, breakTime: 0, bites: [], impacts: []
@@ -513,6 +523,7 @@ export function createGame(colors, random = Math.random) {
     const visible=state.players.filter(p=>p.hp && p.effect!=='invisible');
     nav.update(visible,state.time);
     for (const e of state.enemies) tickEnemy(e,state,nav,dt,visible);
+    if (demo) return;
     // A wipe needs everyone down at the same moment. Otherwise start the clock now.
     if (!state.players.some(p => p.hp)) state.phase = 'lost';
     else for (const p of state.players) down(p, 0);
@@ -523,6 +534,7 @@ export function createGame(colors, random = Math.random) {
     while (dt > 1e-8 && (state.phase === 'fight' || state.phase === 'break')) {
       const slice = Math.min(dt, 1 / 30);
       tick(slice, inputs, first);
+      if (demo) refillDemo(state.players[0]);
       dt -= slice;
       first = false;
     }
@@ -535,7 +547,13 @@ export function createGame(colors, random = Math.random) {
     if (state.phase !== 'won' && !state.players.some(p => p.hp)) state.phase = 'lost';
   }
 
-  transfer(0);
+  if (demo) {
+    const p=state.players[0];
+    for (const key of slots) if (key!==p.weapon) p.pack[key]=starter(key);
+    refillDemo(p);
+    state.wave=demoWave-1;
+  }
+  transfer(mapForWave(state.wave+1));
   startRound();
   return { state, step, remove };
 }
