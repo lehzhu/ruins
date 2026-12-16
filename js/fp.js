@@ -75,12 +75,26 @@ function materials() {
 let WM = null;
 function wmats() {
   if (WM) return WM;
-  const stH = cnv(128, (g, n) => { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, n, n); blot(g, n, 40, .02, .1, '255,255,255', .2); blot(g, n, 40, .02, .1, '0,0,0', .25); for (let i = 0; i < 50; i++) { g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = .7; const x = Math.random() * n, y = Math.random() * n; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-20, 20), y + rnd(-3, 3)); g.stroke() } });
-  const rough = ctex(stH, false, [2, 2]);
-  const wdC = cnv(128, (g, n) => { g.fillStyle = '#5a3520'; g.fillRect(0, 0, n, n); for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${Math.random() < .5 ? '30,14,6' : '120,74,40'},${rnd(.15, .4)})`; g.lineWidth = rnd(.6, 2.4); const y = Math.random() * n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(n * .3, y + rnd(-5, 5), n * .7, y + rnd(-5, 5), n, y); g.stroke() } blot(g, n, 8, .05, .15, '20,10,5', .35) });
+  // worn blued steel: fine drag scratches and rubbed-bright patches in colour, roughness and height
+  const scr = (g, n, cnt, col, lw, L) => { for (let i = 0; i < cnt; i++) { g.strokeStyle = col; g.lineWidth = rnd(lw * .5, lw); const x = Math.random() * n, y = Math.random() * n, a = rnd(-.25, .25); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * rnd(L * .3, L), y + Math.sin(a) * rnd(L * .3, L)); g.stroke() } };
+  const stH = cnv(256, (g, n) => { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, n, n); blot(g, n, 60, .02, .1, '255,255,255', .2); blot(g, n, 60, .02, .1, '0,0,0', .25); scr(g, n, 160, 'rgba(255,255,255,.28)', 1, 46) });
+  const stC = cnv(256, (g, n) => { g.fillStyle = '#b9bcc4'; g.fillRect(0, 0, n, n); blot(g, n, 50, .03, .12, '70,74,84', .5); blot(g, n, 26, .02, .07, '255,246,230', .5); scr(g, n, 120, 'rgba(255,255,255,.5)', 1.1, 40); scr(g, n, 60, 'rgba(40,30,24,.4)', 1.4, 20) });
+  const rough = ctex(stH, false, [2, 2]), wear = ctex(stC, true, [2, 2]), stN = nrmFrom(stH, .5, [2, 2]);
+  // walnut: long grain with pores, in colour and relief
+  const wdC = cnv(256, (g, n) => { g.fillStyle = '#5c3622'; g.fillRect(0, 0, n, n); for (let i = 0; i < 220; i++) { g.strokeStyle = `rgba(${Math.random() < .5 ? '28,13,6' : '128,80,44'},${rnd(.12, .4)})`; g.lineWidth = rnd(.5, 2.6); const y = Math.random() * n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(n * .3, y + rnd(-7, 7), n * .7, y + rnd(-7, 7), n, y); g.stroke() } blot(g, n, 10, .05, .15, '20,10,5', .35) });
+  const wdH = cnv(256, (g, n) => { g.fillStyle = '#808080'; g.fillRect(0, 0, n, n); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${Math.random() < .6 ? '0,0,0' : '255,255,255'},${rnd(.1, .3)})`; g.lineWidth = rnd(.5, 1.6); const y = Math.random() * n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(n * .3, y + rnd(-6, 6), n * .7, y + rnd(-6, 6), n, y); g.stroke() } });
+  // polymer stipple, cut checkering (knurl), rubber ribs
+  const stp = cnv(128, (g, n) => { g.fillStyle = '#707070'; g.fillRect(0, 0, n, n); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(Math.random() * n, Math.random() * n, rnd(.8, 1.9), 0, 6.3); g.fill() } });
+  const knu = cnv(64, (g, n) => { g.fillStyle = '#404040'; g.fillRect(0, 0, n, n); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const cx = x * 8 + 4, cy = y * 8 + 4, gr = g.createRadialGradient(cx, cy, 0, cx, cy, 5.5); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#404040'); g.fillStyle = gr; g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx + 4, cy); g.lineTo(cx, cy + 4); g.lineTo(cx - 4, cy); g.fill() } });
+  const rib = cnv(64, (g, n) => { for (let y = 0; y < n; y++) { const v = Math.round(128 + 110 * Math.sin(y / n * Math.PI * 2 * 6)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, n, 1) } });
   const S = (c, r, me, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: me, envMapIntensity: .6 }, o || {}));
-  WM = { steel: S(0x2a2c30, .46, .9, { roughnessMap: rough }), blue: S(0x191b20, .36, .92, { roughnessMap: rough }), poly: S(0x131416, .7, .05, { roughnessMap: rough }), alu: S(0x202226, .55, .75, { roughnessMap: rough }),
-    wood: S(0xffffff, .58, 0, { map: ctex(wdC, true, [1, 1]) }), brass: S(0xc8963c, .3, 1), hull: S(0x8a1f1c, .55, .05), bore: S(0x050506, .9, .2), bead: S(0xd8c890, .35, 1), mag: S(0x202124, .5, .85, { roughnessMap: rough }) };
+  const NS = (k) => new T.Vector2(k, k);
+  WM = { steel: S(0x7a7f8a, .44, .9, { roughnessMap: rough, map: wear, normalMap: stN, normalScale: NS(.35) }), blue: S(0x565c68, .4, .9, { roughnessMap: rough, map: wear, normalMap: stN, normalScale: NS(.3) }),
+    edge: S(0x9aa0aa, .34, .95, { roughnessMap: rough }),                                    // rubbed-bright corners, pins and screw heads
+    poly: S(0x0b0b0d, .5, .05, { normalMap: nrmFrom(stp, 1.4, [3, 3]), normalScale: NS(.3) }), stip: S(0x0a0a0c, .5, .05, { normalMap: nrmFrom(stp, 2.4, [40, 40]), normalScale: NS(.6) }),
+    alu: S(0x5a5e68, .5, .75, { roughnessMap: rough, map: wear, normalMap: stN, normalScale: NS(.25) }), knurl: S(0x30333a, .5, .85, { normalMap: nrmFrom(knu, 3, [6, 3]), normalScale: NS(1) }),
+    wood: S(0xffffff, .5, 0, { map: ctex(wdC, true, [1, 1]), normalMap: nrmFrom(wdH, 1.2, [1, 1]), normalScale: NS(.6) }), woodX: S(0xffffff, .5, 0, { map: ctex(wdC, true, [6, 14]), normalMap: nrmFrom(wdH, 1.2, [6, 14]), normalScale: NS(.6) }),
+    rubber: S(0x08080a, .5, 0, { normalMap: nrmFrom(rib, 3, [1, 3]), normalScale: NS(1) }), brass: S(0xc8963c, .3, 1), hull: S(0x6a1512, .5, .05), bore: S(0x050506, .6, .2), bead: S(0xd8c890, .35, 1), mag: S(0x33363c, .48, .85, { roughnessMap: rough, map: wear, normalMap: nrmFrom(rib, 1.2, [1, 2]), normalScale: NS(.5) }) };
   Object.values(WM).forEach(vm); return WM;
 }
 
@@ -196,31 +210,73 @@ function solveArm(A, pole) {
 }
 
 // ------------------------------------------------------------------ audio (procedural, through the game's AU helper)
+// Weapons and foley go through their own bus: soft saturation -> compressor -> the game's master, with a send into a generated
+// concrete-tunnel impulse response (long, dark, with early slap-backs off the platform walls).  The same graph builds on an
+// OfflineAudioContext, which is how the levels and the low end are checked (FP.renderShot).
 const au = () => AU && AU.ctx ? AU : null;
+function buildBus(c, dest) {
+  const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); let br = 0; for (let i = 0; i < nd.length; i++) { const w = Math.random() * 2 - 1; br = .97 * br + .03 * w; nd[i] = w * .5 + br * 2 }
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .18;
+  const sat = c.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 1.6) / Math.tanh(1.6) } sat.curve = cv; sat.oversample = '2x';
+  const bus = c.createGain(); bus.gain.value = .8; const lim = c.createGain(); lim.gain.value = .82; bus.connect(sat); sat.connect(comp); comp.connect(lim); lim.connect(dest);
+  // impulse response: 3.4 s, energy ~ exp decay, high end dies first, discrete early reflections
+  const L = Math.floor(c.sampleRate * 3.4), ir = c.createBuffer(2, L, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let lp = 0, lp2 = 0; for (let i = 0; i < L; i++) { const t = i / c.sampleRate, k = Math.min(.5, .32 * Math.exp(-t * 2.2) + .035); lp += ((Math.random() * 2 - 1) - lp) * k; lp2 += (lp - lp2) * .5; x[i] = lp2 * Math.exp(-t * 1.9) * 3.2 * Math.min(1, t * 90) }
+    for (const [ms, g] of [[19, .5], [37, -.42], [61, .34], [97, -.26], [151, .2], [233, -.14]]) { const i0 = Math.floor((ms + ch * 3) / 1000 * c.sampleRate); for (let k2 = 0; k2 < 90; k2++) x[i0 + k2] += g * (Math.random() * 2 - 1) * (1 - k2 / 90) } }
+  const rev = c.createConvolver(); rev.buffer = ir; const send = c.createGain(); send.gain.value = 1; const ret = c.createGain(); ret.gain.value = .62; send.connect(rev); rev.connect(ret); ret.connect(comp);
+  return { ctx: c, bus, send, nb };
+}
+let BUS = null; const bus = () => { const a = au(); if (!a) return null; if (!BUS || BUS.ctx !== a.ctx) BUS = buildBus(a.ctx, a.out); return BUS };
+function nz(B, t0, dur, f0, f1, q, gain, type, wet) { const c = B.ctx, src = c.createBufferSource(); src.buffer = B.nb; src.playbackRate.value = rnd(.8, 1.2); const f = c.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t0 + dur); f.Q.value = q || 1; const g = c.createGain(); g.gain.setValueAtTime(.0001, t0); g.gain.linearRampToValueAtTime(gain, t0 + .0015); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); src.connect(f); f.connect(g); g.connect(B.bus); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(B.send) } src.start(t0, rnd(0, 1.5)); src.stop(t0 + dur + .05) }
+function tn(B, t0, dur, f0, f1, gain, type, wet) { const c = B.ctx, o = c.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t0 + dur); const g = c.createGain(); g.gain.setValueAtTime(.0001, t0); g.gain.linearRampToValueAtTime(gain, t0 + .002); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); o.connect(g); g.connect(B.bus); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(B.send) } o.start(t0); o.stop(t0 + dur + .05) }
+// one gunshot = sub thump + body punch + crack + action + tunnel tail, with a little random pitch per shot
+const SHOT = { pistol: { sub: [64, 38, .16, 1], body: [210, 85, .11, .7], crack: [.013, .9, 6500], mech: .16, wet: .5 }, shotgun: { sub: [50, 28, .3, 1.5], body: [150, 55, .22, 1.05], crack: [.022, .55, 4200], mech: 0, wet: .8, boom: 1 }, carbine: { sub: [70, 42, .13, .9], body: [250, 105, .085, .7], crack: [.009, 1.7, 9500], mech: .2, wet: .6, snap: 1 } };
+function shotAt(B, kind, t0) { const K = SHOT[kind] || SHOT.pistol, p = 1 + rnd(-.045, .045);
+  tn(B, t0, K.sub[2], K.sub[0] * p, K.sub[1] * p, K.sub[3], 'sine', .12); nz(B, t0, K.sub[2] * .8, 110, 40, .7, K.sub[3] * .7, 'lowpass', .1);             // sub-bass thump
+  tn(B, t0, K.body[2], K.body[0] * p, K.body[1] * p, K.body[3], 'triangle', K.wet * .6); nz(B, t0, K.body[2] * 1.4, 520 * p, 110, .8, K.body[3], 'bandpass', K.wet); // body punch
+  nz(B, t0, K.crack[0], K.crack[2] * p, K.crack[2] * .5, .6, K.crack[1], 'highpass', K.wet * .5); tn(B, t0, .004, 3200, 900, .25, 'square');                   // crack transient
+  if (K.snap) nz(B, t0 + .001, .03, 11000, 5000, 1.2, 1.1, 'bandpass', .5); if (K.boom) { tn(B, t0 + .004, .42, 84 * p, 30, .9, 'sine', .3); nz(B, t0, .3, 1800, 120, .6, .7, 'lowpass', .9) }
+  nz(B, t0 + .012, .5 + K.wet * .4, 900, 90, .5, .22 * K.wet, 'lowpass', 1.2);                                                                            // the room answering
+  if (K.mech) { nz(B, t0 + .034, .03, 3400, 1500, 4, K.mech, 'bandpass'); tn(B, t0 + .034, .05, 300, 130, K.mech * .8, 'triangle'); nz(B, t0 + .075, .035, 2600, 1100, 4, K.mech * 1.2, 'bandpass'); tn(B, t0 + .075, .06, 170, 70, K.mech * 1.2) } }
+// offline render of one shot through the full bus: peak, RMS, share of energy below 120 Hz and between 120-400 Hz, clipping count
+async function renderShot(kind, n) { const sr = 44100, oc = new OfflineAudioContext(1, sr * 2, sr), B = buildBus(oc, oc.destination); for (let i = 0; i < (n || 1); i++) shotAt(B, kind, .05 + i * .22); const buf = await oc.startRendering(), x = buf.getChannelData(0);
+  let peak = 0, clip = 0, sum = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; if (a >= .999) clip++; sum += x[i] * x[i] }
+  const N = 32768, re = new Float32Array(N), im = new Float32Array(N); for (let i = 0; i < N; i++) re[i] = x[i] * (.5 - .5 * Math.cos(2 * Math.PI * i / N)); // radix-2 FFT of the first 0.74 s
+  for (let i = 0, j = 0; i < N; i++) { if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t } let m = N >> 1; while (m >= 1 && j & m) { j ^= m; m >>= 1 } j |= m }
+  for (let len = 2; len <= N; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang); for (let i = 0; i < N; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t } } }
+  let lo = 0, mid = 0, hi = 0, tot = 0; for (let k = 1; k < N / 2; k++) { const f = k * sr / N, e = re[k] * re[k] + im[k] * im[k]; tot += e; if (f < 120) lo += e; else if (f < 400) mid += e; else if (f > 2000) hi += e }
+  let tail = 0; for (let i = Math.floor(sr * .8); i < Math.floor(sr * 1.3); i++) tail += x[i] * x[i]; return { kind, peak: +peak.toFixed(3), clipped: clip, rms: +Math.sqrt(sum / x.length).toFixed(4), below120: +(lo / tot).toFixed(3), band120_400: +(mid / tot).toFixed(3), above2k: +(hi / tot).toFixed(3), tailRms_0p8_1p3s: +Math.sqrt(tail / (sr * .5)).toFixed(4) } }
 const SND = {
-  n(t, dur, f0, f1, q, g, type) { const a = au(); if (a) a.noise(a.out, a.ctx.currentTime + t, dur, f0, f1, q, g, type) },
-  o(t, dur, f0, f1, g, type) { const a = au(); if (a) a.tone(a.out, a.ctx.currentTime + t, dur, f0, f1, g, type) },
+  n(t, dur, f0, f1, q, g, type, wet) { const B = bus(); if (B) nz(B, B.ctx.currentTime + t, dur, f0, f1, q, g, type, wet == null ? .25 : wet) },
+  o(t, dur, f0, f1, g, type, wet) { const B = bus(); if (B) tn(B, B.ctx.currentTime + t, dur, f0, f1, g, type, wet == null ? .15 : wet) },
+  thud(t, g, f) { this.o(t, .16, (f || 95) * rnd(.93, 1.07), 40, g, 'sine', .3); this.n(t, .09, 420, 90, .8, g * .7, 'lowpass', .3) },                     // weight under a clack
+  clack(t, g, f) { this.n(t, .035, (f || 3200) * rnd(.9, 1.1), 1200, 4, g, 'bandpass', .5); this.o(t, .03, 1400 * rnd(.9, 1.1), 600, g * .25, 'square', .3); this.thud(t, g * .9, 120) },
   whoosh(g) { this.n(0, .17, 500, 2600, 1.1, .2 * g, 'bandpass'); this.n(.02, .12, 2600, 900, .8, .07 * g, 'bandpass') },
   cloth(g) { this.n(0, .22, 1500, 600, .7, .06 * (g || 1), 'bandpass'); this.n(.1, .1, 3200, 1800, 2, .03 * (g || 1), 'bandpass') },
-  hit(h) { this.o(0, .13, 120, 45, .95); this.n(0, .07, 1900, 300, 1, .6); this.n(0, .02, 5200, 2200, 2, .22, 'bandpass'); this.n(.012, .05, 700, 200, 1.5, .4); if (h) { this.o(0, .3, 72, 28, 1); this.n(0, .2, 900, 110, .8, .65); this.n(.03, .04, 3000, 1200, 3, .25, 'bandpass') } },
+  hit(h) { this.thud(0, h ? 1 : .7, 85); this.o(0, .13, 120, 45, .95); this.n(0, .07, 1900, 300, 1, .6); this.n(0, .02, 5200, 2200, 2, .22, 'bandpass'); this.n(.012, .05, 700, 200, 1.5, .4); if (h) { this.o(0, .3, 72, 28, 1); this.n(0, .2, 900, 110, .8, .65); this.n(.03, .04, 3000, 1200, 3, .25, 'bandpass') } },
   wall(h) { this.o(0, .1, 170, 70, .6); this.n(0, .06, 1300, 400, 2, .45, 'bandpass'); this.n(0, .015, 4000, 2500, 4, .15, 'bandpass'); if (h) this.o(0, .2, 90, 40, .6) },
   block() { this.o(0, .1, 140, 60, .7); this.n(0, .09, 1000, 250, 1, .5) },
   knuckle() { for (let i = 0; i < 4; i++) this.n(i * .075 + rnd(0, .02), .014, 3400, 1700, 7, .13, 'bandpass') },
   creak() { this.n(0, .16, 900, 1400, 6, .05, 'bandpass'); this.n(.09, .12, 1300, 800, 7, .04, 'bandpass') },
   breath() { this.n(0, .5, 900, 500, 1.2, .05, 'bandpass'); this.n(.6, .7, 700, 400, 1.2, .06, 'bandpass') },
-  dry() { this.o(0, .025, 2300, 1500, .12, 'square'); this.n(0, .02, 5000, 2500, 5, .14, 'bandpass') },
-  slideB() { this.n(0, .05, 5200, 2600, 5, .28, 'bandpass'); this.o(0, .03, 900, 500, .05, 'square') },
-  slideF() { this.n(0, .07, 3600, 1300, 4, .42, 'bandpass'); this.o(0, .06, 190, 70, .32) },
-  magOut() { this.n(0, .05, 4200, 2000, 4, .24, 'bandpass'); this.o(0, .03, 900, 500, .08, 'square'); this.n(.05, .1, 1800, 700, 2, .12, 'bandpass') },
-  magIn() { this.n(0, .06, 3000, 900, 3, .36, 'bandpass'); this.o(0, .07, 220, 90, .32); this.n(.05, .03, 5200, 3000, 5, .16, 'bandpass') },
-  magTap() { this.o(0, .05, 160, 70, .3); this.n(0, .04, 1500, 500, 2, .22) },
-  pumpB() { this.n(0, .07, 2400, 900, 3, .5, 'bandpass'); this.o(0, .05, 260, 120, .3); this.n(.05, .03, 5000, 2600, 5, .2, 'bandpass') },
-  pumpF() { this.n(0, .06, 3000, 1100, 3, .55, 'bandpass'); this.o(0, .07, 170, 60, .4); this.n(.04, .03, 6000, 3000, 5, .2, 'bandpass') },
-  shellIn() { this.n(0, .04, 2600, 1200, 4, .3, 'bandpass'); this.n(.06, .05, 3800, 1500, 5, .3, 'bandpass'); this.o(.06, .04, 300, 150, .18) },
-  boltF() { this.n(0, .05, 4200, 1500, 4, .5, 'bandpass'); this.o(0, .08, 210, 60, .45); this.n(.03, .12, 900, 500, 8, .1, 'bandpass') },
-  charge() { this.n(0, .08, 3200, 1500, 4, .35, 'bandpass'); this.n(.14, .06, 4200, 1500, 4, .5, 'bandpass'); this.o(.14, .08, 210, 60, .4) },
-  grab() { this.n(0, .08, 1800, 700, 2, .2, 'bandpass'); this.o(.02, .05, 260, 120, .15) },
-  shot(k) { const a = au(); if (!a) return; if (k === 'shotgun') { a.shot(null, true); this.o(0, .42, 78, 28, .95); this.n(0, .22, 2600, 160, .6, .7) } else if (k === 'carbine') { a.shot(null, false); this.n(0, .045, 11000, 3500, .6, .75, 'highpass'); this.o(0, .12, 240, 70, .5); this.n(.03, .1, 1600, 700, 8, .07, 'bandpass') } else { a.shot(null, false); this.o(0, .1, 190, 60, .4) } }
+  dry() { this.o(0, .025, 2300, 1500, .12, 'square'); this.n(0, .02, 5000, 2500, 5, .16, 'bandpass'); this.thud(0, .12, 160) },
+  slideB() { this.clack(0, .3, 4600); this.n(.01, .06, 2600, 1200, 3, .12, 'bandpass') },
+  slideF() { this.clack(0, .55, 3400); this.thud(0, .55, 110); this.n(.02, .1, 900, 400, 6, .08, 'bandpass') },
+  magOut() { this.clack(0, .26, 4000); this.n(.04, .12, 1700, 600, 2, .14, 'bandpass') },
+  magIn() { this.n(0, .05, 2400, 900, 3, .3, 'bandpass'); this.clack(.035, .5, 2800); this.thud(.035, .6, 100) },
+  magTap() { this.thud(0, .75, 85); this.n(0, .05, 1500, 400, 2, .3) },
+  magFloor(heavy) { this.thud(0, heavy ? .6 : .45, 150); this.n(0, .07, 2600, 700, 3, .3, 'bandpass', .6); this.o(0, .06, heavy ? 900 : 1500, 500, .12, 'triangle', .5); this.n(.11, .05, 2200, 800, 3, .14, 'bandpass', .6); this.thud(.11, .2, 170) },
+  pumpB() { this.n(0, .09, 2000, 700, 3, .5, 'bandpass', .5); this.clack(.05, .55, 2400); this.thud(.05, .7, 95) },
+  pumpF() { this.n(0, .07, 2600, 1000, 3, .5, 'bandpass', .5); this.clack(.045, .65, 3000); this.thud(.045, .85, 80) },
+  shellIn() { this.n(0, .04, 2600, 1200, 4, .26, 'bandpass'); this.clack(.06, .4, 3200); this.thud(.06, .4, 130) },
+  shellGrab() { this.n(0, .05, 2200, 900, 3, .14, 'bandpass'); this.o(0, .03, 700, 400, .08, 'triangle') },
+  boltF() { this.clack(0, .7, 3600); this.thud(0, .9, 90); this.n(.03, .14, 900, 500, 8, .12, 'bandpass', .6) },
+  charge() { this.clack(0, .4, 2800); this.n(.02, .1, 2200, 900, 3, .2, 'bandpass'); this.clack(.15, .7, 3600); this.thud(.15, .8, 90) },
+  grab() { this.n(0, .08, 1800, 700, 2, .2, 'bandpass'); this.thud(.02, .2, 150) },
+  tink(k) { const f = k === '12ga' ? 1500 : rnd(3800, 5200); this.o(0, .09, f, f * .8, k === '12ga' ? .07 : .05, 'triangle', .8); this.o(.07, .06, f * 1.07, f * .85, .025, 'triangle', .8); if (k === '12ga') this.n(0, .05, 1200, 500, 2, .12, 'bandpass', .5) },
+  foot(v) { this.thud(0, .16 * v, 78); this.n(0, .05, 700, 200, 1, .06 * v, 'lowpass', .3) },
+  land(v) { this.thud(0, .55 * v, 62); this.n(0, .14, 600, 120, .8, .3 * v, 'lowpass', .4); this.cloth(1.2) },
+  shot(k) { const B = bus(); if (B) shotAt(B, k === 'shotgun' || k === 'carbine' ? k : 'pistol', B.ctx.currentTime) }
 };
 
 // ------------------------------------------------------------------ weapon models (weapon space: -Z along the bore, +Y up, origin at the firing-hand grip)
@@ -240,60 +296,76 @@ function buildPistol() {
     const split = (w, keepSlide) => w.traverse(o => { if (!o.isMesh) return; const geo = o.geometry, pos = geo.attributes.position, k = pos.normalized ? 1 / (pos.array instanceof Int16Array ? 32767 : pos.array instanceof Int8Array ? 127 : pos.array instanceof Uint16Array ? 65535 : 255) : 1, idx = geo.index.array, out = [], a = V();
       const P3 = i => a.set(pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k).applyMatrix4(o.matrixWorld);
       for (let i = 0; i < idx.length; i += 3) { let cy = 0, cz = 0; for (let j = 0; j < 3; j++) { const q = P3(idx[i + j]); cy += q.y / 3; cz += q.z / 3 } const isS = cy > .0095 && cz > -.078 || cy > .0225 && cz > -.11; if (isS === keepSlide) out.push(idx[i], idx[i + 1], idx[i + 2]) }
-      const g2 = geo.clone(); g2.setIndex(out); o.geometry = g2; o.material = vm(o.material.clone()); o.material.envMapIntensity = .5; o.material.color.multiplyScalar(.75); o.frustumCulled = false; o.renderOrder = 10 });
+      const g2 = geo.clone(); g2.setIndex(out); o.geometry = g2; o.material = vm(o.material.clone()); o.material.envMapIntensity = .5; o.material.color.multiplyScalar(.95); o.frustumCulled = false; o.renderOrder = 10 });
     split(fr, false); split(sl, true);
   } else { box(g, M.blue, .03, .03, .15, 0, .005, -.03); ext(g, M.wood, [[.02, .01], [.058, -.1], [.02, -.105], [-.012, .0]], .03, .004); box(slide, M.blue, .03, .026, .16, 0, .021, -.035); cylZ(g, M.steel, .007, .007, .05, 0, .02, -.14) }
   
-  const mag = new T.Group(); g.add(mag); U.mag = mag; U.magHome = V(0, -.036, .03); mag.position.copy(U.magHome); mag.rotation.x = .3; mag.userData.home = { parent: g, p: U.magHome.clone(), r: mag.rotation.clone() }; box(mag, M.mag, .02, .118, .03, 0, 0, 0); box(mag, M.mag, .026, .007, .042, 0, -.062, -.002); box(mag, M.brass, .008, .005, .018, 0, .0585, -.004);
+  const mag = new T.Group(); g.add(mag); U.mag = mag; U.magHome = V(0, -.036, .03); mag.position.copy(U.magHome); mag.rotation.x = .3; mag.userData.home = { parent: g, p: U.magHome.clone(), r: mag.rotation.clone() }; rbox(mag, M.mag, .02, .118, .03, 0, 0, 0, .003); rbox(mag, M.steel, .026, .007, .042, 0, -.062, -.002, .002); for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) pinX(mag, M.bore, .0016, sx * .0096, -.04 + i * .014, .004, .002); box(mag, M.brass, .008, .005, .018, 0, .0585, -.004);
   anchor(g, 'gripR', [.026, -.05, .135], [-.08, .3, -1], [1, .12, -.06]); anchor(g, 'gripL', [-.07, -.095, .09], [.52, .3, -.82], [-.8, -.25, -.55]);
   anchor(g, 'muzzle', [0, .0237, -.178]); anchor(g, 'port', [0, .038, -.03]); anchor(g, 'magwell', [-.03, -.165, .1], [.45, .8, -.42], [-.8, .3, -.5]); anchor(g, 'magOut', [-.045, -.3, .15], [.45, .8, -.42], [-.8, .3, -.5]);
   anchor(slide, 'rack', [-.05, .06, .09], [.8, -.45, -.4], [-.3, .5, -.85]);
   U.sightY = .0455; U.len = .24; return g;
 }
+// chamfered box: rounded-rectangle section (x, y) extruded along z with a bevel, so every edge catches a highlight
+function rbox(p, m, w, h, d, x, y, z, r) { r = Math.min(r == null ? .003 : r, w / 2 - .0004, h / 2 - .0004, d / 2 - .0004); const b = r * .7, hw = w / 2 - b, hh = h / 2 - b, s = new T.Shape(); s.moveTo(-hw + r, -hh); s.lineTo(hw - r, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + r); s.lineTo(hw, hh - r); s.quadraticCurveTo(hw, hh, hw - r, hh); s.lineTo(-hw + r, hh); s.quadraticCurveTo(-hw, hh, -hw, hh - r); s.lineTo(-hw, -hh + r); s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  const g = new T.ExtrudeGeometry(s, { depth: d - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 3, steps: 1 }); g.translate(0, 0, -(d - b * 2) / 2); return mesh(g, m, p, x, y, z) }
+const pinX = (p, m, r, x, y, z, len) => { const g = new T.CylinderGeometry(r, r, len || .004, 10); g.rotateZ(Math.PI / 2); return mesh(g, m, p, x, y, z) }; // pin / screw head on a side face
+function screw(p, M, r, x, y, z) { const sg = x > 0 ? 1 : -1; pinX(p, M.edge, r, x, y, z, .003); box(p, M.bore, .0012, r * 1.5, r * .32, x + sg * .0012, y, z) }
 function buildShotgun() {
   const M = wmats(), g = new T.Group(), U = g.userData = { anchors: {}, kind: 'shotgun' };
-  // receiver (steel, rounded top), ejection port on the right, loading port below
-  box(g, M.blue, .036, .05, .2, 0, .044, -.085); cylZ(g, M.blue, .018, .018, .2, 0, .069, -.085, 12); box(g, M.bore, .004, .02, .062, .0172, .056, -.1); box(g, M.steel, .0035, .016, .056, .0178, .056, -.098);
-  box(g, M.bore, .024, .003, .07, 0, .0185, -.115); box(g, M.steel, .012, .004, .014, 0, .092, .008); // tang safety
+  // receiver: machined steel, rounded top, ejection port on the right, loading port below, cross pins, tang safety
+  rbox(g, M.blue, .037, .05, .2, 0, .044, -.085, .004); { const t = new T.CylinderGeometry(.0185, .0185, .2, 18, 1, false, -Math.PI / 2, Math.PI); t.rotateX(-Math.PI / 2); t.rotateZ(0); mesh(t, M.blue, g, 0, .067, -.085) }
+  box(g, M.bore, .004, .02, .064, .0172, .056, -.1); box(g, M.bore, .025, .003, .074, 0, .0185, -.115); rbox(g, M.steel, .021, .003, .05, 0, .0198, -.125, .001);                 // ports + shell lifter
+  [[-.03, .034], [-.075, .03], [-.15, .04]].forEach(([z, y]) => { pinX(g, M.edge, .0032, .0188, y, z, .002); pinX(g, M.edge, .0032, -.0188, y, z, .002) }); screw(g, M, .0038, .0189, .05, -.045);
+  rbox(g, M.knurl, .011, .005, .016, 0, .089, .004, .0015); rbox(g, M.steel, .006, .01, .012, 0, .026, -.01, .0015).rotation.x = -.5;                                               // safety, action release
   // trigger guard + trigger
-  { const t = new T.TorusGeometry(.021, .0032, 6, 14, Math.PI); t.rotateY(Math.PI / 2); t.rotateX(Math.PI); mesh(t, M.blue, g, 0, .019, -.03); box(g, M.steel, .005, .02, .005, 0, .01, -.024).rotation.x = .35 }
-  // walnut stock: wrist, comb, butt + recoil pad
-  ext(g, M.wood, [[.015, .074], [.06, .06], [.12, .05], [.36, .03], [.365, -.088], [.34, -.092], [.2, -.045], [.11, -.012], [.07, -.022], [.045, -.014], [.015, .02]], .04, .007);
-  ext(g, M.poly, [[.365, .032], [.385, .03], [.385, -.09], [.365, -.088]], .04, .004);
-  // barrel 18.5 in (470 mm), cylinder bore, bead sight; magazine tube with cap; barrel band
-  cylZ(g, M.blue, .0108, .0112, .47, 0, .069, -.42, 14); cylZ(g, M.bore, .0092, .0092, .004, 0, .069, -.6555, 12); mesh(new T.SphereGeometry(.0028, 8, 6), M.bead, g, 0, .0815, -.645);
-  cylZ(g, M.blue, .0125, .0125, .4, 0, .042, -.385, 14); cylZ(g, M.steel, .0132, .0132, .022, 0, .042, -.592, 14); box(g, M.blue, .012, .03, .016, 0, .055, -.57);
-  // pump: ribbed walnut forend on twin action bars; travels 95 mm
-  const pump = new T.Group(); g.add(pump); U.pump = pump; { const f = new T.CylinderGeometry(.0235, .025, .2, 12); f.rotateX(-Math.PI / 2); f.scale(1, 1.12, 1); mesh(f, M.wood, pump, 0, .038, -.4); for (let i = 0; i < 9; i++) { const r = new T.CylinderGeometry(.0252, .0252, .006, 12); r.rotateX(-Math.PI / 2); r.scale(1, 1.12, 1); mesh(r, M.wood, pump, 0, .038, -.33 - i * .018) }
-    box(pump, M.steel, .003, .008, .2, .0125, .05, -.26); box(pump, M.steel, .003, .008, .2, -.0125, .05, -.26); anchor(pump, 'gripL', [-.045, -.045, -.31], [.62, .5, -.6], [-.5, -.72, -.5]) }
-  const bolt = box(g, M.steel, .003, .017, .05, .0165, .056, -.095); U.bolt = bolt; U.boltZ = -.095;
-  const shell = new T.Group(); g.add(shell); U.shell = shell; shell.visible = false; shell.userData.home = { parent: g, p: V(), r: new T.Euler() }; cylZ(shell, M.hull, .0098, .0098, .05, 0, 0, -.008, 10); cylZ(shell, M.brass, .0102, .0102, .014, 0, 0, .024, 10); 
+  { const t = new T.TorusGeometry(.021, .0034, 8, 18, Math.PI); t.rotateY(Math.PI / 2); t.rotateX(Math.PI); t.scale(1.25, 1, 1.2); mesh(t, M.blue, g, 0, .019, -.03); const tr = rbox(g, M.steel, .0055, .022, .006, 0, .009, -.026, .002); tr.rotation.x = .35; U.trigger = tr }
+  // walnut stock with a ribbed rubber recoil pad and sling stud
+  U.stock = [ext(g, M.woodX, [[.015, .074], [.06, .06], [.12, .05], [.36, .03], [.365, -.088], [.34, -.092], [.2, -.045], [.11, -.012], [.07, -.022], [.045, -.014], [.015, .02]], .04, .009),
+    ext(g, M.rubber, [[.366, .032], [.39, .03], [.39, -.09], [.366, -.088]], .041, .006)]; ext(g, M.poly, [[.362, .032], [.367, .032], [.367, -.089], [.362, -.089]], .0415, .001); pinX(g, M.edge, .004, 0, -.07, .3, .012).rotation.z = Math.PI / 2;
+  // 470 mm cylinder-bore barrel, brass bead, crowned muzzle; magazine tube, cap with detent, barrel clamp
+  cylZ(g, M.blue, .0108, .0113, .47, 0, .069, -.42, 18); cylZ(g, M.edge, .0109, .0109, .003, 0, .069, -.6545, 18); cylZ(g, M.bore, .0092, .0092, .004, 0, .069, -.6548, 14); mesh(new T.SphereGeometry(.0028, 10, 8), M.bead, g, 0, .0815, -.645); cylZ(g, M.blue, .004, .004, .006, 0, .08, -.645, 8).rotation.x = Math.PI / 2;
+  cylZ(g, M.blue, .0125, .0125, .4, 0, .042, -.385, 18); cylZ(g, M.knurl, .0135, .0135, .024, 0, .042, -.593, 18); cylZ(g, M.edge, .006, .009, .006, 0, .042, -.607, 12); rbox(g, M.blue, .014, .036, .016, 0, .0555, -.565, .003); pinX(g, M.edge, .0028, .0075, .055, -.565, .002);
+  // pump: walnut forend with cut finger grooves on twin steel action bars; travels 95 mm
+  const pump = new T.Group(); g.add(pump); U.pump = pump; { const f = new T.CylinderGeometry(.0235, .0252, .2, 20); f.rotateX(-Math.PI / 2); f.scale(1, 1.12, 1); mesh(f, M.woodX, pump, 0, .038, -.4); for (let i = 0; i < 10; i++) { const r = new T.TorusGeometry(.0246, .0024, 6, 22); r.scale(1, 1.12, 1); mesh(r, M.woodX, pump, 0, .038, -.325 - i * .0165) }
+    cylZ(pump, M.blue, .0262, .0262, .006, 0, .038, -.302, 20).scale.y = 1.12; cylZ(pump, M.blue, .0245, .0245, .006, 0, .038, -.498, 20).scale.y = 1.12;
+    rbox(pump, M.steel, .003, .008, .2, .0128, .05, -.26, .001); rbox(pump, M.steel, .003, .008, .2, -.0128, .05, -.26, .001); anchor(pump, 'gripL', [-.045, -.045, -.31], [.62, .5, -.6], [-.5, -.72, -.5]) }
+  const bolt = rbox(g, M.edge, .003, .017, .05, .0165, .056, -.095, .001); U.bolt = bolt; U.boltZ = -.095; box(bolt, M.bore, .0012, .006, .012, .001, 0, -.012);
+  // side saddle on the left of the receiver: four spare shells, brass up
+  const sad = new T.Group(); g.add(sad); U.saddle = sad; rbox(sad, M.poly, .008, .03, .1, -.0225, .046, -.085, .002); U.saddleShells = []; for (let i = 0; i < 4; i++) { const sh = new T.Group(); sad.add(sh); sh.position.set(-.031, .046, -.05 - i * .0235); sh.rotation.x = Math.PI / 2; cylZ(sh, M.hull, .0098, .0098, .05, 0, 0, -.008, 12); cylZ(sh, M.brass, .0102, .0102, .014, 0, 0, .024, 12); U.saddleShells.push(sh) }
+  const shell = new T.Group(); g.add(shell); U.shell = shell; shell.visible = false; shell.userData.home = { parent: g, p: V(), r: new T.Euler() }; cylZ(shell, M.hull, .0098, .0098, .05, 0, 0, -.008, 12); cylZ(shell, M.brass, .0102, .0102, .014, 0, 0, .024, 12); cylZ(shell, M.edge, .003, .003, .001, 0, 0, .0315, 8);
   anchor(g, 'gripR', [.03, -.045, .135], [-.1, .48, -1], [1, .2, -.05]); anchor(g, 'muzzle', [0, .069, -.66]); anchor(g, 'port', [.02, .056, -.1]); anchor(g, 'loadport', [-.005, -.02, -.03], [.06, .16, -1], [-.3, -1, 0]); anchor(g, 'chamber', [.012, -.03, -.035], [.5, .62, -.62], [.45, -.85, -.25]);
+  anchor(g, 'saddle', [-.1, .0, -.01], [.75, .5, -.45], [-.6, .3, -.75]);
   U.sightY = .092; U.len = 1.0; return g;
 }
 function buildCarbine() {
   const M = wmats(), g = new T.Group(), U = g.userData = { anchors: {}, kind: 'carbine' };
-  // lower receiver, magazine well, pistol grip, trigger guard
-  box(g, M.alu, .032, .036, .19, 0, .03, -.06); ext(g, M.alu, [[-.075, .015], [-.14, .015], [-.146, -.045], [-.078, -.035]], .03, .002);
-  ext(g, M.poly, [[.01, .012], [.036, .012], [.078, -.085], [.04, -.095], [.022, -.04], [.004, -.015]], .028, .005);
-  box(g, M.alu, .008, .003, .06, 0, -.022, -.04); box(g, M.steel, .005, .022, .005, 0, .002, -.03).rotation.x = .3;
-  // upper receiver, flat-top rail, forward assist, charging handle, ejection port with open dust cover
-  box(g, M.alu, .034, .034, .2, 0, .064, -.065); cylZ(g, M.alu, .017, .017, .2, 0, .08, -.065, 12);
-  for (let i = 0; i < 12; i++) box(g, M.alu, .02, .006, .0065, 0, .1, .025 - i * .0145); box(g, M.alu, .016, .004, .17, 0, .096, -.055);
-  cylZ(g, M.alu, .006, .006, .03, .022, .074, .0, 8); const ch = new T.Group(); g.add(ch); U.charge = ch; box(ch, M.steel, .045, .006, .014, 0, .09, .042); box(ch, M.steel, .012, .008, .03, 0, .089, .03);
-  box(g, M.bore, .003, .02, .06, .0165, .068, -.075); box(g, M.alu, .003, .016, .06, .019, .05, -.075); const bolt = box(g, M.steel, .003, .016, .048, .0158, .068, -.081); U.bolt = bolt; U.boltZ = -.081;
-  box(g, M.steel, .004, .014, .01, -.018, .05, -.07); // bolt catch (left side)
-  // receiver extension + collapsible stock
-  cylZ(g, M.alu, .0145, .0145, .2, 0, .072, .135, 12); ext(g, M.poly, [[.1, .092], [.245, .092], [.25, -.03], [.225, -.036], [.17, .05], [.1, .054]], .034, .005);
-  // barrel 14.5 in (368 mm), round ribbed handguard, front sight tower, bayonet lug, birdcage flash hider
-  cylZ(g, M.steel, .0085, .0092, .37, 0, .08, -.35, 12); cylZ(g, M.alu, .017, .017, .012, 0, .08, -.17, 10);
-  { const h = new T.CylinderGeometry(.0225, .026, .17, 12); h.rotateX(-Math.PI / 2); mesh(h, M.poly, g, 0, .078, -.262); for (let i = 0; i < 7; i++) { const r = new T.CylinderGeometry(.0245, .0262, .008, 12); r.rotateX(-Math.PI / 2); mesh(r, M.poly, g, 0, .078, -.2 - i * .021) } cylZ(g, M.alu, .021, .021, .008, 0, .078, -.35, 12) }
-  ext(g, M.steel, [[-.357, .07], [-.383, .07], [-.378, .128], [-.371, .128]], .012, .001); box(g, M.steel, .003, .012, .003, 0, .134, -.3745); box(g, M.steel, .016, .008, .003, 0, .131, -.3745); box(g, M.steel, .01, .008, .02, 0, .066, -.39);
-  cylZ(g, M.steel, .011, .011, .045, 0, .08, -.556, 10); cylZ(g, M.bore, .0045, .0045, .004, 0, .08, -.5795, 8); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 1.05; box(g, M.bore, .0035, .0035, .026, Math.cos(a + Math.PI / 2) * 0 + Math.sin(a + Math.PI / 2) * .0102, .08 + Math.cos(a + Math.PI / 2) * .0102, -.558) }
-  // rear back-up sight (aperture)
-  box(g, M.steel, .026, .012, .03, 0, .108, .02); { const t = new T.TorusGeometry(.005, .0022, 6, 12); mesh(t, M.steel, g, 0, .1265, .02); box(g, M.steel, .004, .01, .004, .0075, .12, .02); box(g, M.steel, .004, .01, .004, -.0075, .12, .02) }
-  // 30-round magazine (curved), removable
-  const mag = new T.Group(); g.add(mag); U.mag = mag; U.magHome = V(0, 0, 0); mag.userData.home = { parent: g, p: V(), r: new T.Euler() }; ext(mag, M.mag, [[-.082, .012], [-.14, .012], [-.148, -.06], [-.166, -.16], [-.11, -.168], [-.094, -.065]], .024, .002); box(mag, M.brass, .01, .006, .03, 0, .014, -.112); 
+  // lower receiver: forged aluminium, magazine well with a flared mouth, take-down and pivot pins, selector, magazine catch, bolt catch
+  rbox(g, M.alu, .032, .036, .19, 0, .03, -.06, .004); ext(g, M.alu, [[-.075, .015], [-.14, .015], [-.147, -.046], [-.079, -.036]], .031, .003); ext(g, M.alu, [[-.076, -.03], [-.148, -.04], [-.15, -.048], [-.076, -.038]], .034, .002);
+  pinX(g, M.edge, .0036, .0165, .04, .02, .003); pinX(g, M.edge, .0036, -.0165, .04, .02, .003); pinX(g, M.edge, .0036, .0165, .036, -.145, .003); pinX(g, M.edge, .0036, -.0165, .036, -.145, .003);
+  { const sel = rbox(g, M.steel, .004, .007, .022, -.0175, .034, -.012, .0015); sel.rotation.x = .5; pinX(g, M.edge, .005, -.0168, .034, -.004, .003); rbox(g, M.knurl, .004, .011, .009, .0175, .03, -.088, .001); rbox(g, M.steel, .0045, .018, .011, -.018, .05, -.07, .0015) }
+  // stippled pistol grip, trigger guard, curved trigger
+  ext(g, M.stip, [[.008, .012], [.038, .012], [.08, -.086], [.04, -.097], [.02, -.04], [.002, -.016]], .029, .007); rbox(g, M.alu, .009, .0035, .062, 0, -.023, -.04, .0012); { const tr = rbox(g, M.steel, .0055, .024, .006, 0, .001, -.03, .002); tr.rotation.x = .3; U.trigger = tr }
+  // upper receiver: flat-top rail, forward assist, brass deflector, ejection port with its dust cover open, charging handle
+  rbox(g, M.alu, .034, .034, .2, 0, .064, -.065, .004); cylZ(g, M.alu, .0172, .0172, .2, 0, .08, -.065, 18);
+  rbox(g, M.alu, .017, .005, .178, 0, .0955, -.055, .001); for (let i = 0; i < 12; i++) rbox(g, M.alu, .0212, .0062, .0066, 0, .1, .025 - i * .0145, .0012);
+  cylZ(g, M.steel, .0062, .0062, .03, .022, .074, .0, 10); cylZ(g, M.knurl, .0075, .0075, .008, .022, .074, .018, 10); ext(g, M.alu, [[-.025, .058], [-.04, .058], [-.04, .074]], .008, .001).position.x = .019;
+  rbox(g, M.bore, .003, .02, .06, .0165, .068, -.075, .001); rbox(g, M.alu, .003, .017, .06, .0192, .05, -.075, .001).rotation.z = -.5; const bolt = rbox(g, M.edge, .003, .016, .048, .0158, .068, -.081, .001); U.bolt = bolt; U.boltZ = -.081;
+  const ch = new T.Group(); g.add(ch); U.charge = ch; rbox(ch, M.steel, .046, .0065, .015, 0, .0905, .043, .002); rbox(ch, M.steel, .012, .008, .03, 0, .089, .03, .002); rbox(ch, M.knurl, .01, .007, .012, -.024, .0905, .041, .002);
+  // receiver extension, castle nut, six-position stock with rubber pad
+  cylZ(g, M.alu, .0145, .0145, .2, 0, .072, .135, 16); cylZ(g, M.knurl, .0175, .0175, .012, 0, .072, .042, 16); ext(g, M.poly, [[.1, .092], [.245, .092], [.25, -.03], [.225, -.036], [.17, .05], [.1, .054]], .034, .006); ext(g, M.rubber, [[.247, .093], [.258, .09], [.262, -.03], [.251, -.032]], .035, .003); rbox(g, M.poly, .008, .01, .03, 0, .05, .135, .002);
+  // 368 mm barrel, ribbed handguard with heat slots and delta ring, front sight tower with post, bayonet lug, sling swivel, birdcage flash hider
+  cylZ(g, M.steel, .0085, .0093, .37, 0, .08, -.35, 14); cylZ(g, M.alu, .0182, .0165, .014, 0, .08, -.171, 16);
+  { const h = new T.CylinderGeometry(.0225, .0262, .17, 16); h.rotateX(-Math.PI / 2); mesh(h, M.poly, g, 0, .078, -.262); for (let i = 0; i < 7; i++) { const r = new T.TorusGeometry(.0248 - i * .0005, .0022, 6, 20); mesh(r, M.poly, g, 0, .078, -.2 - i * .021) }
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { box(g, M.bore, .002, .004, .011, sx * .0178, .0955 - i * .0001, -.2105 - i * .021); box(g, M.bore, .002, .004, .011, sx * .0178, .0605, -.2105 - i * .021) } cylZ(g, M.alu, .0215, .0215, .008, 0, .078, -.351, 16) }
+  ext(g, M.steel, [[-.357, .07], [-.385, .07], [-.379, .128], [-.37, .128]], .013, .002); rbox(g, M.steel, .0032, .013, .0032, 0, .134, -.3745, .0008); for (const sx of [-1, 1]) ext(g, M.steel, [[-.366, .126], [-.383, .126], [-.381, .142], [-.37, .142]], .0025, .0005).position.x = sx * .0075;
+  rbox(g, M.steel, .01, .008, .022, 0, .066, -.39, .002); { const t = new T.TorusGeometry(.007, .0016, 6, 12); mesh(t, M.steel, g, 0, .056, -.372) }
+  cylZ(g, M.steel, .011, .0105, .045, 0, .08, -.556, 12); cylZ(g, M.bore, .0046, .0046, .004, 0, .08, -.5795, 10); for (let i = 0; i < 5; i++) { const a = (i - 2) * 1.05; box(g, M.bore, .0036, .0036, .026, Math.sin(a) * .0102, .08 + Math.cos(a) * .0102, -.558) } cylZ(g, M.edge, .0112, .0112, .002, 0, .08, -.5335, 12);
+  // rear back-up sight: aperture between protective ears, windage knob
+  rbox(g, M.steel, .026, .012, .03, 0, .108, .02, .002); { const t = new T.TorusGeometry(.005, .0022, 8, 14); mesh(t, M.steel, g, 0, .1265, .02); rbox(g, M.steel, .004, .012, .006, .0085, .121, .02, .001); rbox(g, M.steel, .004, .012, .006, -.0085, .121, .02, .001); pinX(g, M.knurl, .005, .016, .112, .02, .005) }
+  // 30-round magazine: curved steel body with pressed ribs, floorplate, a round showing at the lips
+  const mag = new T.Group(); g.add(mag); U.mag = mag; U.magHome = V(0, 0, 0); mag.userData.home = { parent: g, p: V(), r: new T.Euler() }; ext(mag, M.mag, [[-.082, .012], [-.14, .012], [-.148, -.06], [-.166, -.16], [-.11, -.168], [-.094, -.065]], .024, .003); ext(mag, M.poly, [[-.106, -.166], [-.17, -.158], [-.172, -.168], [-.108, -.177]], .027, .002);
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const r = box(mag, M.mag, .0015, .12, .004, sx * .0122, -.06, -.105 - i * .014); r.rotation.x = -.14 } cylZ(mag, M.brass, .0028, .0048, .03, 0, .015, -.112, 8);
   anchor(g, 'gripR', [.03, -.075, .108], [-.1, .52, -1], [1, .16, -.04]); anchor(g, 'gripL', [-.04, .005, -.19], [.6, .52, -.6], [-.55, -.7, -.45]);
   anchor(g, 'muzzle', [0, .08, -.582]); anchor(g, 'port', [.02, .068, -.075]); anchor(g, 'magwell', [-.045, -.215, -.1], [.45, .85, -.25], [-.8, .3, -.5]); anchor(g, 'magOut', [-.05, -.37, -.13], [.45, .85, -.25], [-.8, .3, -.5]); anchor(g, 'catch', [-.07, .0, -.05], [.75, .62, -.2], [-.6, .55, -.55]); anchor(ch, 'rack', [-.06, .075, .1], [.75, .2, -.6], [-.5, .75, -.4]);
   U.sightY = .1265; U.len = .84; return g;
@@ -376,7 +448,7 @@ function finishEquip() { const w = pending; pending = null; if (!w) return; if (
   if (w.g) { wg.add(w.g); ST.drawK = 0; SND.cloth(1.2); const d = WD[w.kind]; syncParts(w); run({ name: 'draw', dur: d.drawT, ev: w.fresh && w.kind !== 'pistol' ? [] : [] }); w.fresh = false } else { ST.guard = Math.max(ST.guard, .0) } if (API.onChange) API.onChange(cur.kind) }
 function syncParts(w) { const U = w.g.userData; if (U.slide) U.slide.position.z = w.slideBack ? .028 : 0; if (U.mag) dock(U.mag); if (U.pump) U.pump.position.z = 0; if (U.bolt) U.bolt.position.z = U.boltZ + (w.slideBack ? .04 : 0); if (U.shell) U.shell.visible = false }
 function give(kind, ammo, opts) {
-  opts = opts || {}; if (kind === 'ammo') { for (const k in INV) { const w = INV[k]; if (!w.fists) w.res = WD[k].resMax } return true }
+  opts = opts || {}; if (kind === 'ammo') { for (const k in INV) { const w = INV[k]; if (!w.fists) { w.res = WD[k].resMax; if (w.g.userData.saddleShells) { w.sad = 4; w.g.userData.saddleShells.forEach(o => o.visible = true) } } } return true }
   const d = WD[kind]; if (!d || d.fists) return false; let w = INV[kind]; const n = ammo == null ? d.cap * 2 : ammo;
   if (w) { w.res = Math.min(d.resMax, w.res + n); return true }
   w = INV[kind] = { kind, has: true, g: d.build(), mag: Math.min(d.cap, n), chamber: false, res: Math.max(0, Math.min(d.resMax, n - d.cap)), slideBack: false, fresh: true }; if (w.mag > 0) { w.mag--; w.chamber = true } else w.slideBack = !d.pump;
@@ -407,26 +479,36 @@ function grab(obj, rel) { obj.updateWorldMatrix(true, false); const r = rel || h
 function carryTick() { if (!carry) return; carry.obj.matrix.copy(handM(ARMS.l, _cm)).multiply(carry.rel); carry.obj.matrixWorldNeedsUpdate = true }
 function dock(obj, show) { const h = obj.userData.home; if (carry && carry.obj === obj) carry = null; if (!h) return; h.parent.add(obj); obj.matrixAutoUpdate = true; obj.position.copy(h.p); obj.rotation.copy(h.r); obj.visible = show !== false }
 const SHELL_REL = new T.Matrix4().makeTranslation(.004, -.032, -.072);
+// ease with overshoot (anticipation / settle on the big moves)
+const back = u => { u = clamp(u, 0, 1); const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2) };
+function nudge(p, y, v) { ST.kpv += p; ST.kyv += y || 0; SW.v.y += v || 0 }                                  // camera + weapon jolt on an impact
+function dropMag(w) { const U = w.g.userData, m = U.mag; if (!FXI || !FXI.dropMag) return; m.updateWorldMatrix(true, false); FXI.dropMag(m.getWorldPosition(V()), m.getWorldQuaternion(Qn()), w.kind, m); m.visible = false }
 function reload() {
   const w = cur, d = WD[w.kind]; if (w.fists || busy() || w.res <= 0 || w.mag >= d.cap) return false; ST.idle = 0; if (P) P.ads = false; act = null;
   const U = w.g.userData, A = (n, F) => () => anchorPose(U.anchors[n] || findAnchor(n), F || 'pinch', mk()), belt = () => cpy(HL.belt, mk()), sup = () => supportPose(mk());
-  if (d.pump) { // shell by shell through the loading port; an empty gun gets the first shell dropped straight into the open action
-    const empty = !w.chamber, evs = [], L = [[0, sup]]; let t = .2; const n = Math.min(d.cap - w.mag + (empty ? 1 : 0), w.res);
-    for (let i = 0; i < n; i++) { const port = empty && i === 0, t0 = t, an = port ? 'chamber' : 'loadport'; L.push([t0 + .2, belt], [t0 + .46, A(an)], [t0 + .56, A(an)]);
-      evs.push([t0 + .2, () => { grab(U.shell, SHELL_REL); SND.grab() }], [t0 + .52, () => { dock(U.shell, false); w.res--; if (port) w.chamber = true; else w.mag++; SND.shellIn(); SW.v.y += .2; SW.rv.x += .5 }]);
-      if (port) evs.push([.03, () => SND.pumpB()], [t0 + .68, () => SND.pumpF()]); t += .56 + (port ? .2 : 0) }
-    L.push([t + .24, sup]);
-    run({ name: 'reload', dur: t + .3, interruptible: true, L, ev: evs, pumpOpen: empty ? [0, .2 + .66] : null, tilt: [.16, t, .5], onCancel: () => dock(U.shell, false), onEnd: () => dock(U.shell, false) }); return true }
+  if (U.mag && !U.magRel) { const a = U.anchors.magwell, h = U.mag.userData.home; U.magRel = new T.Matrix4().compose(a.position, a.quaternion, _one).invert().multiply(new T.Matrix4().compose(h.p, new T.Quaternion().setFromEuler(h.r), _one)) } // a fresh magazine sits in the hand the way a seated one does
+  const off = (fn, dx, dy, dz) => () => { const o = fn(); o.p.x += dx; o.p.y += dy; o.p.z += dz; return o };
+  if (d.pump) { // shell by shell: off the side saddle first, then from the pouch; the thumb seats each one; a dry gun gets racked at the end
+    const empty = !w.chamber, evs = [], L = [[0, sup]]; let t = .26; const n = Math.min(d.cap - w.mag, w.res); if (w.sad == null) w.sad = 4;
+    for (let i = 0; i < n; i++) { const t0 = t, fromSad = w.sad - i > 0, src = fromSad ? A('saddle') : belt, lp = A('loadport'), si = w.sad - i - 1;
+      L.push([t0 + (fromSad ? .16 : .22), src], [t0 + (fromSad ? .24 : .3), src], [t0 + .5, off(lp, 0, -.03, .05)], [t0 + .58, lp, 'in'], [t0 + .66, off(lp, 0, .006, -.018)]);
+      evs.push([t0 + (fromSad ? .2 : .24), () => { if (fromSad && U.saddleShells[si]) U.saddleShells[si].visible = false; grab(U.shell, SHELL_REL); SND.shellGrab(); if (!fromSad) SND.cloth(.7) }],
+        [t0 + .6, () => { dock(U.shell, false); w.res--; w.mag++; if (fromSad) w.sad--; SND.shellIn(); nudge(.12, 0, .22); SW.rv.x += .5 }]); t += fromSad ? .6 : .68 }
+    let end = t + .3; if (empty) { L.push([t + .16, sup], [t + .7, sup]); evs.push([t + .26, () => { SND.pumpB(); nudge(.3, .1, -.2); SW.v.z += .5 }], [t + .46, () => { SND.pumpF(); chamberFromMag(w); nudge(-.25, -.08, .25); SW.v.z -= .6 }]); end = t + .8 } else L.push([t + .24, sup]);
+    run({ name: 'reload', dur: end, interruptible: true, L, ev: evs, pumpOpen: empty ? [t + .22, t + .44] : null, tilt: [.2, t - .05, 1], onCancel: () => dock(U.shell, false), onEnd: () => dock(U.shell, false) }); return true }
   const empty = !w.chamber, pistol = w.kind === 'pistol';
-  // magazine change.  Pistol: heel catch, so the support hand thumbs it and strips the magazine out; the slide is dropped after an empty reload.
-  // Carbine: the firing hand's index releases the magazine; the support hand pulls it, seats a fresh one, then thumbs the bolt catch if the bolt is locked back.
-  const tOut = pistol ? .46 : .4, tBelt = tOut + .44, tIn = tBelt + .56, tRel = tIn + (empty ? .44 : .12), end = tRel + .32;
-  const L = [[0, sup], [tOut - .12, A('magwell')], [tOut, A('magwell')], [tOut + .13, A('magOut')], [tBelt, belt], [tBelt + .18, belt], [tIn - .12, A('magOut')], [tIn, A('magwell'), 'in'], [tIn + .1, A('magwell')]];
-  if (empty && !pistol) L.push([tRel - .1, A('catch', 'thumb')], [tRel + .05, A('catch', 'thumb')]); L.push([pistol && empty ? tRel - .05 : end, sup]); // pistol: the firing thumb drops the slide stop once the support hand is back
-  run({ name: 'reload', dur: end, hard: true, L, tilt: [.12, end - .26, pistol ? 1 : .7], pistolRack: pistol && empty ? [tRel - .08, tRel] : null,
-    ev: [[tOut - .03, () => { SND.magOut(); SW.v.y -= .3 }], [tOut, () => grab(U.mag)], [tBelt, () => { U.mag.visible = false; SND.cloth(.8) }], [tBelt + .18, () => { U.mag.visible = true; SND.grab() }],
-      [tIn, () => { dock(U.mag); SND.magIn(); SW.v.y += .35; SW.rv.x -= .9; const n = Math.min(d.cap - w.mag, w.res); w.mag += n; w.res -= n }], [tIn + .09, () => { if (!pistol) { SND.magTap(); SW.v.y += .3 } }],
-      [tRel, () => { if (empty) { w.slideBack = false; chamberFromMag(w); pistol ? SND.slideF() : SND.boltF(); SW.v.z -= .4; SW.rv.x -= 1; w.cyc = -9 } }]],
+  // Magazine change.  Empty: the firing hand hits the release and the magazine falls free while the off hand is already going to the belt;
+  // fresh magazine in, heel of the palm slaps it home, then the slide stop (pistol) or bolt catch (carbine) is released.
+  // Tactical (round still chambered): the off hand pulls the partial magazine, stows it, and brings the fresh one; nothing to release.
+  const tOut = empty ? .3 : (pistol ? .46 : .42), tBelt = empty ? .62 : tOut + .44, tIn = tBelt + (empty ? .5 : .56), tSlap = tIn + .13, tRel = empty ? tSlap + (pistol ? .24 : .34) : tSlap, end = tRel + .36;
+  const mw = A('magwell'), mo = A('magOut'), L = [[0, sup]];
+  if (empty) L.push([tBelt - .12, belt], [tBelt + .1, belt]); else L.push([tOut - .12, mw], [tOut, mw], [tOut + .13, mo], [tBelt, belt], [tBelt + .18, belt]);
+  L.push([tIn - .13, mo], [tIn, mw, 'in'], [tIn + .05, off(mw, 0, -.035, .012)], [tSlap, off(mw, 0, .012, -.004), 'in'], [tSlap + .07, mw]);
+  if (empty && !pistol) L.push([tRel - .1, A('catch', 'thumb')], [tRel + .05, A('catch', 'thumb')]); L.push([pistol && empty ? tRel - .04 : end, sup]);
+  run({ name: 'reload', dur: end, hard: true, L, tilt: [.16, end - .3, 1], pistolRack: pistol && empty ? [tRel - .08, tRel] : null,
+    ev: [[tOut - .03, () => { SND.magOut(); nudge(-.06, 0, -.25) }], [tOut, () => { if (empty) dropMag(w); else grab(U.mag) }], [tBelt, () => { if (!empty) U.mag.visible = false; SND.cloth(.9) }], [tBelt + (empty ? .08 : .18), () => { if (empty) { U.mag.visible = true; grab(U.mag, U.magRel) } else U.mag.visible = true; SND.grab() }],
+      [tIn, () => { dock(U.mag); SND.magIn(); nudge(.12, 0, .3); const n = Math.min(d.cap - w.mag, w.res); w.mag += n; w.res -= n }], [tSlap, () => { SND.magTap(); nudge(.38, rnd(-.1, .1), .6); SW.rv.x -= 1.2; if (H.shake) H.shake(.05) }],
+      [tRel, () => { if (empty) { w.slideBack = false; chamberFromMag(w); pistol ? SND.slideF() : SND.boltF(); nudge(-.3, pistol ? 0 : -.2, 0); SW.v.z -= .5; SW.rv.x -= 1.1; w.cyc = -9; if (H.shake) H.shake(.06) } }]],
     onCancel: () => dock(U.mag), onEnd: () => dock(U.mag) }); return true;
 }
 function supportPose(out) { const g = gun(); if (!g) return ST.item && ST.item.gL ? anchorPose(ST.item.gL, ST.item.gL.userData.F || 'hold', out) : cpy(HL.rest, out); const a = findAnchor('gripL'); return anchorPose(a, WD[cur.kind].twoHand ? 'wrap' : 'hold', out) }
@@ -577,7 +659,8 @@ function update(dt, inp) {
   // ---- locomotion state (Phys.player when the physics module is present)
   const pp = window.Phys && Phys.player; let speed = inp.speed != null ? inp.speed : inp.moving ? (inp.run ? 7.8 : 4.6) : 0, sprint = inp.run && inp.moving ? 1 : 0, land = 0;
   if (pp) { if (pp.speed != null) speed = pp.speed; if (pp.sprintK != null) sprint = pp.sprintK; if (pp.landK != null) land = pp.landK; if (pp.stridePhase != null) ST.stride = pp.stridePhase * Math.PI; else ST.stride += dt * speed * 1.25 } else ST.stride += dt * (speed > .2 ? 4.2 + speed * .95 : 0); // Phys counts steps (an integer is a foot strike), so half a turn per step
-  if (inp.landVy && inp.landVy < -3) ST.land = Math.max(ST.land, clamp(-inp.landVy / 12, 0, 1)); if (land) ST.land = Math.max(ST.land, land);
+  if (inp.landVy && inp.landVy < -3) { const lv = clamp(-inp.landVy / 12, 0, 1); if (ST.land < .1) SND.land(.4 + lv); ST.land = Math.max(ST.land, lv) } if (land) ST.land = Math.max(ST.land, land);
+  if (pp && pp.step && pp.step !== ST.lastStep) SND.foot((pp.stepVol == null ? .7 : pp.stepVol) * (1 + sprint * .5)); ST.lastStep = pp ? pp.step : 0;
   ST.speed = speed; ST.moveK += (clamp(speed / 4.6, 0, 1) - ST.moveK) * Math.min(1, dt * 8); ST.sprintK += ((sprint > .5 && !ST.alt && !busy() ? 1 : 0) - ST.sprintK) * Math.min(1, dt * 7);
   // ---- hit-stop: the arms and the camera kick freeze for 2–3 frames on impact
   if (ST.hitstop > 0) { ST.hitstop -= realDt; dt *= .04 }
@@ -622,10 +705,11 @@ function update(dt, inp) {
   sw.position.copy(SW.p); sw.rotation.set(SW.r.x, SW.r.y, SW.r.z);
   // ---- weapon pose inside the sway group
   if (w.g) { const g = w.g, U = g.userData; ST.drawK = Math.min(1, ST.drawK + dt / d.drawT); let dr = 1 - ss(ST.drawK); if (act && act.name === 'holster') dr = ss(act.t / act.dur);
-    if (act && act.W) wtrack(act.W, act.t); else if (act && act.tilt) { const tl = act.tilt, k = ss((act.t) / tl[0]) * (1 - ss((act.t - tl[1]) / .22)) * tl[2]; const rl = d.rl; wOff.p.set(rl.p[0] * k, rl.p[1] * k, rl.p[2] * k); wOff.r.set(rl.r[0] * k, rl.r[1] * k, rl.r[2] * k) } else { wOff.p.multiplyScalar(Math.max(0, 1 - dt * 14)); wOff.r.multiplyScalar(Math.max(0, 1 - dt * 14)) }
+    if (act && act.W) wtrack(act.W, act.t); else if (act && act.tilt) { const tl = act.tilt, k = (act.t < tl[0] * .22 ? -.12 * Math.sin(act.t / (tl[0] * .22) * Math.PI) : back((act.t - tl[0] * .22) / (tl[0] * 1.5))) * (1 - back((act.t - tl[1]) / .3)) * tl[2]; const rl = d.rl; wOff.p.set(rl.p[0] * k, rl.p[1] * k, rl.p[2] * k); wOff.r.set(rl.r[0] * k, rl.r[1] * k, rl.r[2] * k) } else { wOff.p.multiplyScalar(Math.max(0, 1 - dt * 14)); wOff.r.multiplyScalar(Math.max(0, 1 - dt * 14)) }
     const sp = ST.sprintK * (1 - ads), sk = d.sprint, sbob = Math.sin(sph) * sp;
     wg.position.set(lerp(d.hip[0], 0, ads) + wOff.p.x + sk.p[0] * sp + sbob * .02, lerp(d.hip[1], -U.sightY, ads) + wOff.p.y + sk.p[1] * sp - Math.abs(Math.cos(sph)) * .02 * sp - dr * .34, lerp(d.hip[2], d.adsZ, ads) + wOff.p.z + sk.p[2] * sp + dr * .1);
     wg.rotation.set(d.hipR[0] * (1 - ads) + wOff.r.x + sk.r[0] * sp - dr * 1.0 + sbob * .05, d.hipR[1] * (1 - ads) + wOff.r.y + sk.r[1] * sp + dr * .35, d.hipR[2] + wOff.r.z + sk.r[2] * sp + sbob * .04);
+    if (U.stock) for (const o of U.stock) o.visible = ads < .75;
     // moving parts
     const cy = rt() - (w.cyc || -9); if (U.slide) { const back = w.slideBack ? 1 : cy < .03 ? cy / .03 : cy < .085 ? 1 - (cy - .03) / .055 : 0; let z = back * .028; if (act && act.pistolRack) z = Math.max(z, w.slideBack ? .028 + bump(act.t, act.pistolRack[0], act.pistolRack[1]) * .004 : 0); U.slide.position.z = z }
     if (U.bolt && !d.pump) { const back = w.slideBack ? 1 : cy < .025 ? cy / .025 : cy < .075 ? 1 - (cy - .025) / .05 : 0; U.bolt.position.z = U.boltZ + back * .044 }
@@ -709,6 +793,7 @@ function makeFX(env) {
   function puffAt(p, col, size, life, vy, op, near, vel, grow, curl) { let d; if (near) { d = PF[pfN]; pfN = (pfN + 1) % 36 } else { d = PF[pfW]; pfW = 36 + (pfW - 36 + 1) % (PFN - 36) } d.s.material.color.set(col); d.s.position.copy(p); d.s.scale.setScalar(size); d.s.material.rotation = rnd(0, 6); d.l = d.L = life; d.v.set(rnd(-.08, .08), vy, rnd(-.08, .08)); if (vel) d.v.add(vel); d.g = grow != null ? grow : size * 1.8; d.o = op; d.curl = curl || 0; d.seed = rnd(0, 20); d.s.visible = true; d.s.material.opacity = 0; return d }
   function sparks(p, n, N, speed) { const t = rt(); for (let k = 0; k < n; k++) { const d = SP[spI]; spI = (spI + 1) % SPN; d.at = t; d.L = rnd(.04, .078); d.p.copy(p); d.v.set(rnd(-1, 1), rnd(-.4, 1), rnd(-1, 1)).normalize().multiplyScalar(.6).add(N).normalize().multiplyScalar(speed * rnd(.5, 1.2)) } spLive = true }
   function gritAt(p, N, n, col, sp) { for (let k = 0; k < n; k++) { const d = GR[grI]; d.l = rnd(.35, .7); d.p.copy(p); d.v.set(rnd(-1, 1), rnd(-.2, 1), rnd(-1, 1)).multiplyScalar(.9).addScaledVector(N, 1.2).multiplyScalar(sp * rnd(.6, 1.4)); d.s = rnd(.6, 1.7); grit.setColorAt(grI, cc.set(col).multiplyScalar(rnd(.6, 1))); grI = (grI + 1) % GRN } if (grit.instanceColor) grit.instanceColor.needsUpdate = true }
+  const DM = [];
   let heatK = 0, heatMz = null, heatPort = null, wispT = 0; const _wp = V(), _wq = Qn(), _lastMz = V(), _mzVel = V(); let lastMzT = 0;
   const api = {
     attach() {}, // legacy no-op: the flash now parents itself to the muzzle anchor passed to muzzle()
@@ -728,6 +813,8 @@ function makeFX(env) {
       if (kind === 'metal') sparks(p, 5, N, 7);
       puffAt(_v.copy(p).addScaledVector(N, .06), col, soft ? .3 : .16, .8, .12, soft ? .55 : .42, false, N.clone().multiplyScalar(.5), soft ? .7 : .55); puffAt(_v.copy(p).addScaledVector(N, .12), col, .1, .5, .3, .3, false, N.clone().multiplyScalar(1.1), .5);
       if (kind !== 'glass') gritAt(p, N, kind === 'metal' ? 2 : 5, col, soft ? 1.4 : 2.4) },
+    // a magazine let go of: falls from the weapon, bounces on the floor with a thud, lies there a while
+    dropMag(pos, quat, kind, src) { const ud = src.userData; src.userData = {}; const m = src.clone(true); src.userData = ud; m.visible = true; m.matrixAutoUpdate = true; m.position.copy(pos); m.quaternion.copy(quat); sc.add(m); DM.push({ m, v: V(rnd(-.2, .2), -.4, rnd(-.2, .2)).add(env.playerVel ? env.playerVel().clone().multiplyScalar(.7) : V()), w: V(rnd(-4, 4), rnd(-2, 2), rnd(-6, 6)), l: 7, b: 0, heavy: kind !== 'pistol' }); if (DM.length > 4) sc.remove(DM.shift().m) },
     thump(p, dir, k) { puffAt(p, 0x8a8880, .12 * k, .45, .15, .25, false, null, .5) },
     hole(p, n) { const m = new T.Mesh(new T.PlaneGeometry(.09, .09), holeM); const N = V(n[0], n[1], n[2]); m.position.copy(p).addScaledVector(N, .01); m.lookAt(p.clone().add(N)); m.rotateZ(rnd(0, 6)); m.scale.setScalar(rnd(.8, 1.3)); return m },
     mist(p, dir) { puffAt(p, 0x3a0606, .26, .45, .1, .5, false, null, .6); puffAt(_v.copy(p).addScaledVector(dir, .3), 0x2a0404, .2, .55, -.2, .4, false, null, .5) },
@@ -741,8 +828,10 @@ function makeFX(env) {
       if (light) { const el = t - lightAt; light.intensity = el < .04 ? lightI * (1 - el / .04) * (1 - el / .04) : 0 }
       if (spLive) { spLive = false; for (let i = 0; i < SPN; i++) { const d = SP[i], el = t - d.at; if (el >= d.L) { if (d.L) { spark.setMatrixAt(i, ZERO); d.L = 0 } continue } spLive = true; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); const sp = d.v.length(); _q.setFromUnitVectors(_y, _s.copy(d.v).divideScalar(-sp || 1)); _m.compose(d.p, _q, _s.set(1, Math.min(.16, sp * .014), 1)); spark.setMatrixAt(i, _m) } spark.instanceMatrix.needsUpdate = true }
       let any = false; for (let i = 0; i < SHN; i++) { const d = SH[i]; if (d.l <= 0) continue; any = true; d.l -= dt; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); d.r.x += d.w.x * dt; d.r.y += d.w.y * dt; d.r.z += d.w.z * dt;
-        const gy = solidY(d.p.x, d.p.y, d.p.z); if (gy != null && d.p.y < gy + .006) { d.p.y = gy + .006; if (d.v.y < -.6) { d.b++; if (d.b < 3 && env.tink) env.tink(d.p, d.k) } d.v.y = -d.v.y * .35; d.v.x *= .55; d.v.z *= .55; d.w.multiplyScalar(.5); if (Math.abs(d.v.y) < .3) { d.r.x = 0; d.r.z = 0; d.w.set(0, d.w.y * .5, 0) } }
+        const gy = solidY(d.p.x, d.p.y, d.p.z); if (gy != null && d.p.y < gy + .006) { d.p.y = gy + .006; if (d.v.y < -.6) { d.b++; if (d.b < 3) { if (d.k === '12ga' || !env.tink) SND.tink(d.k); else env.tink(d.p, d.k) } } d.v.y = -d.v.y * .35; d.v.x *= .55; d.v.z *= .55; d.w.multiplyScalar(.5); if (Math.abs(d.v.y) < .3) { d.r.x = 0; d.r.z = 0; d.w.set(0, d.w.y * .5, 0) } }
         _m.compose(d.p, _q.setFromEuler(d.r), d.s); shell.setMatrixAt(i, d.l > 0 ? _m : ZERO) } if (any) shell.instanceMatrix.needsUpdate = true;
+      for (let i = DM.length - 1; i >= 0; i--) { const d = DM[i]; d.l -= dt; if (d.l <= 0) { sc.remove(d.m); DM.splice(i, 1); continue } if (d.rest) continue; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += d.w.x * dt; d.m.rotation.z += d.w.z * dt; const gy = solidY(d.m.position.x, d.m.position.y, d.m.position.z);
+        if (gy != null && d.m.position.y < gy + .03) { d.m.position.y = gy + .03; if (d.b === 0) SND.magFloor(d.heavy); d.b++; if (d.v.y > -1.2 || d.b > 2) { d.rest = true; d.m.rotation.x = Math.PI / 2; d.m.rotation.z = rnd(0, 6) } else { d.v.y *= -.28; d.v.x *= .5; d.v.z *= .5; d.w.multiplyScalar(.4) } } }
       any = false; for (let i = 0; i < GRN; i++) { const d = GR[i]; if (d.l <= 0) continue; any = true; d.l -= dt; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); _m.makeScale(d.s, d.s, d.s).setPosition(d.p); grit.setMatrixAt(i, d.l > 0 ? _m : ZERO) } if (any) grit.instanceMatrix.needsUpdate = true;
       // barrel smoke: thin wisps that keep rising from a hot muzzle, thicker the more rounds went through it
       heatK = Math.max(0, heatK - dt * .7); if (heatK > .15 && heatMz && heatMz.parent) { heatMz.getWorldPosition(_wp); if (lastMzT) _mzVel.copy(_wp).sub(_lastMz).divideScalar(Math.max(dt, .001)).multiplyScalar(.25); _lastMz.copy(_wp); lastMzT = t; wispT -= dt * (2.5 + heatK * 5.5);
@@ -780,7 +869,7 @@ const API = {
   ammo() { const d = WD[cur.kind]; return cur.fists ? { mag: 0, cap: 0, res: 0, resMax: 0, name: '' } : { mag: ammoOf(cur), cap: d.cap, res: cur.res, resMax: d.resMax, name: d.name, reloading: !!act && act.name === 'reload' } },
   setRes(v) { if (cur.fists) return; cur.res = clamp(v, 0, WD[cur.kind].resMax) }, setMag(v) { if (cur.fists) return; const d = WD[cur.kind]; v = clamp(v, 0, d.cap + 1); cur.chamber = v > 0; cur.mag = Math.max(0, v - 1); cur.slideBack = !cur.chamber && !d.pump; },
   refill() { give('ammo') },
-  itemFire, itemReload, canon, HC, get adsK() { return ST.adsK }, zoom() { return ST.zoomK || 0 }, get item() { return ST.item },
+  itemFire, itemReload, canon, HC, renderShot, get adsK() { return ST.adsK }, zoom() { return ST.zoomK || 0 }, get item() { return ST.item },
   meleeStrike(o) { o = o || {}; const d = { range: o.range || 2, dmg: o.dmg || 1, force: o.force || 2, lunge: .8, roll: .04, yaw: -.03, heavy: (o.force || 2) > 2.5 }; API.lastHit = null; strike(d, 1); return API.lastHit }, // a held melee item landing: same sweep and pipeline as the fists
   muzzleAnchor() { const g = gun(); return g ? g.userData.anchors.muzzle : ST.item && ST.item.mz || null },
   muzzleWorld(out) { const g = gun(); out = out || V(); if (!g && ST.item && ST.item.mz) return ST.item.mz.getWorldPosition(out); if (g) return g.userData.anchors.muzzle.getWorldPosition(out); return cam.getWorldPosition(out) },
