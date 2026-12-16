@@ -4,13 +4,14 @@ Compiled 2026-12-15 for the `bayview` variant of the underground level.
 
 ## How this was gathered, and how far to trust it
 
-- This session could **search** the web but could **not open pages**: every content host (en.wikipedia.org, transittoronto.ca, ttc.ca, commons.wikimedia.org, flickr, youtube) was outside the session's network allowlist. So each fact below comes from the search engine's extract of the cited page, not from reading the full page or looking at a photograph.
-- No photograph of the real station was viewed. The only images used were the four trailer frames (`ref/f1.png`, `f10.png`, `f19.png`, `f22.png`), which show a rendition of the real station.
-- Each row carries a confidence tag:
-  - **S** = stated by the cited source (search extract).
-  - **T** = seen in the trailer frames only.
-  - **M** = from the model's memory of photographs, **not verified this session**. Treat as a guess to be checked against photos.
-- To verify the **M** rows, allow `en.wikipedia.org`, `commons.wikimedia.org`, `transittoronto.ca`, `www.ttc.ca`, `panya.ca`, `joeclark.org`, `cptdb.ca` and re-run the research. The most useful single page is the Commons category (`Bayview Station Platform, 2021.jpg`, `TTC Bayview Station 1.jpg`, `Bayview TTC *.jpg`).
+Two passes.
+
+- **Pass 1** could only search: every fact came from a search extract, and no photograph was seen.
+- **Pass 2 (verification)** opened the pages and looked at real photographs. Read directly: the Wikipedia articles for Bayview station and the Toronto Rocket (wikitext), Transit Toronto's Bayview station page, its Toronto Rocket page, the TTC's Bayview station page, and the **TTC station plan PDF** hosted by Transit Toronto (8 pages: platform, both concourses, street).
+- **Photographs viewed** (all listed in section 10): nine Transit Toronto photos of Bayview dated 19 Jan 2017, two Transit Toronto Toronto Rocket photos (a four-car Line 4 set at Don Mills, and the interior), and one Wikimedia Commons photo of the Bayview platform (2014).
+- **Still not seen.** Wikimedia Commons throttled this session's shared address (HTTP 429, retry after 600 s) after one file, so 31 of the 32 files in `Category:Bayview station (Toronto)` were not downloaded, including "Station name at Bayview station" and "Bayview Station Platform, 2021". `cptdb.ca` answers with a JavaScript challenge and could not be read. No photograph of the west (fares) concourse fare line was found anywhere.
+
+Confidence tags: **P** = seen in a photograph or the TTC plan this session (file named). **S** = stated by the cited page. **M** = memory or inference, still unverified.
 
 ## Correction to the brief
 
@@ -36,99 +37,104 @@ The brief names the artwork "From Here Over the Horizon". Every source found giv
 | Sheppard stations were built for six-car trains; part of each platform is blocked off because only four-car trains run. | S | https://en.wikipedia.org/wiki/Line_4_Sheppard |
 | Design platform length for Sheppard-line stations: **155 m**; station structure about 10 m longer. (From a 2012 City document about extension stations, taken as the line standard.) | S | https://www.toronto.ca/legdocs/mmis/2012/cc/bgrd/CC20_1_app3_9.pdf |
 | Depth below grade: **not found**. | - | - |
-| Exact position of the fare line: **not found**. Placed in the west concourse between the platform stairs and the street stairs, since the staffed entrance is there and the east entrance is "automatic". | inferred | - |
+| Fare line: across the middle of the west (fares) concourse, between the platform escalators and the street stairs; see section 3. | P | TTC station plan |
 
-## 2. Finishes, colours, signage
-
-| Fact | Conf. | Source |
-|---|---|---|
-| Sheppard-line style is spartan: **glass and concrete predominate, with ceramic tile and terrazzo** in public areas. Line-wide review mentions warm coloured tile and patterned terrazzo floors. | S | https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml · https://transittoronto.ca/subway/5110.shtml |
-| Sheppard station names are **not sandblasted into tile**: the name is on **concrete** walls. | S | https://joeclark.org/appearances/atypi/2007/TTC/transcript/ |
-| Trackside walls: board-formed exposed concrete with a continuous magenta-purple stripe, and a small white plaque reading BAYVIEW in black capitals. | T | `ref/f1.png` |
-| Enclosure and end walls: white square glazed tile, roughly 0.3 m module, dark grout. | T | `ref/f10.png`, `ref/f19.png` |
-| Platform floor: pale, glossy, large-module finish; continuous yellow tactile strip at the platform edge. | T | `ref/f1.png`, `ref/f10.png` |
-| All subway platforms have a **yellow tactile edge**; do not stand on it except to board. Width: not found (0.6 m used). | S | https://cdn.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/FAQ/Accessible_Travel.pdf |
-| Ceiling over the platform: linear metal slat ceiling running along the platform; a continuous strip of fluorescent light above each platform edge beside a black sign band with a magenta top stripe. | T | `ref/f1.png`, `ref/f10.png` |
-| Columns and elevator fronts clad in stainless steel; a numeral on a black plate on the column. | T | `ref/f10.png`, `ref/f22.png` |
-| **Line 4 colour**: purple. Wikipedia's TTC template uses `#A21A68`. Not an official TTC value; forum posts say printed guides and station signs use slightly different purples. | S | https://wikipedia.com/wiki/Module:Adjacent_stations/TTC · https://urbantoronto.ca/forum/threads/sheppard-line-purple.5806/ |
-| Lines were numbered in 2014; Sheppard became Line 4. | S | https://www.ttc.ca/news/2014/March/New-TTC-signage-colour-coded-line-numbers-to-ease-subway-station-navigation |
-| **Station-name typeface**: the Toronto Subway face, a geometric sans from 1954 (capitals, numerals, ampersand, period, apostrophe, arrow; designer unknown). Used for station names at stations built from 2002, including Line 4. The only digital version is commercial (Quadrat, David Vereschagin). | S | https://en.wikipedia.org/wiki/Toronto_Subway_(typeface) · https://joeclark.org/appearances/atypi/2007/TTC/inscribed/ |
-| **Directional signs** on the Sheppard line use a Helvetica-like face ("fake Helvetica" in Joe Clark's words); older directional signs use white characters on a dark ground. | S | https://joeclark.org/design/signage/TTC/TPB/ |
-| Overhead band signs: black, white mixed-case text, magenta stripe along the top edge, green triangle marker. | T | `ref/f10.png` |
-| Signage at Bayview is consistent with the other Sheppard stations. | S | https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml |
-
-Font decision: **Jost** (SIL OFL 1.1, by indestructible type) is bundled as the stand-in for the Toronto Subway face, set in tracked capitals. It is a geometric sans in the same Futura family of forms. Files: `assets/station/fonts/Jost-500.woff2`, `Jost-600.woff2`, licence `OFL.txt`. Directional text uses the system Helvetica/Arial stack.
-
-## 3. Public art
+## 2. Finishes, colours, signage (verified against photographs)
 
 | Fact | Conf. | Source |
 |---|---|---|
-| **"From Here Right Now"**, Panya Clark Espinal, 2002, commissioned by the TTC under the Sheppard Subway public art programme. | S | https://panya.ca/works_from_here_right_now.php · https://en.wikipedia.org/wiki/Bayview_station_(Toronto) |
-| **Twenty-four images** of everyday objects (the artist names a ladder, a stopwatch and an umbrella; titles also include a waterlily and stairs) and simple geometric shapes, on walls and floors throughout the station. | S | https://panya.ca/works_from_here_right_now.php |
-| Technique is **anamorphosis**: each image was hand-drawn, then projected onto the walls and floors of a 3D computer model of the station from a chosen viewpoint. Seen head on it is distorted; from one position it resumes normal proportions. Images spill over corners and from wall to floor. | S | https://panya.ca/works_from_here_right_now.php · https://weburbanist.com/2010/05/08/perspective-puzzle-anamorphic-art-in-the-toronto-subway/ |
-| Materials: **waterjet-cut porcelain tile** on walls and **custom terrazzo** in floors, installed by Gem Campbell Terrazzo & Tile. | S | https://en.wikipedia.org/wiki/Bayview_station_(Toronto) · https://en.wikipedia.org/wiki/Toronto_subway_public_art |
-| The artist's intent: to heighten awareness of movement and travel through everyday spaces. | S | https://panya.ca/works_from_here_right_now.php |
-| The work put the station on BootsnAll's 2011 list of the world's most beautiful subway stops. | S | https://en.wikipedia.org/wiki/Bayview_station_(Toronto) |
-| A flat ochre-yellow shape on a white tile wall beside the stairs. | T | `ref/f22.png`, `ref/f1.png` |
-| Line style is a dark outline, some shapes filled with flat colour. | M | - |
+| "Glass and concrete predominate, with ceramic tiles and terrazzo covering the public areas. The station walls are bare concrete with the station names mounted on plastic panels on the wall." Platforms are described as deep. | S | https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml |
+| **Trackside walls**: board-formed grey concrete in vertical panels about 1.2 m wide, with one continuous magenta band about 0.15 m deep, roughly 1.6 m above platform level. Framed advertising panels and small yellow notices are fixed to it. | P | `ttc-bayview-westbound-platform-20170119.jpg`, `ttc-bayview-eastbound-platform-20170119.jpg`, Commons `Bayview_TTC_platform_16020054658.jpg` |
+| **Station name on the wall**: a pale grey panel with a thin dark frame and black capitals in the Toronto Subway face, mounted just under the magenta band. Seen clearly at Don Mills on the same line; at Bayview the panel is visible but in shadow. | P (Don Mills), partly P (Bayview) | `ttc-6171-don-mills-20170408.jpg` |
+| **Platform edge band**: a charcoal fascia hung at the ceiling edge with a magenta stripe along its top, white Helvetica-style text ("Sheppard Subway" small, "West to Sheppard-Yonge" large and bold, arrow at left), the station name repeated in mixed case, and a continuous row of fluorescent fixtures behind it. | P | `ttc-bayview-westbound-platform-20170119.jpg`, `ttc-6171-don-mills-20170408.jpg` |
+| **Platform ceiling**: cream-white linear metal slats running the length of the platform, slats roughly 0.1 m wide with narrow dark gaps. Over the tracks the soffit is bare concrete. Above the central structures it is open to black steel framing. | P | same three platform photos |
+| **Platform floor**: pale grey-white terrazzo tiles about 0.6 m square, glossy. A dark three-stripe guide band (dark, brown-grey, dark) runs lengthwise beside the central structures. Yellow tactile strip about 0.6 m wide at each edge. | P | `ttc-bayview-westbound-platform-20170119.jpg`, Commons 2014 photo |
+| **Central structures** (stair enclosures, service rooms): white square glazed tile about 0.2 m, grey grout, low stone base, stainless or aluminium bulkheads above about 2.4 m. | P | platform and concourse photos |
+| **Columns**: a large round column clad in polished stainless steel stands by the stairs. Large flat stainless panels clad piers in the east concourse. | P | Commons 2014 photo, `ttc-bayview-stairs-and-watch-20170119.jpg` |
+| **Concourse and passage ceilings**: exposed painted concrete soffit, with twin-tube fluorescent fixtures hung on rods, galvanised ducts, conduit, and cylindrical stainless pendants. No lay-in grid. | P | `ttc-bayview-optical-stair-20170119.jpg`, `ttc-bayview-stairs-and-watch-20170119.jpg`, `ttc-bayview-kenaston-concourse-20170119.jpg` |
+| **Concourse floors**: large pale terrazzo tiles with metal expansion strips; flat coloured terrazzo patches (green) are part of the artwork. Walls are the same 0.2 m white tile to about 3 m. | P | same |
+| **Wayfinding signs**: black, a thin red or magenta line along the top, white pictogram squares, white Helvetica-style text; EXIT in a red box. Wall-mounted versions on tile. "DWA Designated Waiting Area" hangs as a black sign with white lettering. | P | concourse photos, Commons 2014 photo |
+| **Lifts**: stainless frames with glazed doors and glazed sides, a black "Elevator" header with blue pictograms, and a round orange lamp at the head on the platform. | P | `ttc-bayview-eastbound-platform-20170119.jpg`, `ttc-bayview-stairs-and-watch-20170119.jpg` |
+| **Line 4 colour** `#A21A68` in Wikipedia's line template; the Bayview article's map marker uses `#B32078`. Neither is an official TTC value. | S | https://en.wikipedia.org/wiki/Bayview_station_(Toronto) |
+| Station names from 2002 use the Toronto Subway face; directional signs use a Helvetica-like face. | S | https://en.wikipedia.org/wiki/Toronto_Subway_(typeface) · https://joeclark.org/design/signage/TTC/TPB/ |
 
-What the build does: 17 placements of 15 original line drawings (key, kettle, mitten, paper boat, light bulb, scissors, wrench, bicycle, chair, comb, cube, ring, cone, spiral, steps), drawn procedurally in `station.js`. None reproduce the artist's drawings, and the real station has 24. Each is projected from a chosen eye point onto the real wall and floor planes, so it is stretched across the corner and resolves only from that spot, as in the original technique. `level.art` lists each eye point.
+Font decision is unchanged: **Jost** (SIL OFL 1.1) stands in for the Toronto Subway face.
 
-## 4. Lighting and ceiling
+## 3. Layout from the TTC station plan
 
-| Fact | Conf. | Source |
-|---|---|---|
-| Designated Waiting Areas have **brighter lighting** than the rest of the platform; the design standard also asks for the platform edge to be lit to a higher level than the waiting area. | S | https://www.ttc.ca/riding-the-ttc/safety-and-security/Designated-Waiting-Area-DWA · https://assets.metrolinx.com/image/upload/v1743184391/Documents/Engineering/Subway_Station_Architecture_Design_Standard_DS-09_v2_1.pdf |
-| Continuous fluorescent strip over each platform edge; slat ceiling between. | T | `ref/f1.png`, `ref/f10.png` |
-| Concourse ceiling type: not found. A lay-in metal panel ceiling with recessed fluorescent troffers is used. | M | - |
+Source for every row: https://transittoronto.ca/subway/stations/images/ttc-bayview-plan-20170101.pdf (conf. P), with the TTC and Transit Toronto pages for the text.
 
-## 5. Rolling stock
+| Fact |
+|---|
+| Platform, west to east: lift to the fares concourse, a bank of **two escalators**, a bank of **two stair flights**, lift to the pedestrian concourse. Eastbound track on the south side, westbound on the north. |
+| **West (fares) concourse**: an irregular, angled room. Two escalators and a lift go down to the platform at its south-east end. The fare line (collector booth, fare gate, accessible fare gate) crosses the middle. At the north-west end a bank of escalator, stair, escalator and a lift go up to the main entrance; a separate stair goes to the west side of Bayview Ave. |
+| **East (pedestrian) concourse**: stairs and a lift down to the platform, and stairs and a lift up to the street. **The automatic entrance's fare gates are at street level**, so this concourse has none. |
+| **Street**: main entrance building at the north-east corner, at an angle to the streets, with accessible doors; a small stair entrance on the west side of Bayview; the automatic entrance on the south side of Sheppard near Kenaston Gardens. |
+| Four lifts in total. Escalators run both ways between the main entrance and the concourse, and both ways between the concourse and the platform. Source: https://www.ttc.ca/subway-stations/bayview-station |
+| The unused east end of the platform shell was made into a control room for the crossover east of the station. Source: https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml |
+| Main entrance: flat, deep canopy roof with a pale soffit sailing past tall glazing, round concrete columns, a lower wing in buff brick with a shallow overhanging roof, limestone boulders in the planting, a black name band over the doors and a pylon sign. Inside, the stairwell has white tile, a **timber slat ceiling** and hanging cylindrical lights. Photos: `ttc-bayview-station-entrance-20170119.jpg`, `ttc-bayview-station-entrance-moth-20170119.jpg` |
 
-| Fact | Conf. | Source |
-|---|---|---|
-| Line 4 runs **four-car Toronto Rocket** sets (Bombardier, built in Thunder Bay). T1 cars ran before. | S | https://en.wikipedia.org/wiki/Toronto_Rocket · https://en.wikipedia.org/wiki/Line_4_Sheppard |
-| Car length **23.190 m** (cab car), **22.860 m** (intermediate cars). | S | https://cptdb.ca/wiki/index.php/Bombardier_Toronto_Rocket · https://www.ttc.ca/transparency-and-accountability/Operating-Statistics/operating-statistics-2014/toronto-rocket-subway-trains |
-| Width **3.137 m**. (A TTC statistics page prints 3.137 m under "height", and one table gives 2.620 m; 3.137 m matches the 3.14 m width of the earlier H and M cars and the CPTDB infobox, so it is taken as the width.) | S, reconciled | https://en.wikipedia.org/wiki/Toronto_Rocket · https://cptdb.ca/wiki/index.php/Bombardier_Toronto_Rocket |
-| Height about **3.65 m** over rail (T1-based figure). | S | https://transittoronto.ca/subway/5511.shtml |
-| Track gauge **1,495 mm**. | S | https://en.wikipedia.org/wiki/Toronto_Rocket |
-| **Four doorways per side**, each 1.5 m wide with a stanchion either side. | S | https://en.wikipedia.org/wiki/Toronto_Rocket · https://www.ttc.ca/transparency-and-accountability/Operating-Statistics/operating-statistics-2014/toronto-rocket-subway-trains |
-| The train is one continuous space: **open gangways** between cars. | S | http://www.railpictures.ca (Toronto Rocket interior photo caption) · https://urbantoronto.ca/news/2010/10/articulated-toronto-rocket-ttc-subway-trains-unveiled-downsview-station.4789 |
-| Seats: 64 in a cab car, 68 in an intermediate car; two multi-purpose areas per car with three fold-down seats each. | S | https://www.ttc.ca/transparency-and-accountability/Operating-Statistics/operating-statistics-2014/toronto-rocket-subway-trains |
-| Streamlined nose, the first on the system; welded smooth body sides without rivets. | S | https://urbantoronto.ca/news/2011/05/doors-open-ttcs-new-toronto-rocket.941 |
-| Destination and run-number signs are orange LED. | S | https://cptdb.ca/wiki/index.php/Bombardier_Toronto_Rocket |
-| Interior: **white walls and ceiling**, silver doors, grey floor with red textured markings; red sheaths on stanchions (mock-up); blue light marking multi-purpose areas (mock-up). | S | https://transittoronto.ca/subway/5512.shtml |
-| Seat colour: red fabric, blue for priority seats (the T1 used red velour and blue velour at wheelchair positions). | S for T1, M for TR | https://en.wikipedia.org/wiki/T_series_(Toronto_subway) |
-| Exterior livery: unpainted stainless body, dark window band, thin red stripe at the roof line, cab mask black above and red below. | M | - |
-| Floor height above rail: not found; about 1.1 m assumed. In the game the pit is one voxel (1 m) deep, so the rail head sits at 0.2 m and the car floor at 1.03 m. | - | - |
-
-## 6. Station furniture and safety equipment
+## 4. Public art (verified)
 
 | Fact | Conf. | Source |
 |---|---|---|
-| **Designated Waiting Area (DWA)** on every platform: a Passenger Assistance Intercom, benches, enhanced lighting, CCTV watched by station staff, and a payphone. | S | https://www.ttc.ca/riding-the-ttc/safety-and-security/Designated-Waiting-Area-DWA |
-| The DWA sign is **black and white and reads "DWA"**; the intercom has **two buttons**. | S | https://staging2.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Wheel-Trans/FOS_Travelling_Handbook_Accessible_2022-01-11_R3.pdf |
-| **Emergency power cut** cabinet at **each end of every platform, marked by a blue light**; cuts traction power in both directions. | S | http://www.ttc.ca/Riding_the_TTC/Safety_and_Security/Travelling_Safely.jsp · https://en.wikipedia.org/wiki/Toronto_subway |
-| Intercoms are also at every elevator. | S | https://www.ttc.ca/riding-the-ttc/safety-and-security/Designated-Waiting-Area-DWA |
-| Blue lamps above red wall cabinets on the platform end wall; a grey service door; a dark window to a staff room. | T | `ref/f10.png`, `ref/f19.png` |
-| **Waste bins**: in 2005 the TTC removed about 1,600 garbage cans and 400 recycling bins from platforms as a security measure and bought 375 containers with **stainless steel frames holding clear plastic bags**, placed at entrances and on mezzanines. By 2008 it was reconsidering platform bins; commentators describe open-top clear-bag bins in stations. | S | https://www.securityinfowatch.com/critical-infrastructure/news/10608683/toronto-transit-removes-subway-garbage-cans-to-protect-against-terror-strike · https://spacing.ca/toronto/2009/01/14/trash-bins-on-subway-platforms/ · https://stevemunro.ca/2008/03/08/the-look-of-the-ttc/ |
-| **Fare gates**: Scheidt & Bachmann paddle gates were installed system-wide from 2016 (paused in 2018 over motor failures, later completed). Before that, stations used tripod turnstiles and a collector booth. Dimensions: not found. | S | https://www.blogto.com/city/2015/12/new_fare_gates_coming_to_the_ttc_this_february/ · https://dailyhive.com/toronto/ttc-stop-installation-new-fare-gates-2018 |
-| Fare gate cabinet about 1.0 m high, 0.2 to 0.3 m wide, 1.9 m long, with a pair of glass paddles and a coloured status light; one wider accessible aisle. | M | - |
-| Collector booth of 2002: stainless steel and glass kiosk on the fare line. | M | - |
-| Unstaffed entrances used full-height rotating gates. | M | - |
-| Benches: stainless steel, perforated seat and back with dividers. | M | - |
-| Free daily newspaper boxes stood at many station entrances until the papers folded (2019 to 2020). | M | - |
-| 2014 wayfinding: black signs, white text, numbered line bullet in the line colour. | S | https://www.ttc.ca/news/2014/March/New-TTC-signage-colour-coded-line-numbers-to-ease-subway-station-navigation |
+| "From Here Right Now", Panya Clark Espinal, 2002; 24 anamorphic images of everyday objects (the article names a ladder, pocket watch, apple and stairway); installed by Gem Campbell Terrazzo & Tile; rendered in porcelain tile and terrazzo. | S | https://en.wikipedia.org/wiki/Bayview_station_(Toronto) · https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml |
+| **Line style**: thick black outlines like loaded brush strokes, width swelling and thinning, with drips and blobs; not a thin even line. On walls the black is cut into the white tile; on floors it continues in dark terrazzo. | P | all five interior photos |
+| **Colour**: each piece has one flat tilted square of coloured tile beside or behind it (yellow, red, blue on walls; green terrazzo on floors). The shapes themselves are not filled. | P | `ttc-bayview-kenaston-concourse-20170119.jpg` (yellow, green), `ttc-bayview-stairs-and-watch-20170119.jpg` (red), `ttc-bayview-station-entrance-moth-20170119.jpg` (blue) |
+| **Placement**: on tiled structure walls beside the platform edge and spilling onto the floor; on concourse and passage walls and floors; high on the entrance stairwell walls across an inside corner. | P | same, plus both platform photos |
+| Subjects seen: stairs, pocket watch, ladder, a figure with a round head, a pear or apple, a moth, an animal shape on the floor. | P | same |
 
-## 7. Where the research and the trailer disagree, and what was built
+Built: 17 placements of 15 **original** drawings (key, kettle, mitten, paper boat, light bulb, scissors, wrench, bicycle, chair, comb, cube, ring, cone, spiral, desk lamp, stepped block). None reproduce the artist's drawings; the real count is 24. After this pass the strokes are brush-like, shape fills are gone, and each piece has one tilted coloured square, as photographed.
 
-| Topic | Trailer | Reality | Built |
-|---|---|---|---|
-| Platform | Looks like one platform against a wall | Island platform, track both sides | Island, 96 m long (a four-car Rocket is 92 m), 11 m wide |
-| Concourse | Shop-lined corridor in the previous build | No retail found; west concourse with fare line, east concourse unstaffed | Two concourses, no shops |
-| Street | A short stair to a door | Glazed pavilion with angled overhanging roof at the north-east corner | Pavilion over the stairwell; north-west and south-east entrances exist but are shuttered and snowed in |
-| Bins | Square steel can in the previous build | Stainless hoop frames with clear bags | Clear-bag frames, in pairs (litter, recycling) |
-| Train | Two short generic cars | Four-car Toronto Rocket, open gangways | Four cars, 23 m each, 3.14 m wide, walk-through |
-| Mood | Night, snow, dead tubes | - | Kept |
+## 5. Rolling stock (verified)
+
+| Fact | Conf. | Source |
+|---|---|---|
+| Four-car Toronto Rocket sets on Line 4; Bombardier Movia family, built in Thunder Bay, in service from 2011. | S | https://en.wikipedia.org/wiki/Toronto_Rocket |
+| **Sides**: unpainted stainless steel with **no stripe**. Each window sits in its own black gasket with rounded corners. Red fleet number beside the cab door. Blue light and wheelchair symbol at the accessible doorway. Dark roof. | P | `ttc-6171-don-mills-20170408.jpg` |
+| **Front**: a black mask covers the windscreen and upper nose and sweeps down the corners; silver apron below with the operator's mark on a plate; headlights low at the corners; marker lights at the roof line (blue-white leading, red trailing); amber LED destination at top centre. | P | `ttc-bayview-eastbound-platform-20170119.jpg`, `ttc-bayview-westbound-platform-20170119.jpg` |
+| **Interior**: cream-white walls and ceiling; dark red fabric seats on white shells, both transverse and longitudinal; blue fold-down priority seats; stainless poles with maroon sheaths; yellow hand straps; grey floor with red guide lines; open gangways the length of the train. | P | `toronto-rocket-interior-20170119.jpg` |
+| Dimensions as in pass 1: 23.19 / 22.86 m long, 3.137 m wide, about 3.65 m high, four 1.5 m doorways a side, 1,495 mm gauge. | S | https://en.wikipedia.org/wiki/Toronto_Rocket · https://transittoronto.ca/subway/5511.shtml |
+
+Built differences that remain: the nose is a flat-faced box, not the real curved cab; seats are all longitudinal; the operator's mark is a plain red bar.
+
+## 6. Furniture and equipment
+
+| Fact | Conf. | Source |
+|---|---|---|
+| DWA: intercom, benches, brighter light, cameras, payphone; black and white "DWA" sign. | S, sign P | https://www.ttc.ca/riding-the-ttc/safety-and-security/Designated-Waiting-Area-DWA · Commons 2014 photo |
+| Emergency power cut at each platform end under a blue light. | S | http://www.ttc.ca/Riding_the_TTC/Safety_and_Security/Travelling_Safely.jsp |
+| **Bins**: a row of square steel-frame units with blue hoods and white labels, standing against the wall of the passage. | P | `ttc-bayview-optical-stair-20170119.jpg` |
+| **Bench**: one bench by the stairs with a brown seat and back on a grey base (small in frame). Street bench is grey metal slats. | P, low detail | Commons 2014 photo, `ttc-bayview-station-entrance-20170119.jpg` |
+| A grey task chair stands abandoned in the east concourse in the 2017 photo. | P | `ttc-bayview-kenaston-concourse-20170119.jpg` |
+| A lit retail kiosk faces the east concourse. | P | `ttc-bayview-stairs-and-watch-20170119.jpg` |
+| Stairs: two flights wide with stainless handrails and a centre rail; escalators have round stainless newel drums and stainless balustrades. | P | concourse photos |
+| **Fare gates and collector booth**: the plan confirms a booth, a fare gate and an accessible gate on the west concourse fare line. No photograph was found, so their form in the build (paddle gates, stainless and glass booth) is still from memory. | S for existence, **M** for form | plan PDF |
+| Newspaper boxes at the entrance: none visible in the 2017 entrance photo. Kept as dressing, unverified. | **M** | - |
+
+## 7. What changed in the build after verification
+
+| Topic | Before | After |
+|---|---|---|
+| Wall tile | 0.33 m | 0.2 m, whiter |
+| Platform and concourse floor | grey, wet | paler 0.75 m terrazzo tiles, guide band added |
+| Trackside concrete | dark | lighter grey |
+| Platform slats | grey steel, narrow | cream, 0.1 m wide |
+| Columns | square voxel piers with numerals | round polished stainless cladding (collider added) |
+| Concourse ceilings | lay-in grid with troffers | bare soffit, twin-tube pendants on rods, ducts |
+| Concourse walls | magenta line | none; stone base |
+| Edge band text | "Line 4 Sheppard / Westbound to..." | "Sheppard Subway / West to Sheppard-Yonge" |
+| West platform bank | escalator and stair | two escalators with stainless decks |
+| Street stair | escalator and stair | escalator, stair, escalator |
+| East concourse | rotating gates and a grille in a passage | no gates; lift and a two-flight stair to the street, grille at the top |
+| Lifts | tiled blocks | stainless and glass cladding |
+| Pavilion | two tilted dark roofs | one deep pale canopy on round columns, timber slat ceiling, brick wing, boulders, name band and pylon |
+| Art | thin even lines, filled shapes | brush strokes, one tilted colour square each |
+| Bins | round hoop frames in pairs | square frames with blue hoods in rows of three |
+| Bench | perforated stainless | timber slats on steel legs |
+| Train | red roof-line stripe, black window band, white interior, red nose | plain stainless, gasketed windows, black mask over silver apron, cream interior, maroon poles and seats |
+
+Still different from reality, by choice or limit: the west concourse sits over the west end of the platform and is rectangular (the real one is an angled room west of it); the game keeps night, snow and failing tubes; the pit is 1 m deep.
 
 ## 8. Dimensions used in the build
 
@@ -146,21 +152,22 @@ All in metres; game units are metres and voxels are 1 m.
 | Car | 23.0 long, 3.14 wide, floor at +1.03, roof at +3.60 | section 5 |
 | Doorway | 1.5 wide, 1.95 high, four per side at 5.75 centres | section 5 |
 | Fare gate cabinet | 1.9 x 0.26 x 1.02 high, 0.62 clear aisle (0.92 accessible) | memory, unverified |
-| Clear-bag bin | 0.46 diameter, 0.92 high | memory, unverified |
-| Bench | 1.8 x 0.5, seat at 0.45 | memory, unverified |
-| Wall tile module | 0.333 | trailer |
-| Terrazzo panel | 1.5 | assumed |
+| Bin | 0.36 square frame, 0.92 high | 2017 passage photo, size estimated |
+| Bench | 2.4 x 0.46, seat at 0.45 | size estimated |
+| Wall tile module | 0.2 | photographs |
+| Terrazzo tile | 0.75 | photographs (about 0.6 to 0.9) |
 
-## 9. Reference viewpoints for comparison screenshots
+## 9. Comparison sheets
 
-No real photographs could be opened, so comparisons use the trailer frames, which depict the real station, plus the views named in the sources.
+Real photograph on the left, build on the right, in `/tmp/claude-0/s/585740958060/scratchpad/station3/`: `cmp-platform.png`, `cmp-concourse.png`, `cmp-entrance-train.png`.
 
-| View | Reference | Test-page view name |
-|---|---|---|
-| Along the platform edge, concrete trackside wall with BAYVIEW plaque | `ref/f1.png` | `f1` |
-| Platform end wall: tile, blue lamps over red cabinets, door, window | `ref/f10.png`, `ref/f19.png` | `f10`, `f19` |
-| Foot of the stairs with elevator front and yellow art on tile | `ref/f22.png` | `f22` |
-| Platform, looking along the island (Commons "Bayview Station Platform, 2021") | not viewable | `plat` |
-| Mezzanine and main entrance stairwell (Station Fixation photos) | not viewable | `mezz`, `exitstair` |
-| Entrance pavilion (Wikipedia description) | not viewable | `pavilion` |
-| An anamorphic drawing from its sweet spot and from the side | panya.ca description | `art1`, `art1side` |
+## 10. Photographs and documents viewed
+
+| File | Page |
+|---|---|
+| `ttc-bayview-eastbound-platform-20170119.jpg`, `ttc-bayview-westbound-platform-20170119.jpg`, `ttc-bayview-optical-stair-20170119.jpg`, `ttc-bayview-stairs-and-watch-20170119.jpg`, `ttc-bayview-kenaston-concourse-20170119.jpg`, `ttc-bayview-station-entrance-20170119.jpg`, `ttc-bayview-station-entrance-moth-20170119.jpg` (James Bow, Transit Toronto collection) | https://transittoronto.ca/subway/stations/004-sheppard-subway/bayview.shtml (images under https://transittoronto.ca/photos/images/) |
+| `ttc-6171-don-mills-20170408.jpg` (Robert Lubinski), `toronto-rocket-interior-20170119.jpg` (James Bow) | https://transittoronto.ca/subway/5511.shtml |
+| `Bayview_TTC_platform_16020054658.jpg` | https://commons.wikimedia.org/wiki/File:Bayview_TTC_platform_16020054658.jpg |
+| TTC station plan, 8 pages | https://transittoronto.ca/subway/stations/images/ttc-bayview-plan-20170101.pdf |
+
+Downloaded but not viewed: `ttc-bayview-bicycle-20170119.jpg`, `ttc-bayview-station-westentrance-20170119.jpg`, `ttc-5381-6-sb-from-glencairn-20170920.jpg`.
