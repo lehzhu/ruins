@@ -1,25 +1,31 @@
 {
   "id": "dundas",
-  "name": "Dundas",
+  "name": "Dundas (TMU)",
   "line": "1",
-  "version": 0,
-  "note": "Draft layout. Sizes in metres are placeholders until checked against OSM and the City's PATH map.",
+  "version": 1,
+  "note": "Platform, stair, entrance and PATH sizes from OpenStreetMap (Dec 2026). Concourse outline, ceiling heights and fare line are still estimates: OSM has none, check against the City's PATH map and photos.",
+  "levels": {"street": 0, "concourse": -1, "track": -2, "urban_eatery": -3},
   "rooms": [
-    {"id": "platform_nb", "type": "platform", "label": "Northbound platform", "size": [150, 6]},
-    {"id": "platform_sb", "type": "platform", "label": "Southbound platform", "size": [150, 6]},
-    {"id": "concourse", "type": "concourse", "label": "Concourse", "size": [60, 20]},
-    {"id": "fare_line", "type": "turnstiles", "label": "Fare line", "size": [20, 4]},
-    {"id": "path_eaton", "type": "path_tunnel", "label": "PATH to Eaton Centre", "size": [80, 5]},
-    {"id": "eaton_entry", "type": "hall", "label": "Eaton Centre entrance", "size": [25, 15]},
-    {"id": "tunnel_queen", "type": "track_tunnel", "label": "Tunnel to Queen", "size": [200, 6]}
+    {"id": "platform_nb", "type": "side_platform", "label": "Northbound platform", "level": -1, "size": [145, 4], "source": "osm"},
+    {"id": "platform_sb", "type": "side_platform", "label": "Southbound platform", "level": -1, "size": [145, 4], "source": "osm"},
+    {"id": "trackbed", "type": "track", "label": "Line 1 tracks (between side platforms)", "level": -2, "size": [145, 9], "source": "osm"},
+    {"id": "concourse", "type": "concourse", "label": "Concourse", "level": -1, "size": [60, 20], "source": "estimate"},
+    {"id": "fare_line", "type": "turnstiles", "label": "Fare line", "level": -1, "size": [20, 4], "source": "estimate"},
+    {"id": "path_eaton", "type": "path_tunnel", "label": "PATH Main Route to Eaton Centre", "level": -1, "size": [80, 6], "source": "osm"},
+    {"id": "eaton_entry", "type": "hall", "label": "Eaton Centre L1 entrance", "level": -1, "size": [25, 6], "source": "osm"},
+    {"id": "tunnel_queen", "type": "track_tunnel", "label": "Tunnel to Queen", "level": -2, "size": [200, 6], "source": "estimate"}
   ],
+  "stairs": {"count": 20, "length_m": [10, 22], "width_m": [0.6, 3], "note": "Most link levels -1 and 0, a few reach -2 and -3", "source": "osm"},
+  "entrances": ["Sankofa Square", "Sankofa Square elevator", "Yonge/Dundas NW corner", "Atrium on Bay (PATH)", "The Tenor (PATH)", "Eaton Centre L1 (PATH)", "Eaton Centre L2 (PATH)"],
   "links": [
     {"from": "platform_nb", "to": "concourse", "via": "stairs"},
     {"from": "platform_sb", "to": "concourse", "via": "stairs"},
+    {"from": "platform_nb", "to": "trackbed", "via": "drop"},
+    {"from": "platform_sb", "to": "trackbed", "via": "drop"},
     {"from": "concourse", "to": "fare_line", "via": "open"},
     {"from": "fare_line", "to": "path_eaton", "via": "open"},
     {"from": "path_eaton", "to": "eaton_entry", "via": "door"},
-    {"from": "platform_sb", "to": "tunnel_queen", "via": "track", "locked": true}
+    {"from": "trackbed", "to": "tunnel_queen", "via": "track", "locked": true}
   ],
   "spawns": {"player": "concourse", "cover": ["concourse", "eaton_entry"]},
   "unlock": {"goal": "fix_station_dundas", "opens": "tunnel_queen", "next_module": "queen"}
