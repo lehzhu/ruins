@@ -14,8 +14,9 @@ async function model(name) {
     return null;
   }
 }
-const [chair,table,foil]=await Promise.all([
-  model('food_court_chair'),model('cafe_table_round'),model('shawarma_foil_cuff')
+const [chair,table,maw]=await Promise.all([
+  model('food_court_chair'),model('cafe_table_round'),model('shawarma_maw')
 ]);
 export const furniture={chair,table};
-export const cuff=foil;
+export const wrapModel=maw;
+export const cuff=maw ? null : await model('shawarma_foil_cuff');

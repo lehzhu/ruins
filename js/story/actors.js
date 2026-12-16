@@ -1,6 +1,6 @@
 // Metres, local +Z faces the target. Cache a template per costume so waves
 // share buffers. Each moving limb is a single batch of vertex-coloured parts.
-import { cuff } from './models.js';
+import { cuff, wrapModel } from './models.js';
 import { surfaceDepth, wetSurface } from './relief.js';
 const T = THREE;
 const { sin, cos, PI } = Math;
@@ -210,14 +210,16 @@ function appendages(root, torso, human, color) {
   }
 }
 
-// Falcon Neo diffuse is sRGB. Normal and roughness data stay linear.
-const loader = new T.TextureLoader();
-const albedo = loader.load(new URL('../../assets/story/pita_toasted_diffuse_1024.webp',import.meta.url).href);
-const normal = loader.load(new URL('../../assets/story/pita_toasted_normal_1024.png',import.meta.url).href);
-albedo.encoding = T.sRGBEncoding;
-albedo.anisotropy = normal.anisotropy = 4;
-const bread = wetSurface(new T.MeshStandardMaterial({ map:albedo, normalMap:normal, normalScale:new T.Vector2(.5,.5),
-  roughnessMap:grain, roughness:.45 }));
+let bread;
+if (!wrapModel) {
+  const loader = new T.TextureLoader();
+  const albedo = loader.load(new URL('../../assets/story/pita_toasted_diffuse_1024.webp',import.meta.url).href);
+  const normal = loader.load(new URL('../../assets/story/pita_toasted_normal_1024.png',import.meta.url).href);
+  albedo.encoding = T.sRGBEncoding;
+  albedo.anisotropy = normal.anisotropy = 4;
+  bread = wetSurface(new T.MeshStandardMaterial({ map:albedo, normalMap:normal, normalScale:new T.Vector2(.5,.5),
+    roughnessMap:grain, roughness:.45 }));
+}
 
 function food(torso, bowl, boss) {
   const body = batch(1), wrapper = batch(bowl ? .23 : 0);
@@ -288,16 +290,27 @@ function scavenger(torso, color) {
   torso.add(b.mesh(cloth));
 }
 
-function actor(key, human, color, bowl, boss) {
-  if (!templates.has(key)) {
-    const template = new T.Group(), torso = new T.Group();
-    torso.name = 'torso';
-    template.add(torso);
-    if (human) scavenger(torso,color);
-    else food(torso,bowl,boss);
-    appendages(template,torso,human,color);
-    templates.set(key,template);
+function actorTemplate(human, color, bowl, boss) {
+  if (!human && !bowl && wrapModel) {
+    // The baked wrap already has the torso, shoulder and hip pivots.
+    const template = wrapModel.clone();
+    const eyes = template.getObjectByName('Ember');
+    eyes.material = eyes.material.clone();
+    if (boss) eyes.material.emissive.setHex(0xff2459);
+    eyes.material.emissiveIntensity = boss ? 3 : 1.6;
+    return template;
   }
+  const template = new T.Group(), torso = new T.Group();
+  torso.name = 'torso';
+  template.add(torso);
+  if (human) scavenger(torso,color);
+  else food(torso,bowl,boss);
+  appendages(template,torso,human,color);
+  return template;
+}
+
+function actor(key, human, color, bowl, boss) {
+  if (!templates.has(key)) templates.set(key,actorTemplate(human,color,bowl,boss));
   const root = templates.get(key).clone();
   const torso = root.getObjectByName('torso');
   const arms = sides.map(s=>root.getObjectByName('arm'+s));
