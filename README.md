@@ -62,7 +62,7 @@ The flashlight reveals about ten feet ahead. Switch it off and only the nearest 
 
 The minimap faces north and fills in as you explore. The long tip of the ivory arrow points where you’re looking. When anyone on the team takes bite damage, a red dot marks where the zombie was when it bit. Everyone sees the dot for three seconds before it fades. Nearby dots sit just outside the arrow to keep your heading visible.
 
-The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 25 and 30 for 300, 700 and 1,400 points. After five seconds without damage, armour restores 10 per second and health restores 5 per second up to 25 HP. A power bank instantly restores armour and charges the flashlight gradually. The flashlight drains faster each round. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
+The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 25 and 30 for 300, 700 and 1,400 points. After five seconds without damage, armour restores 10 per second and health restores 5 per second up to 25 HP. A power bank instantly restores armour and charges the flashlight gradually. The base beam consumes exactly the passive 1 charge/s on every wave. Press F to switch it off and recharge. Each flashlight tier draws an extra 0.2/s. Each battery regen tier adds 0.2/s even with the beam off. Matching tiers sustain the beam indefinitely. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
 
 ## Development
 

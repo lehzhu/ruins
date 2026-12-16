@@ -4,7 +4,7 @@ import { maps } from './map.js';
 import { clear, move, navigatorFor } from './nav.js';
 
 import {grab, toss, ordnance} from './abilities.js';
-import {armourMax, gear, starter, purchase, equip} from './equipment.js';
+import {batteryRate, armourMax, gear, starter, purchase, equip} from './equipment.js';
 export {prices} from './equipment.js';
 export const reloadSeconds=gear.sidearm.reload;
 export const magSize=gear.sidearm.mag;
@@ -61,11 +61,11 @@ function recover(p,dt) {
   p.armour=Math.min(armourMax(p),p.armour+10*active);
 }
 
-function updateLight(p, wave, dt) {
-  const drain = p.light ? (.4 + .1 * (wave - 1)) * dt : 0;
-  const transfer = Math.min(p.charge, dt * 3, 100 - p.battery + drain);
+function updateLight(p, dt) {
+  const next = Math.min(100, p.battery + batteryRate(p) * dt);
+  const transfer = Math.min(p.charge, dt * 3, 100 - next);
   p.charge = dec(p.charge, transfer);
-  p.battery = Math.min(100, dec(p.battery + transfer, drain));
+  p.battery = Math.max(0, next + transfer);
   if (!p.battery) p.light = false;
 }
 
@@ -74,7 +74,7 @@ function player(id) {
     id, hp:100, points:500, weapon:'sidearm', pack:{}, ...starter('sidearm'),
     grenades:2, tossDelay:0, tosses:0, slashes:0,
     dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
-    armourLevel:0, armour:15, recoveryDelay:0, flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
+    armourLevel:0, armour:15, recoveryDelay:0, regenLevel:0, flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
     kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
   };
 }
@@ -205,7 +205,7 @@ function updatePlayer(p, input, state, dt, random, first, floor) {
   recover(p,dt);
   move(floor, p, ...control(p, input, dt));
   if (first && input.light && p.battery > 0) p.light = !p.light;
-  updateLight(p, state.wave, dt);
+  updateLight(p, dt);
   for (let i = state.drops.length - 1; i >= 0; i--) {
     const drop = state.drops[i];
     if (distance(drop, p) <= 1.6 && pickups[drop.kind].collect(p, drop)) state.drops.splice(i, 1);

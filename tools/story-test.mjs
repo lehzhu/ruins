@@ -68,7 +68,7 @@ test('A pillar blocks hits and a closer wrap shields one behind it', () => {
   assert.equal(state.enemies[0], e);
 });
 
-test('Power bank odds, one owner, partial refill, increasing drain and light toggle', () => {
+test('Power bank odds, one owner, partial refill, wave-independent drain and light toggle', () => {
   for (const [chance, roll, capacity] of [[.075, 0, 0], [.074, .649, 12], [0, .65, 24], [0, .90, 40]]) {
     const samples = [chance, roll];
     const { state, step } = createGame([1, 2], () => samples.shift() ?? .5);
@@ -82,15 +82,16 @@ test('Power bank odds, one owner, partial refill, increasing drain and light tog
     assert.equal(first.charge, capacity);
     assert.equal(second.charge, 0);
     step(1);
-    near(first.battery, 33);
-    near(second.battery, 30);
+    near(first.battery, 34+dt);
+    near(second.battery, 31+dt);
     step(1, { 2: { light: true } });
-    near(second.battery, 29.6);
+    near(second.battery, 31+dt);
     state.wave = 10;
     step(1);
-    near(second.battery, 28.3);
+    near(second.battery, 31+dt);
+    second.flashLevel=5;
     second.battery = .001;
-    step(.1);
+    step(dt);
     assert.equal(second.battery, 0);
     assert.equal(second.light, false);
   }

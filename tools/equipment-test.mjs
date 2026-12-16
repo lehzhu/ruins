@@ -252,3 +252,28 @@ test('Armour upgrades are personal and power banks work with a full battery',()=
   send({});
   assert.deepEqual([p.armour,p.charge,state.drops.length],[30,0,0]);
 });
+
+test('Matched tiers sustain the beam and surplus regenerates up to full',()=>{
+  const {state,p,shop,send}=run([0,1]);
+  shop();
+  p.battery=50;
+  send({buy:'regen'});
+  send({},1);
+  assert.ok(Math.abs(p.battery-50.2)<.01);
+  for (let level=1;level<=5;level++) {
+    send({buy:'flashlight'});
+    if (level>1) send({buy:'regen'});
+    const before=p.battery;
+    send({},.2);
+    assert.equal(p.battery,before);
+  }
+  send({buy:'regen'});
+  assert.equal(p.regenLevel,5);
+  assert.equal(state.players[1].regenLevel,0);
+  assert.equal(p.points,20000-6750-2950);
+  send({light:true},1);
+  assert.ok(Math.abs(p.battery-52.2)<.02);
+  p.battery=99.99;
+  send({});
+  assert.equal(p.battery,100);
+});
