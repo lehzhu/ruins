@@ -1,8 +1,14 @@
+import {beamPower} from './equipment.js';
 import { maps } from './map.js';
 import { createWorld } from './world.js';
-import { enemy, survivor } from './actors.js';
+import {splatter} from './splatter.js';
+import { enemy, survivor, poseEnemy, fallenEnemies } from './actors.js';
 import { createViewmodel } from './viewmodel.js';
+import { activeFlame, createFlames } from './flame-fx.js';
 import { createLens } from './lens.js';
+import { createFlares } from './flare-fx.js';
+import { flarePower } from './abilities.js';
+import { props as weaponProps } from './weapon-data.js';
 
 const T = THREE;
 export const colors = [0xff6620,0x398dff,0xe23134,0xa759ee];
@@ -23,7 +29,7 @@ function props() {
   g.fillStyle='#072027'; g.fillRect(0,0,512,256);
   g.textAlign='center'; g.fillStyle='#81ffe9'; g.font='bold 76px sans-serif';
   g.fillText('SUPPLIES',256,101);
-  g.font='bold 35px monospace'; g.fillText('AMMO  /  AID  /  DMG',256,183);
+  g.font='bold 35px monospace'; g.fillText('AMMO / AID / LIGHT',256,183);
   g.fillRect(35,215,442,6);
   const map = new T.CanvasTexture(panel);
   map.encoding=T.sRGBEncoding;
@@ -59,6 +65,7 @@ export function createRenderer(canvas,onSound) {
   renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(72,1,.03,160);
   scene.add(camera);
+  const splash=splatter(scene);
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1600/innerWidth));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -67,9 +74,18 @@ export function createRenderer(canvas,onSound) {
   }
   window.addEventListener('resize',resize);
   resize();
-  const view = createViewmodel(camera);
+  const view = createViewmodel(camera,name=>onSound(name));
   const expose = createLens(renderer);
+  const flames=createFlames(scene,view.root);
+  const flares=createFlares(scene);
+  const size=new T.Vector2();
   const {bank,kiosk,charge} = props();
+  // Thrown grenades use the same GLB as the one in the off hand, enlarged to read at range.
+  let grenade=charge;
+  new T.GLTFLoader().load(new URL('../../assets/story/weapons/'+weaponProps.grenade.file,import.meta.url).href,({scene})=>{
+    scene.scale.setScalar(weaponProps.grenade.world);
+    grenade=new T.Group().add(scene);
+  });
   const ghost=new T.ShaderMaterial({
     transparent:true,depthWrite:true,
     vertexShader:`varying vec3 n,v;
@@ -88,7 +104,10 @@ export function createRenderer(canvas,onSound) {
   const actors = new Map(), terminals = new T.Group();
   scene.add(terminals);
   let world, index, time=0, zoom=0;
+  // Keep poses locally after the network impact window expires.
+  const fallen=fallenEnemies();
   function load(i) {
+    fallen.clear();
     index=i;
     world?.dispose();
     world=createWorld(renderer,scene,camera,onSound,i);
@@ -106,11 +125,13 @@ export function createRenderer(canvas,onSound) {
   const poster = new T.Group(), wrap=enemy('wrap'), bowl=enemy('bowl');
   poster.add(wrap,bowl);
   const rim = new T.PointLight(0xff5034,2.3,5);
-  poster.add(rim);
+  scene.add(rim);
   scene.add(poster);
   function title(dt) {
     time+=dt;
     view.root.visible=false;
+    flames([],null,camera,time);
+    flares([],null,camera,time,1);
     const h=maps[0].home;
     camera.position.set(h.x,2.22,h.z);
     camera.rotation.set(-.07,h.yaw+.015*Math.sin(time*.25),0,'YXZ');
@@ -153,13 +174,10 @@ export function createRenderer(canvas,onSound) {
       u.hp=data.hp;
       u.hurt=Math.max(0,(u.hurt||0)-dt*5);
       const speed=Math.min(1,o.position.distanceTo(target)*9);
-      o.position.lerp(target,1-Math.exp(-dt*32));
+      if (type==="enemy" && data.impact) o.position.copy(target);
+      else o.position.lerp(target,1-Math.exp(-dt*32));
       if (type==='enemy') {
-        o.scale.setScalar(data.scale);
-        u.fall=T.MathUtils.damp(u.fall||0,data.down?1:0,19,dt);
-        o.position.y=data.y+.42*data.scale*u.fall;
-        o.rotation.set(-u.fall*Math.PI/2,data.yaw,0,'YXZ');
-        u.animate(time,data.down?0:speed,u.hurt,data.windup?1:data.attack);
+        poseEnemy(o,data,state.time,dt,speed);
       } else {
         const hidden=data.effect==='invisible';
         const weapon=data.effect==='frenzy'?null:data.weapon;
@@ -193,8 +211,15 @@ export function createRenderer(canvas,onSound) {
       }
     }
     for (const p of state.players) if (p.hp && p!==viewer) pose('p'+p.id,p,()=>survivor(colors[p.id]),'player');
-    for (const e of state.enemies) pose('e'+e.id,e,()=>enemy(e.kind,e.boss),'enemy');
-    for(const g of state.grenades) pose('g'+g.id,g,()=>charge.clone(),'grenade');
+    splash(state);
+    const impacts=new Map();
+    for (const hit of state.impacts) impacts.set(hit.id,hit);
+    fallen.update(camera,state.time,impacts,(key,e)=>{
+      pose(key,e,()=>enemy(e.kind,e.boss),'enemy');
+      return actors.get(key);
+    },live);
+    for (const e of state.enemies) pose('e'+e.id,{...e,impact:impacts.get(e.id)},()=>enemy(e.kind,e.boss),'enemy');
+    for(const g of state.grenades) pose('g'+g.id,g,()=>grenade.clone(),'grenade');
     const meal=viewer.grabbed, elapsed=.62-viewer.cooldown;
     if(meal && viewer.effect==='frenzy' && elapsed<.40) {
       const key='e'+meal.id;
@@ -216,7 +241,7 @@ export function createRenderer(canvas,onSound) {
   function draw(state,dt,player,aim,feedback) {
     time+=dt;
     const reset=!lastPose || lastPose.id!==player.id || index!==state.map;
-    if (index!==state.map) load(state.map);
+    if (index!==state.map || state.time<lastPose?.time) load(state.map);
     poster.visible=false;
     view.root.visible=true;
     if(reset) {
@@ -251,18 +276,31 @@ export function createRenderer(canvas,onSound) {
     const lift=bounce*intensity*(.036+.067*sprint);
     const roll=cycle*intensity*(.026+.058*sprint)+bankAngle*(1-zoom);
     camera.fov=86+6*sprint*(1-zoom)-40*zoom;
-    camera.far=frenzy?95:state.bursts.length?26:4.6;
+    const light=beamPower(player);
+    const burning=state.players.some(p=>flarePower(p)>0);
+    camera.far=frenzy?95:burning?30:state.bursts.length || state.players.some(activeFlame)?26:4.6*Math.max(1,light);
     camera.fov-=frenzy?7*Math.cos(state.time*10):0;
     camera.updateProjectionMatrix();
     camera.position.set(player.x+side*Math.cos(aim.yaw),player.y+1.62+lift,player.z-side*Math.sin(aim.yaw));
     camera.rotation.set(aim.pitch+lift*.27,aim.yaw,roll,'YXZ');
-    const light=Number(player.light && player.battery>0);
     world.flash.target.position.set(0,-.65+.56*zoom,-2.6);
+    world.flash.distance=5.4*Math.max(1,light);
     world.flash.intensity=light*2.45;
     view(dt,player,gait,zoom,feedback.kick,feedback.swing,phase,sprint,feedback.slash,feedback.toss);
     updateEntities(state,dt,player);
+    const streams=flames(state.players,player,camera,time);
+    // Reuse the title light so firing never changes shader light counts.
+    rim.intensity=0;
+    if (streams.count) {
+      const source=streams.streams[0];
+      rim.position.lerpVectors(source.start,source.end,.41);
+      rim.color.setHex(0xff882f);
+      rim.distance=7.5;
+      rim.intensity=4.4*source.power;
+    }
+    const lit=flares(state.players,player,camera,time,renderer.getDrawingBufferSize(size).y);
     world.update(dt,time,[...state.players,...state.enemies]);
-    expose(scene,camera,dt,light,zoom,reset,state,pulse);
+    expose(scene,camera,dt,light,zoom,reset,state,pulse,streams,lit);
     return zoom;
   }
   return {draw,title,camera};

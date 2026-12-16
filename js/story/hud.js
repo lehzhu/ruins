@@ -1,6 +1,6 @@
 import { maps } from './map.js';
-import {gear,doses,offer} from './equipment.js';
-import { nearbyStation } from './sim.js';
+import {batteryRate,gear,doses,offer,armourMax,beamLevels,prices} from './equipment.js';
+import { nearbyStation, respawnDelay } from './sim.js';
 import { createMinimap } from './minimap.js';
 
 export const $=id=>document.getElementById(id);
@@ -17,12 +17,14 @@ function label(id,text) {
 }
 const pad=n=>String(Math.floor(n)).padStart(2,'0');
 const details={
-  ammo:['Refill ammo','Current weapon only'], damage:['Upgrade','+50% base damage'],
+  ammo:['Buy ammo',''], damage:['Damage',''], flashlight:['Flashlight',''], regen:['Battery regen',''], armour:['Power armour',''],
   heal:['Heal','Restore 40 HP'], grenade:['Grenade','One charge · carry up to 3'],
   smg:['2 · SMG','Rapid fire · 32 rounds'],shotgun:['3 · Shotgun','Wide spread · 6 rounds'],
+  flame:['5 · Flamethrower','Hold fire · lights the room · 60 fuel'],
   sword:['4 · Sword','Sweeping arc · unlimited'],
   resistance:['Resistance','Half damage from bites'],invisible:['Invisibility','Enemies lose sight of you'],
-  frenzy:['Frenzy','Immune · eat with V or click']
+  frenzy:['Frenzy','Immune · eat with V or click'],
+  flare:['Flare','Blazing red light far past the beam · team sees it']
 };
 export function shop(p) {
   label('wallet',p.points+' PTS');
@@ -36,6 +38,19 @@ export function shop(p) {
       note.textContent=description;
       b.append(document.createElement('span'),title,note);
     }
+    const note=b.lastChild;
+    if (key==='ammo') {
+      const {mag,reserve,name}=gear[p.weapon];
+      const count=Math.min(mag,mag+reserve-p.ammo-p.reserve);
+      note.textContent=mag?name+' · +'+count+(p.weapon==='flame'?' fuel · ':' rounds · ')+p.ammo+' / '+p.reserve:'Switch to a gun';
+    }
+    if (key==='damage') note.textContent=gear[p.weapon].name+' · '+p.level+'/3 · +50% per tier';
+    if (key==='regen') note.textContent=p.regenLevel+'/5 · +0.2/s per tier · always active';
+    if (key==='flashlight') {
+      const next=beamLevels[Math.min(p.flashLevel+1,prices.flashlight.length)];
+      note.textContent=p.flashLevel+'/5 · '+next.toFixed(2)+'× beam · −0.2/s per tier';
+    }
+    if (key==='armour') note.textContent=p.armourLevel+'/3 · '+Math.min(30,armourMax(p)+5)+' capacity · rechargeable';
     b.firstChild.textContent=reason || price+' PTS';
     b.disabled=!available;
   }
@@ -51,16 +66,31 @@ export function hud(s,me,p,fx,heading) {
   label('hp',String(Math.ceil(p.hp)));
   label('points',p.points+' PTS');
   const frenzy=p.effect==='frenzy', sword=p.weapon==='sword';
-  label('ammo',frenzy?'FRENZY':sword?'∞':p.ammo+' / '+p.reserve);
+  label('ammo',frenzy?'FRENZY':sword?'∞':(p.weapon==='flame'?'FUEL ':'')+p.ammo+' / '+p.reserve);
   label('tier',frenzy?'[V] / CLICK · GRAB':gear[p.weapon].name+' ×'+(1+p.level*.5).toFixed(1));
   label('belt','[G] ×'+p.grenades+'  ·  [Q] '+(doses[p.dose]||'Empty'));
   label('effect',p.effect?doses[p.effect]+' '+Math.ceil(p.effectTime)+'s':'');
   $('effect').className=p.effect||'';
+  label('shield',String(Math.ceil(p.armour)));
+  const status=p.armour>=armourMax(p)?'':p.recoveryDelay>0?' · '+Math.ceil(p.recoveryDelay)+'s':' · CHARGING';
+  label('shieldStatus',' / '+armourMax(p)+' ARMOUR'+(p.hp?status:''));
+  $('armour').classList.toggle('empty',!p.armour);
   label('charge',String(Math.ceil(p.battery)));
-  label('light',' / 100  '+(p.light?'ON':'OFF')+(p.charge>0?'  +'+Math.ceil(p.charge):''));
+  const rate=batteryRate(p)+(p.charge>0 && (p.battery<100 || batteryRate(p)<0)?3:0);
+  label('light',' / 100  '+(p.light?'ON':'OFF')+(p.flashLevel?' · L'+p.flashLevel:'')+(rate && (rate<0 || p.battery<100)?' · '+(rate>0?'+':'')+rate.toFixed(1)+'/s':''));
   $('battery').classList.toggle('low',p.battery<20);
-  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(q.hp||'DOWN')).join(' · '));
-  label('spectate',me.hp?'':'Down  /  Watching '+names[p.id]+'  /  Return next round');
+  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+
+    (Math.ceil(q.hp)||'DOWN · respawns in '+Math.ceil(q.respawn)+'s')).join(' · '));
+  // The countdown is the simulation's own, so every screen agrees on it.
+  const down=!me.hp && s.phase!=='lost';
+  $('respawn').hidden=!down;
+  if (down) {
+    const left=Math.ceil(me.respawn);
+    label('respawnTime',Math.floor(left/60)+':'+pad(left%60));
+    const next=respawnDelay(me.deaths+1);
+    label('respawnNote','Death '+me.deaths+'  ·  Next death waits '+(next/60)+' min'+(me.deaths>=3?' (max)':''));
+  }
+  label('spectate',me.hp?'':'Watching '+names[p.id]);
   const boss=s.enemies.find(e=>e.boss);
   $('boss').hidden=!boss;
   if (boss) {
@@ -81,7 +111,8 @@ export function hud(s,me,p,fx,heading) {
   $('gain').style.opacity=Math.min(1,fx.gain*2);
   if (fx.gain>0) {
     label('gain','+'+p.lastGain+' '+({head:'Headshot',foot:'Foot hit',body:'',blast:'Blast',eat:'Devoured',strike:'Strike'}[p.lastHit]||''));
-    label('hit','×');
+    $('hit').classList.toggle('critical',p.lastHit==='head');
+    label('hit',p.lastHit==='head'?'✦':'×');
   }
   if (!$('shop').hidden) shop(me);
 }

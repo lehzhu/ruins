@@ -1,4 +1,5 @@
 import {slots,owns} from './equipment.js';
+import {flarePower} from './abilities.js';
 import {createGame,nearbyStation} from './sim.js';
 import {maps} from './map.js';
 import {createRenderer} from './render.js';
@@ -14,7 +15,7 @@ let yaw=maps[0].home.yaw, pitch=0, zoom=false, fire=false, impulses={}, mapIndex
 const keys=new Set();
 const aiming=()=>{
   const me=state?.players.find(p=>p.id===id);
-  return (zoom || keys.has('KeyE')) && me?.weapon!=='sword' && me?.effect!=='frenzy';
+  return (zoom || keys.has('KeyE')) && me?.weapon!=='sword' && me?.weapon!=='flame' && me?.effect!=='frenzy';
 };
 const fx={kick:0,swing:0,slash:0,toss:0,hurt:0,hit:0,gain:0};
 const controls=()=>state && !finished && !screen;
@@ -119,7 +120,7 @@ addEventListener('keydown',e=>{
   if (e.code==='KeyR') impulses.reload=true;
   if (e.code==='KeyG') impulses.toss=true;
   if (e.code==='KeyQ') impulses.use=true;
-  if (/^Digit[1-4]$/.test(e.code)) impulses.equip=slots[Number(e.code[5])-1];
+  if (/^Digit[1-5]$/.test(e.code)) impulses.equip=slots[Number(e.code[5])-1];
   if (e.code==='KeyV') impulses.melee=true;
   keys.add(e.code);
 });
@@ -170,16 +171,20 @@ function feedback(p,dt) {
   for (const [key,length] of Object.entries({kick:.16,swing:.51,slash:.56,toss:.4,hurt:.56,hit:.17,gain:.85}))
     fx[key]=Math.max(0,fx[key]-dt/length);
   if (previous) {
-    if (p.shots>previous.shots) { fx.kick=1; sound.effect(p.weapon==='sidearm'?'shot':p.weapon) }
+    if (p.shots>previous.shots) { fx.kick=p.weapon==='flame'?.09:1; if (p.weapon!=='flame') sound.effect(p.weapon==='sidearm'?'shot':p.weapon) }
     if(p.slashes>previous.slashes) {fx.slash=1;sound.effect('slash')}
     if(p.tosses>previous.tosses) {fx.toss=1;sound.effect('toss')}
     if(p.effect && p.effect!==previous.effect) sound.effect('dose');
     if(p.grabs>previous.grabs) sound.effect(p.grabbed?'eat':'reach');
     if (p.swings>previous.swings) { fx.swing=1; sound.effect('swing') }
-    if (p.hits>previous.hits) { fx.hit=fx.gain=1; if(p.lastHit!=='eat') sound.effect('hit') }
+    if (p.hits>previous.hits) {
+      fx.hit=fx.gain=1;
+      // Blades land with their own low end. The sim counts every hit the same way.
+      if(p.lastHit!=='eat') sound.effect(p.lastHit==='head'?'head':fx.slash>.4?'sword_hit':fx.swing>.4?'knife_hit':'hit');
+    }
+    if (p.armour<previous.armour) sound.effect(p.armour?'shield':'breakShield');
     if (p.hp<previous.hp) { fx.hurt=1; sound.effect('pain') }
     if (p.charge>previous.charge || p.points<previous.points) sound.effect('pickup');
-    if (p.reload>previous.reload) sound.effect('reload');
   }
   for(const b of state.bursts) if(b.time>lastBurst) {
     lastBurst=b.time;
@@ -203,6 +208,7 @@ function frame(now) {
     const viewer=me.hp?me:state.players.find(p=>p.hp) || me;
     if (state.map!==mapIndex || (previous && !previous.hp && me.hp)) {
       mapIndex=state.map;
+      sound.room(mapIndex);
       yaw=maps[mapIndex].home.yaw;
       pitch=0;
       if (screen==='shop') show('');
@@ -210,6 +216,8 @@ function frame(now) {
     }
     if (!me.hp && screen==='shop') show('');
     feedback(me,dt);
+    // Flares hiss for everyone nearby, loudest in your own hand.
+    sound.flare(Math.max(0,...state.players.map(p=>flarePower(p)/(1+(p===viewer?0:.3*Math.hypot(p.x-viewer.x,p.z-viewer.z))))));
     const zoomLevel=renderer.draw(state,dt,viewer,me.hp?{yaw,pitch,zoom:aiming()}:viewer,fx);
     $('cross').hidden=zoomLevel>.7 || !!fx.swing || !!fx.slash;
     hud(state,me,viewer,fx,me.hp ? yaw : viewer.yaw);

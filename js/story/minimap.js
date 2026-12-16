@@ -137,6 +137,34 @@ function drawMarkers(g, state, viewer, heading) {
     g.fill();
   }
   g.globalAlpha = 1;
+  // A downed teammate leaves a cross in their jacket colour where they
+  // fell, with the seconds until they return. Far ones pin to the frame.
+  g.font = 'bold 5px monospace';
+  g.textBaseline = 'middle';
+  for (const p of state.players) {
+    if (p === viewer || p.hp || !p.respawn) continue;
+    const x = Math.max(-VW / 2 + 3, Math.min(VW / 2 - 11, (p.x - viewer.x) / CELL));
+    const y = Math.max(-VH / 2 + 4, Math.min(VH / 2 - 4, (p.z - viewer.z) / CELL));
+    g.strokeStyle = '#100f12';
+    g.lineWidth = 2.4;
+    for (const colour of ['#100f12', '#' + colors[p.id].toString(16).padStart(6, '0')]) {
+      g.strokeStyle = g.fillStyle = colour;
+      g.beginPath();
+      g.moveTo(x - 2, y - 2); g.lineTo(x + 2, y + 2);
+      g.moveTo(x + 2, y - 2); g.lineTo(x - 2, y + 2);
+      g.stroke();
+      g.lineWidth = 1.1;
+    }
+    const text = Math.ceil(p.respawn) + 's';
+    g.strokeStyle = '#100f12';
+    g.lineWidth = 1.6;
+    g.strokeText(text, x + 3.5, y + .5);
+    g.fillStyle = '#fff9df';
+    g.fillText(text, x + 3.5, y + .5);
+  }
+  g.strokeStyle = '#100f12';
+  g.lineWidth = 1.4;
+  g.fillStyle = '#ff3027';
   // Forward is (-sin(yaw), -cos(yaw)) on the north-up map.
   g.rotate(-heading);
   g.beginPath();

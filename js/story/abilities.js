@@ -1,5 +1,13 @@
 import {clear} from './nav.js';
 
+// Burn envelope of the Flare dose, shared by the lights, lens and audio:
+// it catches in a fifth of a second and gutters out over the last one.
+export const flareSeconds=20;
+export function flarePower(p) {
+  if (!(p.hp>0) || p.effect!=='flare') return 0;
+  return Math.max(0,Math.min(1,(flareSeconds-p.effectTime)*5,p.effectTime*1.2));
+}
+
 export function grab(p,state,random,floor,damage) {
   if (p.cooldown) return;
   p.cooldown=.62;
