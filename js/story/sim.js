@@ -153,6 +153,7 @@ function fire(p, state, melee, random, floor) {
 function damage(p,state,enemy,region,power,random,point) {
   const head = region === 'head', foot = region === 'foot';
   enemy.hp -= power * (head ? 2.6 : foot ? .5 : 1);
+  if (region==='blast' && enemy.hp<=1e-8) point={x:enemy.x,y:enemy.y+enemy.scale,z:enemy.z};
   if (point) {
     const {id,kind,boss,scale,x,y,z,yaw,down}=enemy;
     const length=Math.hypot(x-p.x,z-p.z)||1;

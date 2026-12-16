@@ -98,7 +98,10 @@ export function createRenderer(canvas,onSound) {
   const actors = new Map(), terminals = new T.Group();
   scene.add(terminals);
   let world, index, time=0, zoom=0;
+  // Keep poses locally after the network impact window expires.
+  const fallen=new Map();
   function load(i) {
+    fallen.clear();
     index=i;
     world?.dispose();
     world=createWorld(renderer,scene,camera,onSound,i);
@@ -204,9 +207,24 @@ export function createRenderer(canvas,onSound) {
     const impacts=new Map();
     for (const hit of state.impacts) {
       impacts.set(hit.id,hit);
-      if (hit.fatal && state.time-hit.time<1.1) {
-        const e=hit.pose;
-        pose('e'+hit.id,{...e,impact:hit},()=>enemy(e.kind,e.boss),'enemy');
+      if (hit.fatal && !fallen.has(hit.id)) fallen.set(hit.id,{...hit.pose,impact:hit});
+    }
+    for (const [id,e] of fallen) {
+      const key='e'+id;
+      if (!e.settled) {
+        pose(key,e,()=>enemy(e.kind,e.boss),'enemy');
+        if (state.time-e.impact.time>=1.1) {
+          e.settled=true;
+          actors.get(key).traverse(part=>{
+            part.castShadow=false;
+            part.updateMatrix();
+            part.matrixAutoUpdate=false;
+          });
+        }
+      } else {
+        live.add(key);
+        const body=actors.get(key);
+        body.visible=body.position.distanceToSquared(camera.position)<(camera.far+3)**2;
       }
     }
     for (const e of state.enemies) pose('e'+e.id,{...e,impact:impacts.get(e.id)},()=>enemy(e.kind,e.boss),'enemy');
@@ -232,7 +250,7 @@ export function createRenderer(canvas,onSound) {
   function draw(state,dt,player,aim,feedback) {
     time+=dt;
     const reset=!lastPose || lastPose.id!==player.id || index!==state.map;
-    if (index!==state.map) load(state.map);
+    if (index!==state.map || state.time<lastPose?.time) load(state.map);
     poster.visible=false;
     view.root.visible=true;
     if(reset) {

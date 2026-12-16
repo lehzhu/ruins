@@ -403,5 +403,19 @@ export function poseEnemy(root,e,time,dt,speed) {
     leg.rotation.x+=s*(.24*kick+.28*flop);
     leg.rotation.z=s*.16*fall;
   }
-  if(dead) root.scale.multiplyScalar(1-T.MathUtils.smoothstep(age,.88,1.1));
+  if (dead && age>=1.1) {
+    // Settle once against the floor using the posed mesh, including loose limbs.
+    root.updateMatrixWorld(true);
+    const v=new T.Vector3();
+    let bottom=Infinity;
+    root.traverse(part=>{
+      if (!part.isMesh) return;
+      const points=part.geometry.attributes.position;
+      for (let i=0;i<points.count;i++) {
+        v.fromBufferAttribute(points,i).applyMatrix4(part.matrixWorld);
+        bottom=Math.min(bottom,v.y);
+      }
+    });
+    if (Number.isFinite(bottom)) root.position.y+=e.y-bottom;
+  }
 }

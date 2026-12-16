@@ -17,6 +17,7 @@ export function splatter(scene) {
   const sauce = [0xff3413,0xd91d0d,0xff5222,0xed210c,0xb71508].map(tint);
   const greens = [0x91cf35,0x41922d].map(tint);
   const garlic = tint(0xffefbb);
+  const orange = tint(0xff8a0a);
   const stain = tint(0x951905);
   const pose = new T.Object3D(), velocity = new T.Vector3(), axis = new T.Vector3(0,1,0);
   let count, seed;
@@ -52,6 +53,9 @@ export function splatter(scene) {
       const dx = hit.dx || 0, dz = hit.dz || 0;
       seed = (Math.floor(hit.time*1000) ^ Math.imul(hit.id|0,2654435761) ^
               Math.imul(state.map|0,374761393) ^ Math.floor(hit.x*8192)) >>> 0;
+      // Choose once per impact so the same sauce lands on every client.
+      const spicy = random()<.28;
+      const sauceAt = n => n%3===1 ? garlic : spicy && n%3===2 ? orange : sauce[n%5];
       const amount = Math.ceil(21*force);
       for (let j=0; j<amount && count<capacity; ++j) {
         // Consume the same random sequence whether airborne or settled.
@@ -66,9 +70,9 @@ export function splatter(scene) {
         const time = Math.min(landing,age);
         const x = hit.x+vx*time, z = hit.z+vz*time;
         const leaf = j%8===2, clove = j%9===3;
-        const color = leaf ? greens[j%3 ? 0 : 1] : clove ? garlic : sauce[j%5];
+        const color = leaf ? greens[j%3 ? 0 : 1] : clove ? garlic : sauceAt(j);
         if (age >= landing) {
-          settle(leaf || clove ? color : j%3 ? stain : sauce[4],x,floor,z,
+          settle(leaf || color===garlic || color===orange ? color : stain,x,floor,z,
                  radius*(clove || leaf ? .85 : 1.86),.55+radius*3,angle,age-landing);
         } else {
           const y = floor+height+vy*time-6*time*time;
@@ -87,7 +91,7 @@ export function splatter(scene) {
       if (age>fall) {
         for(let n=0; n<6 && count<capacity; ++n) {
           const theta = random()*Math.PI*2, spread = n===0 ? 0 : random()*.18*force;
-          settle(n%2 ? stain : sauce[4],hit.x+dx*.19+Math.sin(theta)*spread,floor,
+          settle(sauceAt(n),hit.x+dx*.19+Math.sin(theta)*spread,floor,
             hit.z+dz*.19+Math.cos(theta)*spread,(n ? .09 : .155)*force,.81,theta,age-fall);
         }
       }
