@@ -21,30 +21,21 @@
     <div class="picker"><label>JACKET</label><div id="colors"></div><span id="colorName"></span></div>
     <div class="actions">
       <button id="solo" class="primary" disabled>Loading</button>
-      <button id="coop" disabled>Co-op <small>2–4</small></button>
-      <button id="online" disabled>Online <small>2–4</small></button>
+      <button id="multi" disabled>Multiplayer <small>2–4</small></button>
     </div>
     <nav><button id="controls">Controls</button></nav>
   </section>
-  <section id="connect" hidden>
-    <div class="eyebrow">STORY &nbsp; / &nbsp; 2–4 PLAYERS</div>
-    <h2>LOCAL CO-OP</h2>
-    <div id="selection"></div>
-    <button class="primary" id="create">Host room</button>
-    <form id="join"><input id="code" required pattern="[A-Za-z]{4}" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Four-letter room code"><button>Join room</button></form>
-    <button class="back">← Back</button>
-  </section>
   <section id="browse" hidden>
-    <div class="eyebrow">STORY &nbsp; / &nbsp; ONLINE &nbsp; / &nbsp; 2–4 PLAYERS</div>
-    <h2>ONLINE ROOMS</h2>
-    <div id="onlineSelection"></div>
+    <div class="eyebrow">STORY &nbsp; / &nbsp; 2–4 PLAYERS</div>
+    <h2>MULTIPLAYER</h2>
+    <div id="selection"></div>
     <ul id="rooms" aria-label="Open public rooms" aria-live="polite"></ul>
     <div class="actions"><button class="primary" id="publish">Host public room</button><button id="private">Private room</button></div>
     <form id="find"><input id="findCode" required pattern="[A-Za-z]{4}" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Four-letter room code"><button>Join by code</button></form>
     <button class="back">← Back</button>
   </section>
   <section id="room" hidden>
-    <div class="eyebrow"><span id="roomLabel">LOCAL CO-OP</span> &nbsp; / &nbsp; ROOM CODE</div>
+    <div class="eyebrow"><span id="roomLabel">MULTIPLAYER</span> &nbsp; / &nbsp; ROOM CODE</div>
     <h2 id="pin"></h2>
     <div id="slots"></div>
     <div id="ping"></div>

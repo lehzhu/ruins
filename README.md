@@ -24,15 +24,20 @@ npm ci
 npm start
 ```
 
-Open [localhost on port 8108](http://localhost:8108). Solo also works with a plain static HTTP server. For co-op, start **one** Node server on the local network. Other players open that computer’s LAN address on port 8108. Choose different jackets, select **Co-op**, and create or join a room with a four-letter code. The host starts the game once two to four players have joined. No mid-run joining. If the lobby host leaves, the next player becomes host. The Node process must stay running.
+Open [localhost on port 8108](http://localhost:8108). Solo also works with a plain static HTTP server.
 
-The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.1 npm start` for this computer only. Set `PORT` to change the port.
+### Multiplayer
 
-### Play online
+**Multiplayer** on the title screen is the one way to play together, for two to four players. Everyone opens the same Node server, choose different jackets, and then either:
 
-**Online** on the title screen plays the same co-op Story over the internet. Players see a live list of open public rooms and can join with one click. Hosts can also open a private room and share its four-letter code. Public rooms leave the list once they fill or start. The room screen shows each player's ping.
+- pick a room from the live list of open public rooms, or host a public room, or
+- host a private room and share its four-letter code, which others enter under **Join by code**.
 
-Online play needs the Node server on a public host that supports WebSockets. Everyone opens that host's address. The server serves the game and the rooms on the same port. It accepts HTTPS proxies and honours `PORT`. To build and run the container:
+The host starts the game once two to four players have joined. Public rooms leave the list once they fill or start. No mid-run joining. If the lobby host leaves, the next player becomes host. The room screen shows each player's ping. The Node process must stay running.
+
+**On a local network**, start **one** server with `npm start`. Other players open that computer’s LAN address on port 8108, for example `http://192.168.1.20:8108`. The server listens on all interfaces by default. Use `HOST=127.0.0.1 npm start` for this computer only. Set `PORT` to change the port.
+
+**Over the internet**, run the same server on a public host that supports WebSockets. Everyone opens that host's address. The server serves the game and the rooms on the same port. It accepts HTTPS proxies and honours `PORT`. To build and run the container:
 
 ```sh
 docker build -t path-2067 .
@@ -53,7 +58,7 @@ Deploy the image to any container host, or run `npm ci --omit=dev && npm start` 
 | Grab during Frenzy | Tap V or left click once per grab |
 | Toggle flashlight | F |
 | Open or close supplies | X at a lit cabinet |
-| Menu | Escape toggles pause and resume. Co-op continues. |
+| Menu | Escape toggles pause and resume. Multiplayer runs continue. |
 
 You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 250, 500, 1,000, 2,000 and 3,000 points for 1.35×, 1.70×, 2.05×, 2.20× and 2.35× brightness and reach.
 
@@ -87,7 +92,7 @@ Enemies more than 10 metres from their target close in fast, up to 2.75× speed 
 
 ## Development
 
-`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs`, `node tools/coop-browser.cjs` and `node tools/online-browser.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
+`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs` and `node tools/multiplayer-browser.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
 
 Run `node tools/equipment-browser.cjs` for a test of equipment, purchases, the Falcon burst, Frenzy input and the teammate outline. It injects points, positions and a fixed clock into a test browser only. Set `STILLS` to an existing folder to capture those scenes.
 

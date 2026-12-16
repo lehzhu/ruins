@@ -1,4 +1,4 @@
-// Static game host and authoritative, in-memory LAN rooms.
+// Static game host and authoritative, in-memory multiplayer rooms, for a LAN or a public host.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';

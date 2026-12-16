@@ -4,7 +4,7 @@ import { colors } from './render.js';
 const swatch=i=>'#'+colors[i].toString(16).padStart(6,'0');
 
 export function lobby(show,unlock,lock,begin,disconnect) {
-  let id=0, chosen=0, socket, online=false, pinger;
+  let id=0, chosen=0, socket, pinger;
   function select(i) {
     id=i;
     $('colorName').textContent=names[i].toUpperCase();
@@ -25,11 +25,13 @@ export function lobby(show,unlock,lock,begin,disconnect) {
     socket?.close(); socket=null;
   }
   $('solo').onclick=()=>{ unlock(); begin(id); lock() };
-  $('coop').onclick=()=>{ online=false; show('connect') };
-  $('online').onclick=()=>{ online=true; show('browse'); open({browse:true}) };
+  // One multiplayer entry for a LAN host and a public deployment alike:
+  // the page always talks to the server that served it.
+  const browse=()=>{ show('browse'); open({browse:true}) };
+  $('multi').onclick=browse;
   document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{
     hangUp();
-    if (online && b.closest('#room')) { show('browse'); open({browse:true}) }
+    if (b.closest('#room')) browse();
     else show('start');
   });
   const send=msg=>{
@@ -57,7 +59,7 @@ export function lobby(show,unlock,lock,begin,disconnect) {
   function room(msg) {
     select(chosen);
     show('room');
-    $('roomLabel').textContent=!online?'LOCAL CO-OP':msg.public?'ONLINE  ·  PUBLIC':'ONLINE  ·  PRIVATE';
+    $('roomLabel').textContent=msg.public?'MULTIPLAYER  ·  PUBLIC':'MULTIPLAYER  ·  PRIVATE';
     $('pin').textContent=msg.code;
     $('slots').replaceChildren(...msg.colors.map((c,i)=>{
       const el=document.createElement('div');
@@ -89,8 +91,7 @@ export function lobby(show,unlock,lock,begin,disconnect) {
       } else if (msg.rooms) {
         list(msg.rooms);
       } else if (msg.error) {
-        // A rejected join leaves an online browser connected so the list keeps updating.
-        if (!online) hangUp();
+        // A rejected join stays connected so the list keeps updating.
         $('error').textContent=msg.error;
       } else if (msg.state) {
         begin(chosen,msg.state);
@@ -99,21 +100,17 @@ export function lobby(show,unlock,lock,begin,disconnect) {
     ws.onclose=()=>{
       if (socket!==ws || disconnect()) return;
       hangUp();
-      show(online?'browse':'connect');
-      if (online) $('rooms').replaceChildren();
-      $('error').textContent=online
-        ? 'Online server unavailable. Check your connection, then host or join to retry.'
-        : 'Room server unavailable. Run npm start and open the host’s address.';
+      show('browse');
+      $('rooms').replaceChildren();
+      $('error').textContent='Room server unavailable. Check your connection or run npm start on the host, then host or join to retry.';
     };
   }
   function enter(msg) {
     chosen=id;
     const hello={color:chosen,...msg};
-    if (online && socket?.readyState===WebSocket.OPEN) send(hello);
-    else open(...online?[{browse:true},hello]:[hello]);
+    if (socket?.readyState===WebSocket.OPEN) send(hello);
+    else open({browse:true},hello);
   }
-  $('create').onclick=()=>enter({create:true});
-  $('join').onsubmit=e=>{ e.preventDefault(); enter({join:$('code').value.toUpperCase()}) };
   $('publish').onclick=()=>enter({create:true,public:true});
   $('private').onclick=()=>enter({create:true});
   $('find').onsubmit=e=>{ e.preventDefault(); enter({join:$('findCode').value.toUpperCase()}) };

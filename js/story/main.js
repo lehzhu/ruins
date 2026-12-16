@@ -29,7 +29,7 @@ function resetInput(){
 function show(next) {
   screen=next;
   resetInput();
-  const front=['start','connect','browse','room'].includes(next);
+  const front=['start','browse','room'].includes(next);
   $('menu').hidden=!front;
   $('overlay').hidden=!next || front;
   $('hud').hidden=front || !!next;
@@ -37,12 +37,11 @@ function show(next) {
   for (const section of document.querySelectorAll('section')) section.hidden=section.id!==next;
   $('error').textContent='';
   if (next==='start') $('start').insertBefore(picker,$('start').querySelector('.actions'));
-  if (next==='connect') $('selection').append(picker);
-  if (next==='browse') $('onlineSelection').append(picker);
+  if (next==='browse') $('selection').append(picker);
   if (next==='help') {
     $('resume').textContent=state?'Resume':'Back';
     $('help').querySelector('.quit').hidden=!state;
-    $('pauseLabel').textContent=state?(solo?'Paused':'Co-op • Run continues'):'PATH 2067';
+    $('pauseLabel').textContent=state?(solo?'Paused':'Multiplayer • Run continues'):'PATH 2067';
   }
   if (next) {
     captured=false;
@@ -227,5 +226,5 @@ function frame(now) {
 }
 renderer.title(0);
 $('solo').textContent='Play solo';
-$('solo').disabled=$('coop').disabled=$('online').disabled=false;
+$('solo').disabled=$('multi').disabled=false;
 requestAnimationFrame(frame);
