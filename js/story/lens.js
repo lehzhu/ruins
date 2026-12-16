@@ -22,7 +22,7 @@ export function createLens(renderer) {
     picture:{value:buffer.texture}, depths:{value:buffer.depthTexture},
     resolution:{value:new T.Vector2()}, toPrevious:{value:new T.Matrix4()},
     clipPlanes:{value:new T.Vector2()}, shutter:{value:0}, clock:{value:0},
-    beam:{value:0}, aim:{value:0}
+    buskers:{value:new T.Vector3()}, beam:{value:0}, aim:{value:0}
   };
   const material=new T.ShaderMaterial({
     depthWrite:false,depthTest:false,toneMapped:false,uniforms,
@@ -67,6 +67,10 @@ export function createLens(renderer) {
     uniforms.shutter.value=ready && !reset && dt>0 ? Math.min(1.6,.028/dt) : 0;
     uniforms.aim.value=aim;
     uniforms.beam.value=light;
+    // Local spill from the PATH performance light, never a global fog lift.
+    const stage=uniforms.buskers.value;
+    if (state.map===0) stage.set(-12.73,2.35,3.5).applyMatrix4(camera.matrixWorldInverse);
+    else stage.set(0,0,1000);
     uniforms.clock.value+=dt;
     renderer.render(screen,ortho);
     previous.copy(current);
@@ -86,6 +90,7 @@ const fragment=`
   uniform vec2 resolution, clipPlanes;
   uniform mat4 toPrevious;
   uniform float clock, shutter, beam, aim;
+  uniform vec3 buskers;
 
   float noise(vec2 p){
     vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -134,6 +139,8 @@ const fragment=`
     float bounce=.46*(1.-smoothstep(.08,.79,length(axis+vec2(0.,.55))));
     float lit=beam*max(cone,bounce)*(1.-smoothstep(1.85,3.45,z));
     float visibility=mix(max(spill,.92*lit),.77,hand);
+    float stageDistance=distance(vec3(bent*frustum,-1.)*z,buskers);
+    visibility=max(visibility,.78*(1.-smoothstep(1.1,1.85,stageDistance))*(1.-smoothstep(2.6,3.45,z))*(1.-hand));
     c=pow(max(c,vec3(0.)),vec3(mix(1.10,.88,hand)))*visibility;
     c*=mix(vec3(.54,.74,1.12),vec3(.98,1.,.98),max(lit,hand));
     c+=beam*cone*vec3(.024,.031,.036)*(1.-hand);

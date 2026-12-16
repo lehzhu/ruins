@@ -1,6 +1,6 @@
 // Metres, local +Z faces the target. Cache a template per costume so waves
 // share buffers. Each moving limb is a single batch of vertex-coloured parts.
-import { cuff, wrapModel } from './models.js';
+import { cuff, enemyModels } from './models.js';
 import { surfaceDepth, wetSurface } from './relief.js';
 const T = THREE;
 const { sin, cos, PI } = Math;
@@ -121,13 +121,14 @@ function garnish(body, bowl, boss) {
     body.oval(pickle,x,y,z,.042,.157,.037,-.75+sin(a),a);
     body.oval(0xffdc9e,x*.95,y+.027,z*.95,.113,.023,.022,.25,a);
   }
-  if (boss) {
-    // Skewers piercing a ragged crown of pickled turnips.
-    for (let i=-2; i<=2; i++) {
-      const tip = [.168*i, 2.14-.065*Math.abs(i), -.04];
-      body.link(0xd9a767, [.076*i,1.6,-.09], tip, .021,.004);
-      body.box(0xfb396a, .13*i,1.91-.048*Math.abs(i),-.055, .084,.16,.08, -.4*i, .5*i);
-    }
+  if (boss) crown(body);
+}
+
+function crown(body) {
+  for (let i=-2; i<=2; i++) {
+    const tip = [.168*i, 2.14-.065*Math.abs(i), -.04];
+    body.link(0xd9a767, [.076*i,1.6,-.09], tip, .021,.004);
+    body.box(0xfb396a, .13*i,1.91-.048*Math.abs(i),-.055, .084,.16,.08, -.4*i, .5*i);
   }
 }
 
@@ -211,7 +212,7 @@ function appendages(root, torso, human, color) {
 }
 
 let bread;
-if (!wrapModel) {
+if (!enemyModels.wrap) {
   const loader = new T.TextureLoader();
   const albedo = loader.load(new URL('../../assets/story/pita_toasted_diffuse_1024.webp',import.meta.url).href);
   const normal = loader.load(new URL('../../assets/story/pita_toasted_normal_1024.png',import.meta.url).href);
@@ -290,13 +291,18 @@ function scavenger(torso, color) {
   torso.add(b.mesh(cloth));
 }
 
-function actorTemplate(human, color, bowl, boss) {
-  if (!human && !bowl && wrapModel) {
-    // The baked wrap already has the torso, shoulder and hip pivots.
-    const template = wrapModel.clone();
+function actorTemplate(human, color, kind, boss) {
+  const model=enemyModels[kind] || (!human && kind!=='bowl' && enemyModels.wrap);
+  if (model) {
+    const template = model.clone();
     const eyes = template.getObjectByName('Ember');
     eyes.material = eyes.material.clone();
-    if (boss) eyes.material.emissive.setHex(0xff2459);
+    if (boss && kind!=='toronto') {
+      eyes.material.emissive.setHex(0xff2459);
+      const spikes=batch(1);
+      crown(spikes);
+      template.getObjectByName('torso').add(spikes.mesh(wet));
+    }
     eyes.material.emissiveIntensity = boss ? 3 : 1.6;
     return template;
   }
@@ -304,32 +310,35 @@ function actorTemplate(human, color, bowl, boss) {
   torso.name = 'torso';
   template.add(torso);
   if (human) scavenger(torso,color);
-  else food(torso,bowl,boss);
+  else food(torso,kind==='bowl',boss);
   appendages(template,torso,human,color);
   return template;
 }
 
-function actor(key, human, color, bowl, boss) {
-  if (!templates.has(key)) templates.set(key,actorTemplate(human,color,bowl,boss));
+function actor(key, human, color, kind, boss) {
+  if (!templates.has(key)) templates.set(key,actorTemplate(human,color,kind,boss));
   const root = templates.get(key).clone();
   const torso = root.getObjectByName('torso');
   const arms = sides.map(s=>root.getObjectByName('arm'+s));
   const legs = sides.map(s=>root.getObjectByName('leg'+s));
   const offset = Math.random()*2*PI;
-  const frequency = boss ? 5.7 : human ? 8.4 : 9.6;
+  const upright = human || kind==='toronto';
+  const hip = legs[0].position.y;
+  const frequency = boss ? 5.7 : human ? 8.4 : kind==='falafel' ? 12 : kind==='stack' ? 7 : 9.6;
   root.userData.animate = (time,speed=0,hurt=0,attacking=0) => {
     const t = frequency*time + offset;
     const step = sin(t)*speed;
     const breath = sin(time*3+offset);
-    torso.rotation.x = (human ? .024 : .115 + breath*.026 + .18*attacking) - .22*hurt;
+    torso.rotation.x = (upright ? .024 : .115 + breath*.026 + .18*attacking) - .22*hurt;
     torso.rotation.z = step*(human ? -.028 : -.05) + (human ? 0 : .016*sin(t*.31));
     torso.rotation.y = step*.083;
     torso.position.y = -.053*Math.abs(step) + .009*breath;
     for(let i=0;i<2;i++) {
       const s = sides[i];
-      legs[i].rotation.x = s*step*(human ? .39 : .54);
-      legs[i].position.y = (human ? .85 : .52) + .07*Math.max(0,s*cos(t))*speed-.041*step*step;
-      arms[i].rotation.x = human ? -.04*attacking : -.28 - .26*s*step - .56*attacking - .16*sin(t*.51+s);
+      legs[i].rotation.x = s*step*(upright ? .39 : .54);
+      legs[i].position.y = hip + .07*Math.max(0,s*cos(t))*speed-.041*step*step;
+      arms[i].rotation.x = human ? -.04*attacking : kind==='toronto' ? -.25*s*step-1.3*attacking :
+        -.28 - .26*s*step - .56*attacking - .16*sin(t*.51+s);
       arms[i].rotation.z = human ? 0 : s*(.13+.12*breath+.29*hurt);
     }
   };
@@ -337,7 +346,7 @@ function actor(key, human, color, bowl, boss) {
 }
 
 export function enemy(kind,boss=false) {
-  return actor(kind+boss,false,null,kind==='bowl',boss);
+  return actor(kind+boss,kind==='toronto',0x14141c,kind,boss);
 }
 
 export function survivor(color) {
