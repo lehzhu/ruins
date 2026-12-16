@@ -1,4 +1,5 @@
 import {slots,owns} from './equipment.js';
+import {flarePower} from './abilities.js';
 import {createGame,nearbyStation} from './sim.js';
 import {maps} from './map.js';
 import {createRenderer} from './render.js';
@@ -215,6 +216,8 @@ function frame(now) {
     }
     if (!me.hp && screen==='shop') show('');
     feedback(me,dt);
+    // Flares hiss for everyone nearby, loudest in your own hand.
+    sound.flare(Math.max(0,...state.players.map(p=>flarePower(p)/(1+(p===viewer?0:.3*Math.hypot(p.x-viewer.x,p.z-viewer.z))))));
     const zoomLevel=renderer.draw(state,dt,viewer,me.hp?{yaw,pitch,zoom:aiming()}:viewer,fx);
     $('cross').hidden=zoomLevel>.7 || !!fx.swing || !!fx.slash;
     hud(state,me,viewer,fx,me.hp ? yaw : viewer.yaw);

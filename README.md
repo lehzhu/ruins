@@ -66,6 +66,7 @@ Each gear unlock adds 150 points to remaining gear prices. Purchased guns come l
 | Sword | 250+ | Sweeping attack without ammo |
 | Flamethrower | 1,800+ | Hold fire to light nearby surfaces and damage groups. Starts with 60 fuel. |
 | Grenade | 300 | Start with two, carry three. The [burst](docs/screenshots/burst.jpg) clears exposed regulars within five metres after 1.2 seconds. It deals 10 damage to bosses and spares players. |
+| Flare | 400 | A blazing red-orange road flare lights the station far past the flashlight. Teammates see its light too. |
 | Resistance | 500 | Halves bite damage |
 | Invisibility | 500 | Enemies ignore you. [Teammates see a translucent outline](docs/screenshots/invisibility.jpg). |
 | Frenzy | 4,000 | [Dim vision and a red pulse](docs/screenshots/frenzy.jpg), immunity and manual grabs. Eat a nearby regular or deal 6 damage to a boss. |
@@ -78,7 +79,11 @@ Living enemies block movement. Fallen bodies leave the scene after you look away
 
 The minimap faces north and fills in as you explore. The long tip of the ivory arrow points where you’re looking. When anyone on the team takes bite damage, a red dot marks where the zombie was when it bit. Everyone sees the dot for three seconds before it fades. Nearby dots sit just outside the arrow to keep your heading visible.
 
-The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 25 and 30 for 300, 700 and 1,400 points. After five seconds without damage, armour restores 10 per second and health restores 5 per second up to 25 HP. A power bank instantly restores armour and charges the flashlight gradually. The base beam consumes exactly the passive 1 charge/s on every wave. Press F to switch it off and recharge. Each flashlight tier draws an extra 0.2/s. Each battery regen tier adds 0.2/s even with the beam off. Matching tiers sustain the beam indefinitely. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
+The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 25 and 30 for 300, 700 and 1,400 points. After five seconds without damage, armour restores 10 per second and health restores 5 per second up to 25 HP. A power bank instantly restores armour and charges the flashlight gradually. The base beam consumes exactly the passive 1 charge/s on every wave. Press F to switch it off and recharge. Each flashlight tier draws an extra 0.2/s. Each battery regen tier adds 0.2/s even with the beam off. Matching tiers sustain the beam indefinitely. There are 15 seconds between waves.
+
+A downed player respawns on a personal countdown: 60 seconds after the first death, 120 after the second and 240 after every later one. The count lasts the whole run. The downed player sees a large timer while watching a teammate, and teammates see the seconds left in the team list and beside a cross on the minimap. Players return at the map's home spawn with full health and a loaded sidearm, or beside a teammate if enemies are within six metres of home. Purchases are kept. The run ends only when every player is down at the same moment. In solo you are the whole team, so death ends the run.
+
+Enemies more than 10 metres from their target close in fast, up to 2.75× speed for regulars and 1.6× for bosses, and ease back to normal speed between 12 and 10 metres.
 
 ## Development
 

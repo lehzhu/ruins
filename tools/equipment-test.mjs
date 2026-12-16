@@ -326,3 +326,21 @@ test('Flame lights a clear corridor, hits each exposed target once and stops at 
   send({fire:true});
   assert.equal(p.flameTime,0);
 });
+test('Flare is a 400 point dose that burns for 20 seconds and never stacks',async()=>{
+  const {flarePower}=await import('../js/story/abilities.js');
+  const {state,p,send,shop}=run([0,1]);
+  shop();
+  send({buy:'flare'});
+  assert.deepEqual([p.points,p.dose,flarePower(p)],[19600,'flare',0]);
+  state.enemies.length=state.remaining=0;
+  send({use:true});
+  assert.deepEqual([p.effect,p.dose,p.effectTime],['flare',null,20]);
+  send({},1);
+  assert.equal(flarePower(p),1);
+  // Teammates read the same synced fields, and a downed carrier goes dark.
+  assert.equal(flarePower({...p,hp:0}),0);
+  send({},18.9);
+  assert.ok(flarePower(p)>0 && flarePower(p)<.2);
+  send({},.2);
+  assert.deepEqual([p.effect,flarePower(p)],[null,0]);
+});

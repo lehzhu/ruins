@@ -25,7 +25,8 @@ export function createLens(renderer) {
     picture:{value:buffer.texture}, depths:{value:buffer.depthTexture},
     resolution:{value:new T.Vector2()}, toPrevious:{value:new T.Matrix4()},
     clipPlanes:{value:new T.Vector2()}, shutter:{value:0}, clock:{value:0},
-    buskers:{value:new T.Vector3()}, beam:{value:0}, aim:{value:0}
+    buskers:{value:new T.Vector3()}, beam:{value:0}, aim:{value:0},
+    flares:{value:Array.from({length:4},()=>new T.Vector4())}, flareCount:{value:0}
   };
   const material=new T.ShaderMaterial({
     depthWrite:false,depthTest:false,toneMapped:false,uniforms,
@@ -39,7 +40,7 @@ export function createLens(renderer) {
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
   let ready=false;
-  return function expose(scene,camera,dt,light,aim,reset,state,fury,flames){
+  return function expose(scene,camera,dt,light,aim,reset,state,fury,flames,flares){
     uniforms.fury.value=fury;
     renderer.getDrawingBufferSize(uniforms.resolution.value);
     const {x,y}=uniforms.resolution.value;
@@ -57,6 +58,13 @@ export function createLens(renderer) {
       uniforms.heatStart.value[i].copy(start).applyMatrix4(camera.matrixWorldInverse);
       const to=uniforms.heatEnd.value[i];
       to.set(end.x,end.y,end.z,1).applyMatrix4(camera.matrixWorldInverse);
+      to.w=power;
+    }
+    uniforms.flareCount.value=flares?.count||0;
+    for(let i=0;i<uniforms.flareCount.value;i++){
+      const {position,power}=flares.flares[i];
+      const to=uniforms.flares.value[i];
+      to.set(position.x,position.y,position.z,1).applyMatrix4(camera.matrixWorldInverse);
       to.w=power;
     }
     uniforms.frustum.value.set(scale*camera.aspect,scale);
@@ -104,6 +112,8 @@ const fragment=`
   uniform mat4 toPrevious;
   uniform float clock, shutter, beam, aim;
   uniform vec3 buskers;
+  uniform int flareCount;
+  uniform vec4 flares[4];
 
   float noise(vec2 p){
     vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -155,8 +165,29 @@ const fragment=`
     float visibility=mix(max(spill,.92*lit),.77,hand);
     float stageDistance=distance(vec3(bent*frustum,-1.)*z,buskers);
     visibility=max(visibility,.78*(1.-smoothstep(1.1,1.85,stageDistance))*(1.-smoothstep(2.6,3.45,z))*(1.-hand));
+    // A road flare opens the exposure around itself in every direction,
+    // far past the beam, and blooms wherever it is not behind a surface.
+    float flareLit=0.;
+    vec3 bloom=vec3(0.);
+    if(flareCount>0){
+      vec3 sight=vec3(bent*frustum,-1.);
+      vec3 heading=normalize(sight);
+      for(int i=0;i<4;i++){
+        if(i>=flareCount)break;
+        vec3 f=flares[i].xyz;
+        float power=flares[i].w;
+        flareLit=max(flareLit,power*(1.-smoothstep(5.,23.,distance(sight*z,f))));
+        if(f.z<-.03 && z>-f.z-.12){
+          float off=length(cross(heading,f));
+          float core=.035+.011*length(f);
+          bloom+=power*(vec3(1.,.78,.6)*core*core/(off*off+core*core)+vec3(1.,.17,.04)*.42*exp(-off/(core*6.)));
+        }
+      }
+      visibility=max(visibility,.93*flareLit);
+    }
     c=pow(max(c,vec3(0.)),vec3(mix(1.10,.88,hand)))*visibility;
-    c*=mix(vec3(.54,.74,1.12),vec3(.98,1.,.98),max(lit,hand));
+    c*=mix(vec3(.54,.74,1.12),vec3(.98,1.,.98),max(max(lit,hand),flareLit));
+    c+=bloom+flareLit*flareLit*vec3(.03,.006,.002)*(1.-hand);
     c+=beam*cone*vec3(.024,.031,.036)*(1.-hand);
     // Shade a continuous warm volume along each stream. Reconstruct the
     // nearest visible surface only, so a wall stops the spill at its face.

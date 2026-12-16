@@ -23,7 +23,8 @@ const details={
   flame:['5 · Flamethrower','Hold fire · lights the room · 60 fuel'],
   sword:['4 · Sword','Sweeping arc · unlimited'],
   resistance:['Resistance','Half damage from bites'],invisible:['Invisibility','Enemies lose sight of you'],
-  frenzy:['Frenzy','Immune · eat with V or click']
+  frenzy:['Frenzy','Immune · eat with V or click'],
+  flare:['Flare','Blazing red light far past the beam · team sees it']
 };
 export function shop(p) {
   label('wallet',p.points+' PTS');

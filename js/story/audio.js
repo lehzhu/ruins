@@ -64,5 +64,22 @@ export function createAudio() {
     if (key==='pickup') sound('button_click',null,.6);
     if (key==='transfer') sound('door_chime',null,.65);
   }
-  return {unlock,sound,effect,room};
+  // One looping hiss for all road flares in earshot. `level` is 0 to 1.
+  let hiss;
+  function flare(level) {
+    if (!ctx || (!hiss && !level)) return;
+    if (!hiss) {
+      const noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate), data=noise.getChannelData(0);
+      for (let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+      const source=ctx.createBufferSource(), band=ctx.createBiquadFilter();
+      hiss=ctx.createGain();
+      hiss.gain.value=0;
+      source.buffer=noise; source.loop=true;
+      band.type='highpass'; band.frequency.value=2600;
+      source.connect(band).connect(hiss).connect(master);
+      source.start();
+    }
+    hiss.gain.setTargetAtTime(.11*level,ctx.currentTime,.06);
+  }
+  return {unlock,sound,effect,room,flare};
 }

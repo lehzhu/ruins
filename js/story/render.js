@@ -6,6 +6,8 @@ import { enemy, survivor, poseEnemy, fallenEnemies } from './actors.js';
 import { createViewmodel } from './viewmodel.js';
 import { activeFlame, createFlames } from './flame-fx.js';
 import { createLens } from './lens.js';
+import { createFlares } from './flare-fx.js';
+import { flarePower } from './abilities.js';
 import { props as weaponProps } from './weapon-data.js';
 
 const T = THREE;
@@ -75,6 +77,8 @@ export function createRenderer(canvas,onSound) {
   const view = createViewmodel(camera,name=>onSound(name));
   const expose = createLens(renderer);
   const flames=createFlames(scene,view.root);
+  const flares=createFlares(scene);
+  const size=new T.Vector2();
   const {bank,kiosk,charge} = props();
   // Thrown grenades use the same GLB as the one in the off hand, enlarged to read at range.
   let grenade=charge;
@@ -127,6 +131,7 @@ export function createRenderer(canvas,onSound) {
     time+=dt;
     view.root.visible=false;
     flames([],null,camera,time);
+    flares([],null,camera,time,1);
     const h=maps[0].home;
     camera.position.set(h.x,2.22,h.z);
     camera.rotation.set(-.07,h.yaw+.015*Math.sin(time*.25),0,'YXZ');
@@ -272,7 +277,8 @@ export function createRenderer(canvas,onSound) {
     const roll=cycle*intensity*(.026+.058*sprint)+bankAngle*(1-zoom);
     camera.fov=86+6*sprint*(1-zoom)-40*zoom;
     const light=beamPower(player);
-    camera.far=frenzy?95:state.bursts.length || state.players.some(activeFlame)?26:4.6*Math.max(1,light);
+    const burning=state.players.some(p=>flarePower(p)>0);
+    camera.far=frenzy?95:burning?30:state.bursts.length || state.players.some(activeFlame)?26:4.6*Math.max(1,light);
     camera.fov-=frenzy?7*Math.cos(state.time*10):0;
     camera.updateProjectionMatrix();
     camera.position.set(player.x+side*Math.cos(aim.yaw),player.y+1.62+lift,player.z-side*Math.sin(aim.yaw));
@@ -292,8 +298,9 @@ export function createRenderer(canvas,onSound) {
       rim.distance=7.5;
       rim.intensity=4.4*source.power;
     }
+    const lit=flares(state.players,player,camera,time,renderer.getDrawingBufferSize(size).y);
     world.update(dt,time,[...state.players,...state.enemies]);
-    expose(scene,camera,dt,light,zoom,reset,state,pulse,streams);
+    expose(scene,camera,dt,light,zoom,reset,state,pulse,streams,lit);
     return zoom;
   }
   return {draw,title,camera};
