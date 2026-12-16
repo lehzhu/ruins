@@ -6,12 +6,13 @@ import {createRenderer} from './render.js';
 import {createAudio} from './audio.js';
 import {$,hud,shop} from './hud.js';
 import {lobby} from './lobby.js';
+import {playOpening} from './opening.js';
 
 const canvas=$('view'), sound=createAudio();
 const renderer=createRenderer(canvas,sound.sound);
 const picker=document.querySelector('.picker');
 const demo=new URLSearchParams(location.search).has('demo');
-let id, solo, state, previous, finished=false, screen='start';
+let id, solo, state, previous, opening, finished=false, screen='start';
 let yaw=maps[0].home.yaw, pitch=0, zoom=false, fire=false, impulses={}, mapIndex=0;
 const keys=new Set();
 const aiming=()=>{
@@ -66,7 +67,10 @@ function begin(chosen,snapshot) {
       solo=createGame([id],Math.random,demo?1:null);
       $('hud').classList.toggle('demo',demo);
     }
-    show('');
+    if (solo && !demo) {
+      show('opening');
+      opening=playOpening(()=>show(''));
+    } else show('');
   }
   state=snapshot || solo.state;
 }
@@ -82,6 +86,12 @@ const send=lobby(show,()=>sound.unlock(renderer.camera),lock,begin,()=>{
   return finished;
 });
 $('controls').onclick=()=>show('help');
+$('opening').onclick=canvas.onclick=()=>{
+  // While the pointer is locked, even clicks over the skip button go to the canvas.
+  if (screen!=='opening') return;
+  opening.skip();
+  if (!document.pointerLockElement) lock();
+};
 $('resume').onclick=$('close').onclick=resume;
 document.querySelectorAll('.quit').forEach(b=>b.onclick=()=>location.reload());
 
@@ -148,6 +158,13 @@ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
 });
 addEventListener('keydown',e=>{
   if (e.repeat) return;
+  if (screen==='opening') {
+    if (['Space','Enter','Escape'].includes(e.code)) {
+      e.preventDefault();
+      opening.skip();
+    }
+    return;
+  }
   if (e.code==='Escape') {
     // Never reacquire the pointer while the browser's unlock key is down.
     e.preventDefault();
@@ -243,6 +260,8 @@ let last=performance.now();
 function frame(now) {
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));
   last=now;
+  // Draw round one on the same frame the recording gives up the screen.
+  if (screen==='opening') opening.update(dt);
   if (!state) {
     renderer.title(dt);
   } else if (!finished && !(solo && screen)) {

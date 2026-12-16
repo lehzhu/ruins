@@ -26,6 +26,7 @@ try{
  const press=k=>p.keyboard.press(k);
  await tick();
  await p.click('#solo');
+ await press('Space');
  await p.evaluate(()=>{const {p,state,maps}=test(),s=maps[0].stations[0];Object.assign(p,{...s,x:s.x+1,points:18000});state.enemies[0].speed=0});
  await tick();
  await press('x');
