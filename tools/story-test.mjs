@@ -1,7 +1,7 @@
 // Run with node --test tools/story-test.mjs. No DOM, GL or networking.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, prices, reloadSeconds } from '../js/story/sim.js';
+import { createGame, prices, reloadSeconds, respawnDelay, chaseBoost } from '../js/story/sim.js';
 import { maps } from '../js/story/map.js';
 import { clear, move, navigatorFor } from '../js/story/nav.js';
 
@@ -128,7 +128,7 @@ test('Station enforces range, funds, upgrade cap, ammo and healing', () => {
   assert.deepEqual([p.swings, p.kills], [1, 1]);
 });
 
-test('Four unique slots, scaling, revival, disconnection and wipe', () => {
+test('Four unique slots, scaling, disconnection and wipe', () => {
   for (const colors of [[], [0, 0], [0, 1, 2, 3, 4]]) assert.throws(() => createGame(colors));
   const { state, step, remove } = createGame([0, 1, 2, 3], () => .5);
   assert.equal(state.remaining, 15);
@@ -140,7 +140,9 @@ test('Four unique slots, scaling, revival, disconnection and wipe', () => {
   assert.equal(state.phase, 'break');
   assert.equal(p.hp, 0);
   step(15);
-  assert.deepEqual([p.hp, p.level, p.ammo, p.reserve], [100, 2, 15, 90]);
+  // A new round no longer revives anyone. Only the personal countdown does.
+  assert.equal(p.hp, 0);
+  near(p.respawn, 45 - dt);
   assert.equal(state.remaining, 36);
   assert.equal(state.enemies[0].maxHp, 87.5);
   remove(2);
@@ -333,4 +335,157 @@ test('Impact snapshot preserves hit position, reaction and fatal pose after remo
   assert.ok(!state.enemies.includes(e));
   step(5.6);
   assert.equal(state.impacts.length,0);
+});
+
+// Keeps one survivor alive without ending the round, so only the clock moves.
+const immortal = p => Object.assign(p, { effect: 'frenzy', effectTime: 1e7 });
+
+test('Respawn waits 60, 120, 240 and 240 seconds, counted per player', () => {
+  assert.deepEqual([1, 2, 3, 4, 9].map(respawnDelay), [60, 120, 240, 240, 240]);
+  const { state, step } = createGame([0, 1], () => .5);
+  const [p, mate] = state.players;
+  immortal(mate);
+  for (const [death, wait] of [60, 120, 240, 240].entries()) {
+    Object.assign(p, { hp: 0, ammo: 0, reserve: 0, level: 2 });
+    step(dt);
+    assert.deepEqual([p.deaths, mate.deaths, mate.respawn], [death + 1, 0, 0]);
+    near(p.respawn, wait - dt);
+    step(wait - .5);
+    assert.equal(p.hp, 0);
+    near(p.respawn, .5 - dt);
+    assert.equal(state.phase, 'fight');
+    step(.5);
+    assert.deepEqual([p.hp, p.respawn, p.weapon, p.level, p.ammo, p.reserve, p.armour], [100, 0, 'sidearm', 2, 15, 90, 15]);
+  }
+  // The teammate's own count starts from the first step.
+  mate.hp = 0;
+  step(dt);
+  near(mate.respawn, 60 - dt);
+  assert.equal(state.phase, 'fight');
+});
+
+test('Respawn uses home, or a teammate with more room when home is overrun', () => {
+  const { state, step } = createGame([0, 1], () => .5);
+  const [p, mate] = state.players, home = maps[0].home;
+  immortal(mate);
+  state.enemies.length = 0;
+  const floor = navigatorFor(maps[0]).floor;
+  const put = (o, x, z) => Object.assign(o, { x, z, y: floor(x, z) });
+  put(mate, home.x - 12, home.z);
+  put(p, home.x - 12, home.z + 1);
+  p.hp = 0;
+  step(60);
+  assert.equal(p.hp, 100);
+  // The slow first spawn of the round has not reached home yet.
+  assert.ok(Math.hypot(p.x - home.x, p.z - home.z) < 1.5);
+  p.hp = 0;
+  step(dt);
+  near(p.respawn, 120 - dt);
+  p.respawn = 2 * dt;
+  state.enemies.length = 0;
+  state.enemies.push({ id: 900, kind: 'wrap', boss: false, scale: 1, hp: 3, maxHp: 3, speed: 0, down: 0,
+    attack: 0, bite: 0, windup: 0, rush: 0, special: 0, yaw: 0, ...home, x: home.x + 1 });
+  put(mate, home.x - 12, home.z);
+  step(2 * dt);
+  assert.equal(p.hp, 100);
+  near(Math.hypot(p.x - mate.x, p.z - mate.z), 0);
+});
+
+test('A run survives staggered deaths and ends only when everyone is down together', () => {
+  const { state, step } = createGame([0, 1], () => .5);
+  const [p, mate] = state.players;
+  state.enemies[0].speed = 0;
+  p.hp = 0;
+  step(3);
+  assert.equal(state.phase, 'fight');
+  near(p.respawn, 57);
+  mate.hp = 0;
+  step(dt);
+  assert.equal(state.phase, 'lost');
+  const solo = createGame([2], () => .5);
+  solo.state.players[0].hp = 0;
+  solo.step(dt);
+  assert.equal(solo.state.phase, 'lost');
+});
+
+test('Distant enemies catch up at 2.75x, bosses at 1.6x, easing to normal by ten metres', () => {
+  const regular = { boss: false }, boss = { boss: true };
+  assert.deepEqual([0, 5, 10].map(d => chaseBoost(regular, d)), [1, 1, 1]);
+  near(chaseBoost(regular, 11), 1.875);
+  assert.deepEqual([12, 40].map(d => chaseBoost(regular, d)), [2.75, 2.75]);
+  near(chaseBoost(boss, 11), 1.3);
+  assert.equal(chaseBoost(boss, 30), 1.6);
+  for (let d = 10; d < 12; d += .05) assert.ok(chaseBoost(regular, d + .05) > chaseBoost(regular, d));
+
+  // A straight, open stretch of the food court hall.
+  for (const [attrs, far] of [[{}, 2.75], [{ boss: true, scale: 1.35, special: 99 }, 1.6]]) {
+    const { state, step } = createGame([0], () => .5);
+    const p = state.players[0], e = state.enemies[0];
+    immortal(p);
+    Object.assign(e, attrs, { speed: 2 });
+    const run = gap => {
+      Object.assign(e, { x: p.x + gap, z: p.z, y: p.y });
+      const x = e.x;
+      step(dt);
+      return (x - e.x) / dt;
+    };
+    assert.ok(clear(navigatorFor(maps[0]).floor, p, { ...p, x: p.x + 14 }, true));
+    near(run(14), 2 * far);
+    near(run(11), 2 * (1 + (far - 1) / 2));
+    near(run(9), 2);
+    near(run(4), 2);
+  }
+});
+
+test('Catch-up speed never tunnels through walls, kiosks or survivors', () => {
+  for (const [index, map] of maps.entries()) {
+    const { state, step } = createGame([0, 1], () => .5);
+    const [p, mate] = state.players;
+    // Jump to the map under test through a normal transfer.
+    if (index) {
+      state.wave = [0, 3, 5, 8][index];
+      state.remaining = state.enemies.length = 0;
+      step(15 + dt);
+    }
+    assert.equal(state.map, index);
+    immortal(p);
+    immortal(mate);
+    const floor = navigatorFor(map).floor;
+    const template = state.enemies[0];
+    state.enemies.length = 0;
+    // Over 16 m/s once boosted: half a metre per tick.
+    map.spawns.forEach((s, i) => state.enemies.push({ ...template, ...s, id: 500 + i, hp: 99, speed: 6, boss: false, scale: 1 }));
+    state.remaining = state.enemies.length;
+    const before = state.enemies.map(e => ({ ...e }));
+    let fastest = 0;
+    for (let i = 0; i < 900; i++) {
+      step(dt);
+      state.enemies.forEach((e, k) => {
+        const from = before[k];
+        const y = floor(e.x, e.z);
+        assert.notEqual(y, null, map.name);
+        near(e.y, y);
+        for (const dx of [-.31, .31]) for (const dz of [-.31, .31]) {
+          const h = floor(e.x + dx, e.z + dz);
+          assert.ok(h != null && Math.abs(h - y) <= .6 + 1e-9, map.name + ' body in a wall');
+        }
+        const moved = Math.hypot(e.x - from.x, e.z - from.z);
+        fastest = Math.max(fastest, moved / dt);
+        // The whole hop stays on walkable ground, not just its end.
+        for (let t = .1, last = from.y; t <= 1; t += .1) {
+          const h = floor(from.x + (e.x - from.x) * t, from.z + (e.z - from.z) * t);
+          assert.ok(h != null && Math.abs(h - last) <= .6, map.name + ' skipped an obstacle');
+          last = h;
+        }
+        for (const q of state.players) {
+          if (Math.abs(q.y - e.y) <= 1.8) assert.ok(Math.hypot(q.x - e.x, q.z - e.z) > .7, 'ran through a survivor');
+        }
+        Object.assign(from, e);
+      });
+    }
+    assert.ok(fastest > 12, 'no enemy used the boost on ' + map.name);
+    // Everyone reachable arrives instead of wedging on a corner.
+    const close = state.enemies.filter(e => Math.min(...state.players.map(q => Math.hypot(q.x - e.x, q.z - e.z))) < 3);
+    assert.ok(close.length >= state.enemies.length * .8, map.name + ' ' + close.length + ' / ' + state.enemies.length);
+  }
 });

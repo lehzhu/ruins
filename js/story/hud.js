@@ -1,6 +1,6 @@
 import { maps } from './map.js';
 import {batteryRate,gear,doses,offer,armourMax,beamLevels,prices} from './equipment.js';
-import { nearbyStation } from './sim.js';
+import { nearbyStation, respawnDelay } from './sim.js';
 import { createMinimap } from './minimap.js';
 
 export const $=id=>document.getElementById(id);
@@ -78,8 +78,18 @@ export function hud(s,me,p,fx,heading) {
   const rate=batteryRate(p)+(p.charge>0 && (p.battery<100 || batteryRate(p)<0)?3:0);
   label('light',' / 100  '+(p.light?'ON':'OFF')+(p.flashLevel?' · L'+p.flashLevel:'')+(rate && (rate<0 || p.battery<100)?' · '+(rate>0?'+':'')+rate.toFixed(1)+'/s':''));
   $('battery').classList.toggle('low',p.battery<20);
-  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(Math.ceil(q.hp)||'DOWN')).join(' · '));
-  label('spectate',me.hp?'':'Down  /  Watching '+names[p.id]+'  /  Return next round');
+  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+
+    (Math.ceil(q.hp)||'DOWN · respawns in '+Math.ceil(q.respawn)+'s')).join(' · '));
+  // The countdown is the simulation's own, so every screen agrees on it.
+  const down=!me.hp && s.phase!=='lost';
+  $('respawn').hidden=!down;
+  if (down) {
+    const left=Math.ceil(me.respawn);
+    label('respawnTime',Math.floor(left/60)+':'+pad(left%60));
+    const next=respawnDelay(me.deaths+1);
+    label('respawnNote','Death '+me.deaths+'  ·  Next death waits '+(next/60)+' min'+(me.deaths>=3?' (max)':''));
+  }
+  label('spectate',me.hp?'':'Watching '+names[p.id]);
   const boss=s.enemies.find(e=>e.boss);
   $('boss').hidden=!boss;
   if (boss) {

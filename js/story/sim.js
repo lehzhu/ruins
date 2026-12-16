@@ -9,6 +9,14 @@ export {prices} from './equipment.js';
 export const reloadSeconds=gear.sidearm.reload;
 export const magSize=gear.sidearm.mag;
 export const biteHold = 3, biteFade = .6;
+// Seconds a downed player waits: 60, 120, then 240 for every later death.
+export const respawnDelay = deaths => Math.min(240, 60 * 2 ** (Math.max(1, deaths) - 1));
+// Enemies farther than `from` metres from their prey close the gap quickly.
+export const rubberband = {from:10, full:12, regular:2.75, boss:1.6};
+export function chaseBoost(enemy, dist) {
+  const t = Math.max(0, Math.min(1, (dist - rubberband.from) / (rubberband.full - rubberband.from)));
+  return 1 + ((enemy.boss ? rubberband.boss : rubberband.regular) - 1) * t * t * (3 - 2 * t);
+}
 export const mapForWave = wave => wave <= 3 ? 0 : wave <= 5 ? 1 : wave <= 8 ? 2 : 3;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const dec = (n, dt) => n - dt < 1e-8 ? 0 : n - dt;
@@ -75,7 +83,8 @@ function player(id) {
     flameTime:0, flameReach:0, grenades:2, tossDelay:0, tosses:0, slashes:0,
     dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
     armourLevel:0, armour:15, recoveryDelay:0, regenLevel:0, flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
-    kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
+    kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: '',
+    deaths: 0, respawn: 0
   };
 }
 
@@ -310,11 +319,13 @@ function updatePlayer(p, input, state, dt, random, first, floor) {
   }
 }
 
-function approach(enemy, toward, floor, dt, enemies, players) {
+// `chase` is the distance to the prey itself, which may be far beyond the
+// next waypoint. It alone decides the catch-up speed.
+function approach(enemy, toward, floor, dt, enemies, players, chase = 0) {
   const dx = toward.x - enemy.x, dz = toward.z - enemy.z, len = Math.hypot(dx, dz);
   if (len < .001) return;
   enemy.yaw = Math.atan2(dx, dz);
-  const step = Math.min(len, enemy.speed * (enemy.hype>0 ? 1.45 : 1) * dt);
+  const step = Math.min(len, enemy.speed * (enemy.hype>0 ? 1.45 : 1) * chaseBoost(enemy, chase) * dt);
   let vx = dx * step / len, vz = dz * step / len;
   for (const other of enemies) {
     if (enemy === other || other.down) continue;
@@ -324,7 +335,10 @@ function approach(enemy, toward, floor, dt, enemies, players) {
       vz += dt * z * 1.8;
     }
   }
-  moveAmong(floor, enemy, players, vx, vz);
+  // Collision only tests the destination. Keep every hop shorter than a
+  // survivor's sprint step so a catch-up burst cannot skip a wall or a body.
+  const hops = Math.max(1, Math.ceil(Math.hypot(vx, vz) / .25));
+  for (let i = 0; i < hops; i++) moveAmong(floor, enemy, players, vx / hops, vz / hops);
 }
 
 const biteDelay={falafel:.2,wrap:.35,bowl:.46,stack:.58};
@@ -384,7 +398,7 @@ function tickEnemy(e, state, nav, dt, visible) {
       }
     }
   }
-  if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies, state.players);
+  if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies, state.players, dist);
   if (inReach && !e.bite) {
     e.prey=target.id;
     e.anticipation=(e.anticipation||0)+dt/(e.boss?.66:biteDelay[e.kind]??.35);
@@ -437,15 +451,32 @@ export function createGame(colors, random = Math.random) {
     spawnTimer = Math.max(.35, 1.6 - wave * .08) / scaling;
   }
 
+  // Return at the map's home spawn. If enemies are camping it, stand with
+  // the living teammate who has the most room instead.
+  function revive(p) {
+    const room = at => Math.min(Infinity, ...state.enemies.map(e => distance(e, at)));
+    const map = maps[state.map];
+    let spot = null, best = room(map.home);
+    if (best < 6) for (const mate of state.players) {
+      if (mate.hp && room(mate) > best) { best = room(mate); spot = mate }
+    }
+    if (spot) Object.assign(p, {x:spot.x, y:spot.y, z:spot.z, yaw:spot.yaw, pitch:0});
+    else place(p, map, state.players.indexOf(p) - (state.players.length - 1) / 2);
+    equip(p,'sidearm');
+    Object.assign(p,{hp:100,armour:armourMax(p),recoveryDelay:0,ammo:magSize,reserve:gear.sidearm.reserve,
+      reload:0,cooldown:0,respawn:0});
+  }
+
+  // Each death starts a fixed countdown. It runs through breaks and transfers.
+  function down(p, dt) {
+    if (p.hp) return;
+    if (!p.respawn) p.respawn = respawnDelay(++p.deaths);
+    if (dt && !(p.respawn = dec(p.respawn, dt))) revive(p);
+  }
+
   function startRound() {
     state.wave++;
     state.phase = 'fight';
-    state.players.forEach((p, i) => {
-      if (p.hp) return;
-      place(p, maps[state.map], i - (state.players.length - 1) / 2);
-      equip(p,'sidearm');
-      Object.assign(p,{hp:100,armour:armourMax(p),recoveryDelay:0,ammo:magSize,reserve:gear.sidearm.reserve,reload:0,cooldown:0});
-    });
     scaling = 1 + (state.players.length - 1) * .5;
     const boss = !!bosses[state.wave];
     state.remaining = (6 + (state.wave - 1) * 2) * scaling + Number(boss);
@@ -457,7 +488,10 @@ export function createGame(colors, random = Math.random) {
     state.time += dt;
     while (state.impacts.length && state.time-state.impacts[0].time>5.5) state.impacts.shift();
     while (state.bites.length && state.time - state.bites[0].time >= biteHold + biteFade) state.bites.shift();
-    for (const p of state.players) updatePlayer(p, inputs[p.id] || {}, state, dt, random, first, nav.floor);
+    for (const p of state.players) {
+      down(p, dt);
+      updatePlayer(p, inputs[p.id] || {}, state, dt, random, first, nav.floor);
+    }
     ordnance(state,dt,nav.floor,random,damage);
     if (state.phase === 'break') {
       state.breakTime = dec(state.breakTime, dt);
@@ -479,7 +513,9 @@ export function createGame(colors, random = Math.random) {
     const visible=state.players.filter(p=>p.hp && p.effect!=='invisible');
     nav.update(visible,state.time);
     for (const e of state.enemies) tickEnemy(e,state,nav,dt,visible);
+    // A wipe needs everyone down at the same moment. Otherwise start the clock now.
     if (!state.players.some(p => p.hp)) state.phase = 'lost';
+    else for (const p of state.players) down(p, 0);
   }
 
   function step(dt, inputs = {}) {

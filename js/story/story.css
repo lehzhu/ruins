@@ -129,3 +129,7 @@ strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spac
 #hud #right{top:calc(var(--edge) + 7.9em)}
 @media(max-width:790px){#map{width:6.5em}#hud #right{top:calc(var(--edge) + 6.2em)}}
 #hit.critical{color:#ffcd63;text-shadow:0 0 9px #ed633d;font-size:36px}
+#respawn{left:50%;top:24%;transform:translateX(-50%);text-align:center;letter-spacing:.14em;white-space:nowrap;color:#ffd9c9}
+#respawn small,#respawn span{display:block;font-size:.9em}
+#respawn strong{display:block;font-size:clamp(64px,13vw,190px);line-height:1;letter-spacing:.04em;color:var(--red);font-variant-numeric:tabular-nums}
+#respawn span{color:#c1cecc;font-size:.8em}

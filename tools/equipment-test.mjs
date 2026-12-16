@@ -30,7 +30,7 @@ function run(colors=[0]) {
   const shop=()=>Object.assign(p,maps[0].stations[0],{x:-12});
   return {state,p,enemy,send,shop};
 }
-test('Station keeps ammo and damage levels per slot, rejects unowned gear, retains purchases on revival',()=>{
+test('Station keeps ammo and damage levels per slot, rejects unowned gear, retains purchases through a respawn',()=>{
   const {state,p,send,shop}=run([0,1]);
   send({equip:'smg',buy:'smg'});
   assert.equal(p.weapon,'sidearm');
@@ -50,10 +50,15 @@ test('Station keeps ammo and damage levels per slot, rejects unowned gear, retai
   assert.equal(p.points,20000-300-200-550-75-550);
   assert.equal(p.pack.smg.ammo,32);
   p.hp=0;
+  // The teammate must outlive the 60 second countdown.
+  Object.assign(state.players[1],{effect:'frenzy',effectTime:1e6});
   state.wave=3;
   state.remaining=state.enemies.length=0;
   send({},15.1);
   assert.equal(state.map,1);
+  assert.equal(p.hp,0);
+  send({},45);
+  assert.equal(p.hp,100);
   assert.equal(p.weapon,'sidearm');
   send({equip:'smg'});
   assert.equal(p.level,1);
