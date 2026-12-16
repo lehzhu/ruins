@@ -5,6 +5,7 @@ import { surfaceDepth, wetSurface } from './relief.js';
 const T = THREE;
 const { sin, cos, PI } = Math;
 const templates = new Map();
+const criticalEyes = new WeakMap();
 // A shared, tileable multiscale height field breaks up highlights on wet
 // ingredients, foil creases and woven clothing at a fraction of the mesh cost.
 function grainTexture() {
@@ -321,6 +322,20 @@ function actor(key, human, color, kind, boss) {
   const torso = root.getObjectByName('torso');
   const arms = sides.map(s=>root.getObjectByName('arm'+s));
   const legs = sides.map(s=>root.getObjectByName('leg'+s));
+  if (!human || boss) {
+    const eyes=root.getObjectByName('Ember');
+    if (eyes) {
+      // Share the two materials across every clone of this costume.
+      const normal=eyes.material;
+      if (!criticalEyes.has(normal)) {
+        const lit=normal.clone();
+        lit.emissive.setHex(0xffc54b);
+        lit.emissiveIntensity=5;
+        criticalEyes.set(normal,lit);
+      }
+      root.userData.signalHead=active=>{eyes.material=active?criticalEyes.get(normal):normal};
+    }
+  }
   const offset = Math.random()*2*PI;
   const upright = human || kind==='toronto';
   const hip = legs[0].position.y;
@@ -351,4 +366,42 @@ export function enemy(kind,boss=false) {
 
 export function survivor(color) {
   return actor('player'+color,true,color,false,false);
+}
+
+// Client-only joint responses. Use simulation time so a missed packet cannot
+// restart a fall and the visual corpse never obstructs navigation.
+export function poseEnemy(root,e,time,dt,speed) {
+  const u=root.userData, hit=e.impact, dead=hit?.fatal;
+  const age=hit ? Math.max(0,time-hit.time) : 10;
+  u.signalHead?.(hit?.region==='head' && age<.19);
+  const kick=Math.sin(Math.min(1,age/.31)*PI)*Math.exp(-age*5);
+  const wind=dead?0:e.anticipation||0;
+  const side=hit ? Math.sign(hit.dx*cos(e.yaw)-hit.dz*sin(e.yaw))||1 : 1;
+  const prone=dead ? hit.pose?.down : e.down;
+  const fall=dead ? (prone?1:Math.min(1,.4*age+2.9*age*age)) :
+    T.MathUtils.damp(u.fall||0,e.down?1:0,19,dt);
+  u.fall=fall;
+  const bounce=dead && age>.52 ? Math.abs(sin((age-.52)*16))*Math.exp(-9*(age-.52)) : 0;
+  const push=dead ? .45*(1-Math.exp(-5*age)) : .17*kick;
+  root.scale.setScalar(e.scale);
+  root.position.y=e.y+e.scale*(.42*fall+.18*bounce);
+  root.position.x+=(hit?.dx||0)*push;
+  root.position.z+=(hit?.dz||0)*push;
+  const heading=dead && !prone ? Math.atan2(-hit.dx,-hit.dz) : e.yaw;
+  const twist=Math.atan2(sin(heading-e.yaw),cos(heading-e.yaw));
+  root.rotation.set(-fall*PI/2+.12*bounce,e.yaw+twist*fall,side*(.12*kick+.12*fall),'YXZ');
+  u.animate(time,dead?0:speed,Math.max(kick,u.hurt||0),e.windup?1:e.attack||0);
+  const torso=root.getObjectByName('torso');
+  torso.rotation.x-=.31*wind+.22*kick;
+  torso.rotation.z+=side*(.12*wind+.2*kick);
+  torso.position.y-=.1*wind;
+  for (const s of sides) {
+    const arm=root.getObjectByName('arm'+s), leg=root.getObjectByName('leg'+s);
+    const flop=dead?sin(age*12+s)*Math.exp(-age*2.9):0;
+    arm.rotation.z+=s*(.46*wind+.51*fall+.31*kick);
+    arm.rotation.x+=.48*wind+.9*flop;
+    leg.rotation.x+=s*(.24*kick+.28*flop);
+    leg.rotation.z=s*.16*fall;
+  }
+  if(dead) root.scale.multiplyScalar(1-T.MathUtils.smoothstep(age,.88,1.1));
 }

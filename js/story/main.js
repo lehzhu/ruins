@@ -178,7 +178,7 @@ function feedback(p,dt) {
     if (p.hits>previous.hits) {
       fx.hit=fx.gain=1;
       // Blades land with their own low end. The sim counts every hit the same way.
-      if(p.lastHit!=='eat') sound.effect(fx.slash>.4?'sword_hit':fx.swing>.4?'knife_hit':'hit');
+      if(p.lastHit!=='eat') sound.effect(p.lastHit==='head'?'head':fx.slash>.4?'sword_hit':fx.swing>.4?'knife_hit':'hit');
     }
     if (p.hp<previous.hp) { fx.hurt=1; sound.effect('pain') }
     if (p.charge>previous.charge || p.points<previous.points) sound.effect('pickup');

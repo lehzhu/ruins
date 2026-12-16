@@ -55,6 +55,7 @@ export function createAudio() {
   function effect(key) {
     if(key==='eat'||key==='reach') grab?.(key==='eat');
     if(direct[key]) recipe(direct[key]);
+    if(key==='head') { recipe('hit'); sweep(1640,740,.095,.055) }
     if(key==='dose') sweep(120,740,.37,.12);
     if (key==='growl') { sweep(91,52,.81,.16); sweep(119,41,.99,.09) }
     if (key==='pain') sweep(146,36,.32,.4);

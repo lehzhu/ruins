@@ -1,7 +1,8 @@
 import {beamPower} from './equipment.js';
 import { maps } from './map.js';
 import { createWorld } from './world.js';
-import { enemy, survivor } from './actors.js';
+import {splatter} from './splatter.js';
+import { enemy, survivor, poseEnemy } from './actors.js';
 import { createViewmodel } from './viewmodel.js';
 import { createLens } from './lens.js';
 import { props as weaponProps } from './weapon-data.js';
@@ -61,6 +62,7 @@ export function createRenderer(canvas,onSound) {
   renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(72,1,.03,160);
   scene.add(camera);
+  const splash=splatter(scene);
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1600/innerWidth));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -161,13 +163,10 @@ export function createRenderer(canvas,onSound) {
       u.hp=data.hp;
       u.hurt=Math.max(0,(u.hurt||0)-dt*5);
       const speed=Math.min(1,o.position.distanceTo(target)*9);
-      o.position.lerp(target,1-Math.exp(-dt*32));
+      if (type==="enemy" && data.impact) o.position.copy(target);
+      else o.position.lerp(target,1-Math.exp(-dt*32));
       if (type==='enemy') {
-        o.scale.setScalar(data.scale);
-        u.fall=T.MathUtils.damp(u.fall||0,data.down?1:0,19,dt);
-        o.position.y=data.y+.42*data.scale*u.fall;
-        o.rotation.set(-u.fall*Math.PI/2,data.yaw,0,'YXZ');
-        u.animate(time,data.down?0:speed,u.hurt,data.windup?1:data.attack);
+        poseEnemy(o,data,state.time,dt,speed);
       } else {
         const hidden=data.effect==='invisible';
         const weapon=data.effect==='frenzy'?null:data.weapon;
@@ -201,7 +200,16 @@ export function createRenderer(canvas,onSound) {
       }
     }
     for (const p of state.players) if (p.hp && p!==viewer) pose('p'+p.id,p,()=>survivor(colors[p.id]),'player');
-    for (const e of state.enemies) pose('e'+e.id,e,()=>enemy(e.kind,e.boss),'enemy');
+    splash(state);
+    const impacts=new Map();
+    for (const hit of state.impacts) {
+      impacts.set(hit.id,hit);
+      if (hit.fatal && state.time-hit.time<1.1) {
+        const e=hit.pose;
+        pose('e'+hit.id,{...e,impact:hit},()=>enemy(e.kind,e.boss),'enemy');
+      }
+    }
+    for (const e of state.enemies) pose('e'+e.id,{...e,impact:impacts.get(e.id)},()=>enemy(e.kind,e.boss),'enemy');
     for(const g of state.grenades) pose('g'+g.id,g,()=>grenade.clone(),'grenade');
     const meal=viewer.grabbed, elapsed=.62-viewer.cooldown;
     if(meal && viewer.effect==='frenzy' && elapsed<.40) {

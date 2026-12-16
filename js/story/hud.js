@@ -89,7 +89,8 @@ export function hud(s,me,p,fx,heading) {
   $('gain').style.opacity=Math.min(1,fx.gain*2);
   if (fx.gain>0) {
     label('gain','+'+p.lastGain+' '+({head:'Headshot',foot:'Foot hit',body:'',blast:'Blast',eat:'Devoured',strike:'Strike'}[p.lastHit]||''));
-    label('hit','×');
+    $('hit').classList.toggle('critical',p.lastHit==='head');
+    label('hit',p.lastHit==='head'?'✦':'×');
   }
   if (!$('shop').hidden) shop(me);
 }

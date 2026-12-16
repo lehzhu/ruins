@@ -115,3 +115,4 @@ strong,#points,.vital small{font:normal 2.15em/1.17 Anton,sans-serif;letter-spac
 #mapped{color:#b4c1bf;font-size:.5em;margin-top:.45em;text-align:right;letter-spacing:.08em;white-space:nowrap}
 #hud #right{top:calc(var(--edge) + 7.9em)}
 @media(max-width:790px){#map{width:6.5em}#hud #right{top:calc(var(--edge) + 6.2em)}}
+#hit.critical{color:#ffcd63;text-shadow:0 0 9px #ed633d;font-size:36px}

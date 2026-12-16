@@ -125,14 +125,14 @@ test('One carried dose, no stacking, resistance halves bites and expires after 2
   send({buy:'invisible'});
   assert.equal(p.points,19500);
   Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
-  send({use:true});
+  send({use:true},.37);
   assert.equal(p.hp,92.5);
   send({buy:'invisible'});
   send({use:true});
   assert.equal(p.effect,'resistance');
   assert.equal(p.dose,'invisible');
   state.enemies.length=state.remaining=0;
-  send({},19.93);
+  send({},p.effectTime-.005);
   assert.equal(p.effect,'resistance');
   send({},.01);
   assert.equal(p.effect,null);
@@ -160,7 +160,7 @@ test('Invisible players are ignored and the AI retargets visible teammates',()=>
   send({buy:'invisible'});
   Object.assign(enemy,{x:p.x+1,z:p.z,bite:0});
   Object.assign(state.players[1],{x:p.x+2,z:p.z});
-  send({use:true});
+  send({use:true},.37);
   assert.equal(p.hp,100);
   assert.equal(state.players[1].hp,85);
   state.players[1].hp=0;

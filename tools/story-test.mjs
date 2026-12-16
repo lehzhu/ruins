@@ -160,7 +160,7 @@ test('Simultaneous bites leave independent team markers at impact through the fa
   const [e] = state.enemies;
   Object.assign(e, { x: a.x + 1, z: a.z, bite: 0 });
   state.enemies.push({ ...e, id: 99, x: b.x - 1, z: b.z });
-  step(dt);
+  step(.32); assert.equal(a.hp,100); step(.03);
   assert.deepEqual([a.hp, b.hp], [85, 92.5]);
   const impacts = state.enemies.map(({x,z}) => ({ x, z, time: state.time }));
   assert.deepEqual(state.bites, impacts);
@@ -177,11 +177,11 @@ test('Simultaneous bites leave independent team markers at impact through the fa
 test('Frenzy blocks bite markers, repeated hits count separately and transfers clear them', () => {
   const { state, step } = createGame([0], () => .5);
   const [p] = state.players, [e] = state.enemies;
-  Object.assign(p, { effect: 'frenzy', effectTime: .3 });
+  Object.assign(p, { effect: 'frenzy', effectTime: .5 });
   Object.assign(e, { x: p.x + 1, z: p.z, bite: 0 });
   step(dt);
   assert.deepEqual(state.bites, []);
-  step(1.95);
+  step(2.98);
   assert.equal(state.bites.length, 2);
   assert.ok(state.bites[0].time < state.bites[1].time);
   state.wave = 3;
@@ -295,4 +295,41 @@ test('Play all ten rounds through normal spawning, scoring and shop actions', ()
   assert.ok(p.kills >= 152);
   assert.equal(p.level, 3);
   assert.equal(state.remaining, 0);
+});
+
+test('Different bite speeds allow time to dodge and reset after a miss',()=>{
+  const durations=[];
+  for(const kind of ['falafel','wrap','bowl','stack']){
+    const {state,step}=createGame([0],()=>.5);
+    const [p]=state.players, [e]=state.enemies;
+    Object.assign(e,{kind,x:p.x+1,z:p.z,speed:0,bite:0});
+    step(.1);
+    assert.ok(e.anticipation>0 && p.hp===100);
+    e.x+=2;
+    step(dt);
+    assert.equal(e.anticipation,0);
+    e.x-=2;
+    let n=0;
+    while(p.hp===100 && n<30){step(dt); n++}
+    assert.equal(p.hp,85);
+    durations.push(n);
+  }
+  assert.deepEqual(durations,[6,11,14,18]);
+});
+
+test('Impact snapshot preserves hit position, reaction and fatal pose after removal',()=>{
+  const {state,step}=createGame([0],()=>.5);
+  const [p]=state.players,[e]=state.enemies;
+  step(dt,{0:aim(p,e,1)});
+  assert.equal(state.impacts[0].region,'body');
+  assert.equal(state.impacts[0].fatal,false);
+  step(.25);
+  step(dt,{0:aim(p,e)});
+  const hit=state.impacts.at(-1);
+  assert.equal(hit.region,'head');
+  assert.equal(hit.pose.kind,e.kind);
+  assert.ok(hit.fatal && Number.isFinite(hit.y));
+  assert.ok(!state.enemies.includes(e));
+  step(5.6);
+  assert.equal(state.impacts.length,0);
 });
