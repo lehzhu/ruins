@@ -651,7 +651,6 @@ const keys = {};
 const shake = a => shakeA = Math.max(shakeA, a);
 addEventListener('keydown', e => {
   keys[e.code] = true; if (state !== 'play') return;
-  if (e.code === 'Space' && P.gr) { P.v.y = 6.6; P.gr = false }
   if (/^Digit[1-5]$/.test(e.code)) { const n = +e.code[5]; if (n === 1) { if (P.sel < 0) FP.cycle(1); P.sel = -1; showHeld(); showStrip() } else if (P.inv[n - 2]) { P.sel = n - 2; showHeld(); showStrip() } }
   if (e.code === 'KeyT' && state === 'play' && !Scrawl.cardOpen()) { writeWord(); return }
   if (e.code === 'KeyE' && !e.repeat) { if (!FP.interact()) interact() } if (e.code === 'KeyF') useItem(); if (e.code === 'KeyR') reload(); if (e.code === 'KeyG') place();
@@ -1102,7 +1101,7 @@ function underTick(dt) {
   const tr = LVL.train; if (tr && tr.state !== 'none') {
     if (tr.rumble > .05) shake(Math.max(shakeA, tr.rumble * .35));
     if (Math.abs(tr.speed) > 2) { const b = tr.bounds; // (agents on the track are handled in AI.update)
-      if (b.containsPoint(P.p.clone().add(V(0, 1, 0)))) hurt(200, 'The train.') } }
+      if (b.containsPoint(P.p.clone().add(V(0, 1, 0))) && !(tr.inside && tr.inside(P.p.x, P.p.y + .5, P.p.z))) hurt(200, 'The train.') } }
 }
 function surface() { if (state === 'end') return; state = 'end'; try { document.exitPointerLock() } catch (e) {}
   $('endt').textContent = 'Surface'; $('endd').textContent = `You climbed out. Hostiles down: ${P.kills} · points ${P.pts}. Words: ${P.words.join(', ') || 'none'}.`; show('end') }

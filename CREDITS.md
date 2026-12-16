@@ -38,3 +38,8 @@
 | Pump shotgun, patrol carbine, magazines, shells, muzzle flashes, smoke | Modelled procedurally in `js/fp.js` from the published dimensions of the generic types (no maker's marks). Poly Haven has no pump shotgun or carbine. | Project licence |
 
 Weapon behaviour reference (figures used for capacity, reload steps and handling): 9 mm double-action service pistol, 8-round single-stack magazine with a heel release; 12-gauge pump-action, 18.5 in cylinder-bore barrel, 5+1, 2¾ in 00 buckshot (9 pellets, about 1,200–1,325 ft/s); 5.56 mm semi-automatic police patrol carbine, 14.5 in barrel, 30-round magazine.
+
+### Station lettering (js/station.js)
+| Asset | Source | Licence |
+|---|---|---|
+| `assets/station/fonts/Jost-500.woff2`, `Jost-600.woff2` (station-name lettering, stand-in for the TTC's Toronto Subway face) | [Jost](https://github.com/indestructible-type/Jost) by indestructible type, via `@fontsource/jost` 5.3.1 | SIL OFL 1.1 (`assets/station/fonts/OFL.txt`) |

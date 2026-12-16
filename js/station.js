@@ -91,16 +91,16 @@ Batch.prototype.geo = function (k) { const b = this.m[k]; if (!b || !b.i.length)
 Batch.prototype.tris = function () { let n = 0; for (const k in this.m) n += this.m[k].i.length / 3; return n };
 
 // ------------------------------------------------------------------ sign atlas (canvas): every piece of text / pictogram in the level
-function Atlas(size) { const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c };
-  this.S = size; this.c = mk(); this.e = mk(); this.g = this.c.getContext('2d'); this.ge = this.e.getContext('2d'); this.ge.fillStyle = '#000'; this.ge.fillRect(0, 0, size, size);
-  this.g.fillStyle = '#1a1a1c'; this.g.fillRect(0, 0, size, size); this.x = 0; this.y = 0; this.rowH = 0;
+function Atlas(size, high) { high = high || size; const mk = () => { const c = document.createElement('canvas'); c.width = size; c.height = high; return c };
+  this.S = size; this.H = high; this.c = mk(); this.e = mk(); this.g = this.c.getContext('2d'); this.ge = this.e.getContext('2d'); this.ge.fillStyle = '#000'; this.ge.fillRect(0, 0, size, high);
+  this.g.fillStyle = '#1a1a1c'; this.g.fillRect(0, 0, size, high); this.x = 0; this.y = 0; this.rowH = 0;
   this.white = this.sign(16, 16, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h) }, 0); const W = this.white, mu = (W[0] + W[2]) / 2, mv = (W[1] + W[3]) / 2; this.white = [mu, mv, mu, mv] }
 // draw(g,w,h) paints a w*h px sign; lit 0..1 = how much of it is self-lit (copied into the emissive map). returns uv rect
 Atlas.prototype.sign = function (w0, h0, draw, lit, sc) { sc = sc || 1; const w = Math.round(w0 * sc), h = Math.round(h0 * sc), pad = 4, sh = this.shelves || (this.shelves = []); let S0 = null; for (const q of sh) if (h <= q.h && h > q.h * .4 && q.x + w + pad <= this.S) { S0 = q; break }
   if (!S0) { S0 = { x: 0, y: this.y, h }; this.y += h + pad; sh.push(S0) } const x = S0.x + 2, y = S0.y + 2; S0.x += w + pad;
-  if (y + h > this.S) { console.warn('station atlas full'); return this.white }
+  if (y + h > this.H) { console.warn('station atlas full'); return this.white }
   const r = { x, y, w, h, w0, h0, draw, lit, sc }; (this.recs || (this.recs = [])).push(r); this.paint(r);
-  const S = this.S, i = .5; return [(x + i) / S, 1 - (y + h - i) / S, (x + w - i) / S, 1 - (y + i) / S] };
+  const S = this.S, H = this.H, i = .5; return [(x + i) / S, 1 - (y + h - i) / H, (x + w - i) / S, 1 - (y + i) / H] };
 Atlas.prototype.paint = function (r) { const g = this.g; g.save(); g.translate(r.x, r.y); g.beginPath(); g.rect(0, 0, r.w, r.h); g.clip(); g.scale(r.sc, r.sc); r.draw(g, r.w0, r.h0); g.restore();
   this.ge.fillStyle = '#000'; this.ge.fillRect(r.x, r.y, r.w, r.h); if (r.lit) { this.ge.globalAlpha = r.lit; this.ge.drawImage(this.c, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h); this.ge.globalAlpha = 1 } };
 /* repaint every sign (called once the bundled station typeface has loaded) */
@@ -317,7 +317,7 @@ Station.build = function (o) {
   const variant = VARIANTS[o.variant] ? o.variant : 'bayview', V = VARIANTS[variant], R = rng(o.seed || 11), VT = o.VT || { BRICK: 0, CONC: 1, GLASS: 2, SNOW: 3, METAL: 4 };
   const aurl = o.aurl || (p => p), solid = o.solid || null, sound = (n, p, v) => { if (o.onSound) o.onSound(n, p, v == null ? 1 : v) };
   const root = new T.Group(); root.name = 'station-' + variant; o.scene.add(root);
-  const B = new Batch(), A = new Atlas(2048), rig = new Rig(), M = makeMaterials(aurl, rig, A.tex(), V), W0 = A.white; B.kuv = { prop: W0, stain: W0 };
+  const B = new Batch(), A = new Atlas(2048, V.real ? 2048 : 4096), rig = new Rig(), M = makeMaterials(aurl, rig, A.tex(), V), W0 = A.white; B.kuv = { prop: W0, stain: W0 };
   if (typeof FontFace !== 'undefined' && typeof document !== 'undefined' && document.fonts && !Station._font) Station._font = Promise.all([500, 600].map(w => new FontFace('StationSub', 'url(' + aurl('assets/station/fonts/Jost-' + w + '.woff2') + ')', { weight: '' + w }).load().then(f => { document.fonts.add(f); return f }))).catch(e => { console.warn('station: lettering font not loaded', e); return null });
   const fontReady = (Station._font || Promise.resolve(null)).then(f => { if (f) A.redraw(); return true });
   const IA = [], UPD = [], PTS = [], DRIPS = [], REAL = [], OUT = { enemySpawns: [], waypoints: [], shopSpots: [], navBoxes: [] };
@@ -329,9 +329,9 @@ Station.build = function (o) {
   const solidBox = (x0, y0, z0, x1, y1, z1, kind, material) => { const c = { min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)], kind: kind || 'solid', material: material || 'metal' }; COL.push(c); return c };
   /* moving blocker (door leaf, gate paddle, lift door). min / max are getters over arrays rewritten every frame; while not blocking the box is
      zero-size far below the level and enabled is false.  push(px, pz, dx, dz, strength) lets a body shove it. */
-  const dynBox = (kind, material) => { const mn = [0, -1e3, 0], mx = [0, -1e3, 0], c = { kind, material: material || 'metal', dynamic: true, enabled: false, push: null,
-      set(x0, y0, z0, x1, y1, z1) { mn[0] = Math.min(x0, x1); mn[1] = Math.min(y0, y1); mn[2] = Math.min(z0, z1); mx[0] = Math.max(x0, x1); mx[1] = Math.max(y0, y1); mx[2] = Math.max(z0, z1); c.enabled = true },
-      off() { mn[0] = mn[2] = mx[0] = mx[2] = 0; mn[1] = mx[1] = -1e3; c.enabled = false } };
+  const dynBox = (kind, material) => { const mn = [0, -1e3, 0], mx = [0, -1e3, 0], c = { kind, material: material || 'metal', dynamic: true, enabled: false, disabled: true, push: null,
+      set(x0, y0, z0, x1, y1, z1) { mn[0] = Math.min(x0, x1); mn[1] = Math.min(y0, y1); mn[2] = Math.min(z0, z1); mx[0] = Math.max(x0, x1); mx[1] = Math.max(y0, y1); mx[2] = Math.max(z0, z1); c.enabled = true; c.disabled = false },
+      off() { mn[0] = mn[2] = mx[0] = mx[2] = 0; mn[1] = mx[1] = -1e3; c.enabled = false; c.disabled = true } };
     Object.defineProperty(c, 'min', { get: () => mn, enumerable: true }); Object.defineProperty(c, 'max', { get: () => mx, enumerable: true }); COL.push(c); return c };
   /* floor material zone for footsteps: first match wins, so register small zones before large ones */
   const surf = (x0, z0, x1, z1, y0, y1, mat) => SURF.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y0, y1, mat]);
@@ -1140,7 +1140,7 @@ Station.build = function (o) {
       // ceiling edge: black sign band with the line stripe, continuous fluorescent strip
       const zb = far < 0 ? .36 : W - .36; B.box('paint', -L, 3.5, zb - .06, L, 4.12, zb + .06, 0x15171b); B.box('glow', -L, 4.12, zb - .075, L, 4.19, zb + .075, [ACC[0] * .6, ACC[1] * .6, ACC[2] * .6]); for (let x = -L + 2; x < L; x += 4) B.box('paint', x - .03, 4.19, zb - .03, x + .03, CY, zb + .03, 0xcfd2d6);
       for (let x = -L + 7; x < L - 4; x += 13.6) { B.quad('prop', x, 3.8, zb + i * .064, 6.6, .5, far < 0 ? 0 : Math.PI, far < 0 ? SG.band2 : SG.band); B.quad('prop', x, 3.8, zb - i * .064, 6.6, .5, far < 0 ? Math.PI : 0, SG.bandName) }
-      const rows = tubeRow(-L + .5, L - .5, 4.32, zb + i * .62, { cuts: P.cuts, mode: k => (far < 0 ? P.modes : P.modesN)[k % 4], inten: 1.2, range: 10, box: far < 0 ? [-L - 1, -1, -1.3, L + 1, CY + .5, W / 2 + 1.5] : [-L - 1, -1, W / 2 - 1.5, L + 1, CY + .5, W + 1.3], hazeK: .035 }); if (far < 0) P.rows = rows; else P.rowsN = rows }
+      const rows = tubeRow(-L + .5, L - .5, 4.32, zb + i * .62, { cuts: P.cuts, mode: k => (far < 0 ? P.modes : P.modesN)[k % 4], inten: 1.2, range: 10, box: far < 0 ? [-L - 1, -1, -5, L + 1, CY + .5, W / 2 + 1.5] : [-L - 1, -1, W / 2 - 1.5, L + 1, CY + .5, W + 5], hazeK: .035 }); if (far < 0) P.rows = rows; else P.rowsN = rows }
     P.steam = [[-XT, XT, .32, -4, 0], [-XT, XT, .62, -4, 0], [-XT, XT, .95, -4.0, -.4], [-XT, XT, .32, W, W + 4], [-XT, XT, .62, W, W + 4], [-XT, XT, .95, W + .4, W + 4], [34, 48, 6.3, 16, 23], [36, 46, 11.3, 30, 44]];
     surf(-L, 0, L, W, .8, 1.3, 'terrazzo');
     // ---------------- platform ceiling: linear metal slats between the edge bands (open over both stairwells), black plenum above

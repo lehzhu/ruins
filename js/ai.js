@@ -11,7 +11,10 @@
      fx: { tracer(a,b,col), impact(point, normal[3], kind), blood(p, dir), sparks(p, n), boom(p, s), dust(p, r) },   all optional
      sfx: { shot(pos, heavy) },           optional, else a built-in synth is used
      say(text),                           one line of ally speech (the only text the AI ever shows)
-     onKill(agent, info), onLoot(kind, ammo), envMap(), blocked(x,y,z), phys (window.Phys), fp (window.FP) }
+     onKill(agent, info), onLoot(kind, ammo), onBullet(end, hit, dir, weapon), envMap(), blocked(x,y,z), listener(), spawns:[Vector3] (levels without a Station),
+     phys (window.Phys: moveCapsule / raycast are used when Phys.ready, else a voxel mover and the voxel cast),
+     fp (window.FP: makeWorldModel(kind) gives NPCs the player's weapon models, spawnPickup(kind, pos, ammo) is used for drops) }
+     player also takes yaw(), hp() and push(dx, dz) (crowd pressure when Phys is absent)
 
    AI.spawn(kind, pos, opts) -> agent     kinds: drone quad enforcer raider thrall police army raccoon
                                           opts: { weapon, squad, route:[Vector3], leader:true, state, home, yaw }
@@ -95,7 +98,7 @@ function texLabel(txt, fg, bg, w, h) { return ctex('lbl' + txt + fg + bg, w || 1
 const texSoft = () => ctex('soft', 64, 64, (g, w) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w) });
 const texFlash = () => ctex('flash', 64, 64, (g, w) => { g.translate(32, 32); for (let i = 0; i < 7; i++) { g.rotate(TAU / 7 + rnd(-.2, .2)); const gr = g.createLinearGradient(0, 0, 30, 0); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -5); g.lineTo(rnd(18, 31), 0); g.lineTo(0, 5); g.fill() } });
 
-function std(key, o) { if (MAT[key]) return MAT[key]; const m = new T.MeshStandardMaterial(o); m.name = key; if (C && C.envMap) { const e = C.envMap(); if (e) { m.envMap = e; if (o.envMapIntensity == null) m.envMapIntensity = .6 } } return MAT[key] = m }
+function std(key, o) { if (MAT[key]) return MAT[key]; const m = new T.MeshStandardMaterial(o); m.name = key; if (C && C.envMap && (o.metalness || 0) >= .5) { const e = C.envMap(); if (e) { m.envMap = e; m.envMapIntensity = (o.envMapIntensity || 1) * (C.level ? .22 : .6) } } else if (m.envMapIntensity !== undefined) m.envMapIntensity = 0; return MAT[key] = m }
 function glow(key, r, g, b) { if (MAT[key]) return MAT[key]; const m = new T.MeshBasicMaterial({ color: new T.Color(r, g, b), toneMapped: false }); m.name = key; return MAT[key] = m }
 const M = {
   carbon: () => std('carbon', { color: 0x1b1d22, roughness: .55, metalness: .25, bumpMap: texWeave(), bumpScale: .0015 }),
@@ -183,7 +186,8 @@ const SND = {
 
 // ================================================================== built-in FX (tracers, muzzle flash, sparks) used when the game does not provide its own
 const FXL = { tr: [], sp: [] };
-function tracer(a, b, col) { if (C.fx && C.fx.tracer) { C.fx.tracer(a, b, col); return }
+// no visible bullet streaks (user: tracers read as unrealistic); NPC fire reads by muzzle flash, sound and impacts
+function tracer(a, b, col) { sparks(a, 2, 0xffe2a8); return;
   let t = FXL.tr.find(t => t.l <= 0); if (!t) { if (FXL.tr.length > 40) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3)); t = { m: new T.Line(g, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false, blending: T.AdditiveBlending, depthWrite: false })), l: 0 }; t.m.frustumCulled = false; C.scene.add(t.m); FXL.tr.push(t) }
   const p = t.m.geometry.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; t.m.material.color.set(col || 0xffd9a0).multiplyScalar(2.2); t.l = .07; t.m.visible = true }
 function sparks(p, n, col) { if (C.fx && C.fx.sparks) { C.fx.sparks(p, n, null, 4, col); return }
@@ -229,7 +233,7 @@ function boxHit(x, y, z, r, h) { const y0 = Math.floor(y + .02), y1 = Math.floor
 /* capsule mover for ground agents. Uses Phys.moveCapsule(c, desiredVel, dt) when phys.js provides it, else a voxel mover with 1 m step-up (stairs) and gravity. */
 function moveGround(a, dt) {
   const w = a.wish, p = a.pos;
-  if (C.phys && C.phys.ready && C.phys.moveCapsule && !C.physMoveBad) { try { const c = a.cap || (a.cap = { pos: p, vel: a.vel, radius: a.r, height: a.h, stepHeight: 1.05, mass: a.mass || 75, grounded: true }); const x0 = p.x, z0 = p.z; C.phys.moveCapsule(c, w, dt); a.gr = c.grounded; a.blocked = w.x * w.x + w.z * w.z > .2 && Math.hypot(p.x - x0, p.z - z0) < Math.hypot(w.x, w.z) * dt * .3; return } catch (e) { C.physMoveBad = 1; if (window.console) console.warn('AI: Phys.moveCapsule failed, using the voxel mover', e) } }
+  if (C.phys && C.phys.ready && C.phys.moveCapsule && !C.physMoveBad) { try { const c = a.cap || (a.cap = { pos: p, vel: a.vel, radius: a.r, height: a.h, stepHeight: .45, climbHeight: 1.15, mass: a.mass || 75, grounded: true }); const x0 = p.x, z0 = p.z; C.phys.moveCapsule(c, w, dt); a.gr = c.grounded; a.blocked = w.x * w.x + w.z * w.z > .2 && Math.hypot(p.x - x0, p.z - z0) < Math.hypot(w.x, w.z) * dt * .3; return } catch (e) { C.physMoveBad = 1; if (window.console) console.warn('AI: Phys.moveCapsule failed, using the voxel mover', e) } }
   const k = a.gr ? Math.min(1, dt * 12) : Math.min(1, dt * 2); a.vel.x += (w.x - a.vel.x) * k; a.vel.z += (w.z - a.vel.z) * k; a.vel.y = Math.max(-30, a.vel.y - 20 * dt);
   const r = a.r, h = a.h; let blocked = false;
   let nx = p.x + a.vel.x * dt; if (!boxHit(nx, p.y, p.z, r, h)) p.x = nx; else if (a.gr && !boxHit(nx, p.y + 1.02, p.z, r, h)) { p.x = nx; p.y += 1.02 } else { a.vel.x = 0; blocked = true }
@@ -377,7 +381,7 @@ class Agent {
     if (src && hostile(this, src)) { const m = this.memo(src); m.aw = Math.max(m.aw, .7) }
     const j = Math.min(4, d * .12); if (!this.stim || this.stim.w <= 2 || NOW - this.stim.t > 2) this.stim = { pos: V(pos.x + rnd(-j, j), pos.y, pos.z + rnd(-j, j)), t: NOW, w: 2 } }
   partMult() { return 1 }
-  damage(n, info) { if (this.dead) return { killed: false, mult: 1 }; info = info || {}; const mult = this.partMult(info.part, info); n *= mult; if (this.state === 'pinned') n *= .3; this.hp -= n; this.lastHit = NOW;
+  damage(n, info) { if (this.dead) return { killed: false, mult: 1 }; info = info || {}; const mult = this.partMult(info.part, info); n *= mult; if (this.state === 'pinned') { n *= .15; if (this.hp - n < this.maxHp * .45) n = 0 } this.hp -= n; this.lastHit = NOW;
     const from = info.from; if (from) { this.hitBy = from; if (from.isPlayer) this.dmgPlayer += n; if (hostile(this, from) || from.isPlayer) { const m = this.memo(from), j = m.vis ? 0 : 2.5; if (!m.vis) { m.aw = 1; if (!m.spotted) { m.spotted = true; m.since = NOW; m.pos.set(from.pos.x + rnd(-j, j), from.pos.y, from.pos.z + rnd(-j, j)); m.t = NOW; if (this.onSpot) this.onSpot(from, m, true) } else if (NOW - m.t > 1.5) { m.pos.set(from.pos.x + rnd(-j, j), from.pos.y, from.pos.z + rnd(-j, j)); m.t = NOW } } } }
     if (this.hp <= 0) { this.die(info); return { killed: true, mult } } if (this.onHit) this.onHit(n, info); return { killed: false, mult } }
   die(info) { if (this.dead) return; this.dead = true; this.deadT = 0; this.cover = null; this.wish.set(0, 0, 0); if (this.cap) { this.cap.dead = true; if (C.phys && C.phys.removeCapsule) C.phys.removeCapsule(this.cap); this.cap = null } if (this.squad) this.squad.lost(this, info); if (this.onDie) this.onDie(info || {}); if (C.onKill) C.onKill(this, info || {}) }
@@ -975,7 +979,7 @@ const DIR = AI.director = { on: false, phase: 'idle', tension: 0, stage: -1, pt:
   survey() { const L = C.level, S = { spawns: [], tunnels: [], routes: {}, booth: null, exit: null, under: !!L };
     if (L) { for (const q of L.enemySpawns || []) { const p = V(q.x + .5, q.y, q.z + .5); p.y = groundY(p.x, p.z, p.y + .5); if (!Nav.cell(p)) continue; S.spawns.push(p); if (q.y < .5) S.tunnels.push(p) } const w = (L.waypoints || [])[0]; if (w) { S.exit = V(w.x, w.y, w.z); S.exitLabel = w.label }
       for (const b of L.navBoxes || []) { const zc = (b.z0 + b.z1) / 2, xc = (b.x0 + b.x1) / 2, long = b.x1 - b.x0 > b.z1 - b.z0, y = b.y; if (b.y1 != null) continue; const pts = long ? [V(b.x0 + 2.5, y, zc), V(xc, y, zc + .8), V(b.x1 - 2.5, y, zc)] : [V(xc, y, b.z0 + 2), V(xc, y, b.z1 - 2)]; S.routes[b.name] = pts.filter(p => Nav.cell(p)).map(p => { const c = Nav.cell(p); return V(c[0] + .5, c[1], c[2] + .5) }) }
-      const bs = (L.shopSpots || []).find(s => s.kind === 'ammo'); if (bs) S.booth = V(bs.x, Math.floor(bs.y), bs.z) }
+      const bs = (L.shopSpots || []).find(s => s.kind === 'ammo'); if (bs) { const c = Nav.cell(V(bs.x, Math.floor(bs.y) - .4, bs.z)) || Nav.cell(V(bs.x, Math.floor(bs.y), bs.z)); S.booth = c ? V(c[0] + .5, c[1], c[2] + .5) : V(bs.x, Math.floor(bs.y), bs.z) } }
     else { for (const p of C.spawns || []) S.spawns.push(p.clone()); S.sky = true }
     if (!S.tunnels.length) S.tunnels = S.spawns.slice(); const home = C.player.pos.clone(); S.home = home; if (!S.booth) S.booth = home.clone();
     S.loot = Nav.flood(S.booth, 3, 30).filter((c, i) => i % 4 === 1).slice(0, 4).map(c => V(c[0] + .5, c[1], c[2] + .5)); if (!S.loot.length) S.loot = [S.booth.clone()]; this.site = S; return S },
@@ -986,8 +990,8 @@ const DIR = AI.director = { on: false, phase: 'idle', tension: 0, stage: -1, pt:
   police(kind) { const S = this.site; if (this.pol || !S.booth) return null; const b = S.booth, cells = Nav.flood(b, 6, 80); if (cells.length < 6) return null;
     // the guard stands toward the stairs/mezzanine side; officers take the booth cells that are covered from it
     const mz = S.routes.mezzanine, gp = mz && mz.length ? mz[0].clone() : V(cells[cells.length - 1][0] + .5, cells[cells.length - 1][1], cells[cells.length - 1][2] + .5); let gpos = gp; let bd = 1e9; for (const c of Nav.flood(b, 9, 160)) { const p = V(c[0] + .5, c[1], c[2] + .5), d = p.distanceTo(b); if (d > 6.5 && d < 9.5 && Math.abs(c[1] - b.y) < .5) { const s = p.distanceTo(gp); if (s < bd) { bd = s; gpos = p } } }
-    const sq = new Squad('player'), kd = kind || 'police', spots = []; for (const c of cells) { const p = V(c[0] + .5, c[1], c[2] + .5); if (p.distanceTo(b) > 4) continue; const o = V(p.x, p.y + .75, p.z), d = V(gpos.x, gpos.y + .6, gpos.z).sub(o), L = d.length(); d.multiplyScalar(1 / L); const h = rayWorld(o, d, Math.min(L, 2.6), false); if (h) spots.push(p) }
-    if (spots.length < 2) for (const c of cells.slice(1, 4)) spots.push(V(c[0] + .5, c[1], c[2] + .5)); spots.sort((x, y) => x.distanceTo(b) - y.distanceTo(b));
+    const sq = new Squad('player'), kd = kind || 'police', spots = []; for (const c of cells) { const p = V(c[0] + .5, c[1], c[2] + .5); if (p.distanceTo(b) > 4 || c[1] !== Math.round(b.y)) continue; const o = V(p.x, p.y + .75, p.z), d = V(gpos.x, gpos.y + .6, gpos.z).sub(o), L = d.length(); d.multiplyScalar(1 / L); const h = rayWorld(o, d, Math.min(L, 2.6), false); if (h) spots.push(p) }
+    if (spots.length < 2) for (const c of cells.filter(c => c[1] === Math.round(b.y)).slice(1, 4)) spots.push(V(c[0] + .5, c[1], c[2] + .5)); spots.sort((x, y) => x.distanceTo(b) - y.distanceTo(b));
     const guard = AI.spawn('quad', gpos, { guard: true, yaw: Math.atan2(b.x - gpos.x, b.z - gpos.z) }); const A = [AI.spawn(kd, spots[0], { squad: sq, state: 'pinned', weapon: 'pistol', voice: 118 }), AI.spawn(kd, spots[Math.min(spots.length - 1, 2)], { squad: sq, state: 'pinned', weapon: kd === 'army' ? 'carbine' : 'pistol', voice: 172, model: 2 })].filter(Boolean);
     sq.pinners = [guard]; for (const a of A) { a.yaw = Math.atan2(gpos.x - a.pos.x, gpos.z - a.pos.z); a.know(guard, guard.pos, true); guard.know(a, a.pos, true) } guard.state = 'engage'; this.pol = { sq, guard, A }; this.log.push('police'); return this.pol },
   pack(stage) { const S = this.site, k = this.loops, list = [], add = (kind, pos, o, delay) => later(delay || 0, () => { const a = AI.spawn(kind, pos, o); if (a) a.stage = stage });
@@ -1002,8 +1006,11 @@ const DIR = AI.director = { on: false, phase: 'idle', tension: 0, stage: -1, pt:
       if (k > 0 || (C.level && C.level.variant && C.level.variant !== 'bayview')) add('enforcer', this.far(hi.length ? hi : S.spawns, 1, 20)[0], { route: corr.concat(mezz) }, 6) } },
   force(stage) { this.stage = stage; this.pack(stage % 4); this.phase = 'build'; this.pt = 30; this.log.push('force' + stage) },
   update(dt) { if (!this.on || !this.site) return; this.t += dt; this.dmg *= Math.exp(-dt * .12); const pl = C.player;
-    let eng = 0, vis = 0, host = 0; for (const a of AI.agents) { if (a.dead || a.gone) continue; if (a.kind === 'thrall') { if (a.prey && a.prey.isPlayer) { eng += .5; host++ } continue } if (!HOST.player[a.faction]) continue; host++; const m = a.threat; if (m && m.e.faction === 'player') { eng++; if (m.vis) vis++ } }
+    let eng = 0, vis = 0, host = 0; for (const a of AI.agents) { if (a.dead || a.gone) continue; if (a.kind === 'thrall') { if (a.prey && a.prey.isPlayer) { eng += .5; host++ } continue } if (!HOST.player[a.faction]) continue; host++; const m = a.threat; if (m && (m.e.isPlayer || m.e.recruited)) { eng++; if (m.vis) vis++ } }
     const tgt = clamp(.13 * eng + .12 * vis + this.dmg / 45 + (pl.hp && pl.hp() < 35 ? .2 : 0), 0, 1); this.tension = damp(this.tension, tgt, tgt > this.tension ? 1.5 : .16, dt); this.host = host; this.pt -= dt;
+    // the sweep closes in: when nothing has found the player for a while, one unaware hunter is sent to check the area they are in (a rough position, never the exact one)
+    this.nudgeT = eng > 0 ? 14 : (this.nudgeT == null ? 18 : this.nudgeT) - dt; if (this.nudgeT <= 0 && this.stage >= 0) { this.nudgeT = rnd(14, 22); const c = AI.agents.filter(a => !a.dead && !a.gone && HOST.player[a.faction] && !a.threat && !a.o.guard && (a.state === 'patrol' || a.state === 'idle' || (a.state === 'loot' && a.st > 25)));
+      if (c.length) { const a = c.sort((x, y) => x.pos.distanceTo(pl.pos) - y.pos.distanceTo(pl.pos))[Math.floor(Math.random() * Math.min(2, c.length))], fl = Nav.flood(pl.pos, 7, 90); if (fl.length) { const q = pick(fl); a.stim = { pos: V(q[0] + .5, q[1], q[2] + .5), t: NOW, w: 2 }; this.log.push('nudge:' + a.kind) } } }
     const S = this.site; if (S.under && this.stage < 2 && pl.pos.y > S.booth.y - 1.6 && this.phase === 'calm') this.pt = Math.min(this.pt, 4);
     if (this.stage >= 3 && !this.exitOpen && (this.t - this.t3 > 40 || this.phase === 'relax')) { this.exitOpen = true; this.log.push('exit@' + this.t.toFixed(0)) }
     switch (this.phase) {

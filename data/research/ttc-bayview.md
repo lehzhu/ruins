@@ -72,7 +72,7 @@ Font decision: **Jost** (SIL OFL 1.1, by indestructible type) is bundled as the 
 | A flat ochre-yellow shape on a white tile wall beside the stairs. | T | `ref/f22.png`, `ref/f1.png` |
 | Line style is a dark outline, some shapes filled with flat colour. | M | - |
 
-What the build does: 15 original line drawings (key, kettle, mitten, paper boat, light bulb, scissors, wrench, bicycle, chair, comb, teapot-free set of geometric solids: cube, ring, cone, spiral) drawn procedurally in `station.js`. None reproduce the artist's drawings. Each is projected from a chosen eye point onto the real wall and floor planes, so it is stretched across the corner and resolves only from that spot, as in the original technique.
+What the build does: 17 placements of 15 original line drawings (key, kettle, mitten, paper boat, light bulb, scissors, wrench, bicycle, chair, comb, cube, ring, cone, spiral, steps), drawn procedurally in `station.js`. None reproduce the artist's drawings, and the real station has 24. Each is projected from a chosen eye point onto the real wall and floor planes, so it is stretched across the corner and resolves only from that spot, as in the original technique. `level.art` lists each eye point.
 
 ## 4. Lighting and ceiling
 
@@ -136,6 +136,7 @@ All in metres; game units are metres and voxels are 1 m.
 
 | Item | Value | Basis |
 |---|---|---|
+| Layout as built | +x is west. Island platform x -48..48, z 0..11, y 1. West concourse x 12..48 at y 6 (stair and escalator bank x 14..24, lift x 28..32, fare line x 34). North passage and street stair x 38..44, z 15..32. Pavilion x 36..46, z 22..40 at y 11. East concourse x -48..-40 at y 6. | section 1 |
 | Usable platform length | 96 | four cars of 23.19 / 22.86 = 92.1, plus margin; real platform shell is 155 with the rest walled off |
 | Platform width | 11 | not found; sized so 3 m remains each side of the stair bank |
 | Platform to ceiling slats | 3.36 | trailer proportion |
