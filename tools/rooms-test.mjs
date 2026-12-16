@@ -62,3 +62,60 @@ test('Room admission, migration, authority and shared snapshots', { timeout:1000
   second.close();
   while ((await next(third)).state.players.length===3) {}
 });
+
+test('Online room list, ping, proxied origins and room cap', { timeout:10000 }, async t=>{
+  const server=createHost({maxRooms:2});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const clients=[];
+  t.after(()=>{
+    clients.forEach(ws=>ws.terminate());
+    server.close();
+  });
+  const host='127.0.0.1:'+server.address().port;
+  const send=(ws,msg)=>ws.send(JSON.stringify(msg));
+  const next=async ws=>JSON.parse((await once(ws,'message'))[0].toString());
+  async function open(origin) {
+    const ws=new WebSocket('ws://'+host+'/rooms',{headers:origin?{origin}:{}});
+    clients.push(ws);
+    await once(ws,'open');
+    return ws;
+  }
+  const browser=await open('https://'+host);
+  send(browser,{ping:42});
+  assert.deepEqual(await next(browser),{pong:42});
+  send(browser,{browse:true});
+  assert.deepEqual(await next(browser),{rooms:[]});
+
+  const lister=await open();
+  send(lister,{color:1,create:true,public:true});
+  const listed=(await Promise.all([next(lister),next(browser)]))[1];
+  const code=listed.rooms[0].code;
+  assert.deepEqual(listed.rooms,[{code,colors:[1]}]);
+
+  const hidden=await open();
+  send(hidden,{color:0,create:true});
+  assert.equal((await next(hidden)).public,false);
+  const capped=await open();
+  send(capped,{color:2,create:true,public:true});
+  assert.match((await next(capped)).error,/server is full/);
+
+  send(browser,{color:1,join:code.toLowerCase()});
+  assert.match((await next(browser)).error,/taken/);
+  send(browser,{color:3,join:code.toLowerCase()});
+  const [joined,update]=await Promise.all([next(browser),next(lister)]);
+  assert.deepEqual(joined.colors,[1,3]);
+  assert.deepEqual(update.colors,[1,3]);
+
+  const watcher=await open();
+  send(watcher,{browse:true});
+  assert.deepEqual((await next(watcher)).rooms,[{code,colors:[1,3]}]);
+  send(lister,{start:true});
+  let list;
+  do list=await next(watcher); while (!list.rooms);
+  assert.deepEqual(list.rooms,[]);
+
+  const foreign=new WebSocket('ws://'+host+'/rooms',{headers:{origin:'https://evil.example'}});
+  clients.push(foreign);
+  await once(foreign,'close');
+});

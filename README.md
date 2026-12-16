@@ -28,6 +28,19 @@ Open [localhost on port 8108](http://localhost:8108). Solo also works with a pla
 
 The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.1 npm start` for this computer only. Set `PORT` to change the port.
 
+### Play online
+
+**Online** on the title screen plays the same co-op Story over the internet. Players see a live list of open public rooms and can join with one click. Hosts can also open a private room and share its four-letter code. Public rooms leave the list once they fill or start. The room screen shows each player's ping.
+
+Online play needs the Node server on a public host that supports WebSockets. Everyone opens that host's address. The server serves the game and the rooms on the same port. It accepts HTTPS proxies and honours `PORT`. To build and run the container:
+
+```sh
+docker build -t path-2067 .
+docker run -p 8108:8108 path-2067
+```
+
+Deploy the image to any container host, or run `npm ci --omit=dev && npm start` on a Node 22 host. Snapshots are rounded and compressed to about 1 KB each, so each player needs roughly 30 KB/s down. A heartbeat removes dropped players within 30 seconds. One server holds up to 200 rooms. Movement is server-authoritative, so higher ping delays your own movement. Aim stays local.
+
 | Action | Control |
 | --- | --- |
 | Move and sprint | WASD and Shift |
@@ -66,7 +79,7 @@ The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 
 
 ## Development
 
-`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs`, `node tools/coop-browser.cjs` and `node tools/campaign-test.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
+`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs`, `node tools/coop-browser.cjs`, `node tools/online-browser.cjs` and `node tools/campaign-test.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
 
 Run `node tools/equipment-browser.cjs` for a test of equipment, purchases, the Falcon burst, Frenzy input and the teammate outline. It injects points, positions and a fixed clock into a test browser only. Set `STILLS` to an existing folder to capture those scenes.
 

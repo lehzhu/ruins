@@ -28,15 +28,16 @@ function resetInput(){
 function show(next) {
   screen=next;
   resetInput();
-  const front=['start','connect','room'].includes(next);
+  const front=['start','connect','browse','room'].includes(next);
   $('menu').hidden=!front;
   $('overlay').hidden=!next || front;
   $('hud').hidden=front || !!next;
   document.body.classList.toggle('recording',!next);
   for (const section of document.querySelectorAll('section')) section.hidden=section.id!==next;
   $('error').textContent='';
-  if (next==='start') $('start').insertBefore(picker,document.querySelector('.actions'));
+  if (next==='start') $('start').insertBefore(picker,$('start').querySelector('.actions'));
   if (next==='connect') $('selection').append(picker);
+  if (next==='browse') $('onlineSelection').append(picker);
   if (next==='help') {
     $('resume').textContent=state?'Resume':'Back';
     $('help').querySelector('.quit').hidden=!state;
@@ -223,5 +224,5 @@ function frame(now) {
 }
 renderer.title(0);
 $('solo').textContent='Play solo';
-$('solo').disabled=$('coop').disabled=false;
+$('solo').disabled=$('coop').disabled=$('online').disabled=false;
 requestAnimationFrame(frame);

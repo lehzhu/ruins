@@ -35,8 +35,17 @@ button:enabled:hover,button:focus-visible,a:hover{background:var(--paper);color:
 a,nav button,.back{display:inline-block;background:none;padding:4px 0;min-height:0;border:none;font-size:.87em;color:#dddcd2;text-decoration:none;border-bottom:1px solid #ffffff45}
 nav{margin-top:1.8em;gap:2em}
 #error{position:absolute;bottom:3vh;left:7vw;background:#120707dd;max-width:86vw;color:#ff9487}
-#join{margin:1em 0}input{width:9em;letter-spacing:.3em;cursor:text}
+#join,#find{margin:1em 0}input{width:9em;letter-spacing:.3em;cursor:text}
 #slots{margin-bottom:2em;line-height:2}
+#rooms{list-style:none;margin:0 0 1.4em;padding:0;max-height:min(16em,32vh);overflow:auto;border-top:1px solid #f8f4e033}
+#rooms button{display:flex;align-items:center;gap:1.2em;width:100%;min-height:3em;border:none;border-bottom:1px solid #f8f4e033;background:none;text-align:left}
+#rooms strong{font-size:1.5em;letter-spacing:.12em;min-width:3.6em}
+#rooms span{display:flex;gap:5px;flex:1}
+#rooms i{width:.9em;height:.9em;border:2px solid #090d0d}
+#rooms small{color:#c1cecc}
+#rooms button:hover small,#rooms button:focus-visible small{color:var(--ink)}
+#rooms .empty{padding:1em 0;color:#c1cecc;font-size:.87em;border-bottom:1px solid #f8f4e033}
+#ping{margin:-1.2em 0 1.6em;font-size:.8em;letter-spacing:.12em;color:#c1cecc;min-height:1.2em}
 #launch+.back{display:block;margin-top:1.2em}
 #overlay{display:grid;place-items:center;background:#03090ada;overflow:auto;padding:7vh 0}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-bottom:2em}

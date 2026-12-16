@@ -23,38 +23,63 @@ async function serve(req,res) {
     res.writeHead(404).end();
   }
 }
-const send = (socket,message) => socket.send(JSON.stringify(message));
+// Millimetre precision is plenty for rendering and shrinks snapshots by a quarter before compression.
+const json = message => JSON.stringify(message,(_,v) => typeof v === 'number' ? Math.round(v*1000)/1000 : v);
+const send = (socket,message) => socket.send(json(message));
 const reject = (socket,error) => send(socket,{error});
 const broadcast = (room, message) => {
-  const data = JSON.stringify(message);
+  const data = json(message);
   // Skip stale frames on slow links, but always deliver the final result.
   for (const peer of room.peers.values()) if (room.ended || peer.bufferedAmount < 128000) peer.send(data);
 };
-const lobby = room => broadcast(room,{code:room.code,colors:[...room.peers.keys()]});
 const keys = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const code = () => Array.from({length:4},()=>keys[randomInt(keys.length)]).join('');
 const clamp = (n,limit) => Number.isFinite(n) ? Math.max(-limit,Math.min(n,limit)) : 0;
+const sameHost = req => {
+  // Behind an HTTPS proxy the page origin is https:// while the request arrives as plain HTTP.
+  try { return !req.headers.origin || new URL(req.headers.origin).host === req.headers.host } catch { return false }
+};
 
-export function createHost() {
+export function createHost({maxRooms = 200} = {}) {
   const server = createServer(serve);
-  const sockets = new WebSocketServer({server,path:'/rooms',maxPayload:2048});
-  const rooms = new Map();
+  const sockets = new WebSocketServer({server,path:'/rooms',maxPayload:2048,perMessageDeflate:{threshold:256}});
+  const rooms = new Map(), browsers = new Set();
+  const listing = () => ({rooms:[...rooms.values()]
+    .filter(r => r.public && !r.game && r.peers.size < 4)
+    .map(r => ({code:r.code,colors:[...r.peers.keys()]}))});
+  const publish = () => {
+    if (!browsers.size) return;
+    const data = json(listing());
+    for (const socket of browsers) socket.send(data);
+  };
+  const lobby = room => {
+    broadcast(room,{code:room.code,colors:[...room.peers.keys()],public:room.public});
+    if (room.public) publish();
+  };
   sockets.on('connection',(socket,req) => {
-    if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) return socket.close();
+    if (!sameHost(req)) return socket.close();
     let room, id;
+    socket.alive = true;
+    socket.on('pong',() => socket.alive = true);
     socket.on('message', bytes => {
       let m;
       try { m = JSON.parse(bytes.toString()) } catch { return socket.close() }
       if (!m || typeof m !== 'object') return;
+      if (typeof m.ping === 'number') return send(socket,{pong:m.ping});
+      if (!room && m.browse) {
+        browsers.add(socket);
+        return send(socket,listing());
+      }
       if (!room) {
         if (!Number.isInteger(m.color) || m.color < 0 || m.color > 3) return;
         let target;
         if (m.create) {
+          if (rooms.size >= maxRooms) return reject(socket,'The server is full. Try again in a few minutes.');
           let key = code();
           while (rooms.has(key)) key = code();
-          target = {code:key,peers:new Map(),inputs:{}};
+          target = {code:key,peers:new Map(),inputs:{},public:!!m.public};
           rooms.set(key,target);
-        } else target = rooms.get(m.join);
+        } else target = rooms.get(typeof m.join === 'string' ? m.join.toUpperCase() : '');
         if (!target) return reject(socket,'Room not found. Check the four letters.');
         if (target.game) return reject(socket,'This run has already started.');
         if (target.peers.size === 4) return reject(socket,'This room is full.');
@@ -62,11 +87,13 @@ export function createHost() {
         id = m.color;
         room = target;
         room.peers.set(id,socket);
+        browsers.delete(socket);
         lobby(room);
       } else if (!room.game) {
         if (!m.start || id !== room.peers.keys().next().value || room.peers.size < 2) return;
         room.game = createGame([...room.peers.keys()]);
         broadcast(room,{state:room.game.state});
+        if (room.public) publish();
       } else {
         const prev = room.inputs[id] || {};
         // Keep short clicks and key taps until the next simulation tick.
@@ -83,11 +110,14 @@ export function createHost() {
       }
     });
     socket.on('close',() => {
+      browsers.delete(socket);
       if (!room) return;
       room.peers.delete(id);
       delete room.inputs[id];
-      if (!room.peers.size) rooms.delete(room.code);
-      else if (!room.game) lobby(room);
+      if (!room.peers.size) {
+        rooms.delete(room.code);
+        if (room.public && !room.game) publish();
+      } else if (!room.game) lobby(room);
       else room.game.remove(id);
     });
     socket.on('error',()=>socket.terminate());
@@ -109,7 +139,14 @@ export function createHost() {
       broadcast(room,{state});
     }
   },1000/30).unref();
-  server.on('close',()=>clearInterval(timer));
+  // Internet links drop without a close frame. Evict silent peers so their rooms don't linger.
+  const heartbeat = setInterval(()=>{
+    for (const socket of sockets.clients) {
+      if (!socket.alive) socket.terminate();
+      else { socket.alive = false; socket.ping() }
+    }
+  },15000).unref();
+  server.on('close',()=>{ clearInterval(timer); clearInterval(heartbeat) });
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
