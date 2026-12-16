@@ -8,6 +8,7 @@ import {gear, starter, purchase, equip} from './equipment.js';
 export {prices} from './equipment.js';
 export const reloadSeconds=gear.sidearm.reload;
 export const magSize=gear.sidearm.mag;
+export const biteHold = 3, biteFade = .6;
 export const mapForWave = wave => wave <= 3 ? 0 : wave <= 5 ? 1 : wave <= 8 ? 2 : 3;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const dec = (n, dt) => n - dt < 1e-8 ? 0 : n - dt;
@@ -267,7 +268,11 @@ function tickEnemy(e, state, nav, dt, visible) {
   }
   if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies);
   if (direct && dist < 1.35 * e.scale && !e.bite) {
-    if (target.effect!=='frenzy') target.hp=Math.max(0,target.hp-(target.effect==='resistance'?7.5:15));
+    if (target.hp && target.effect !== 'frenzy') {
+      target.hp = Math.max(0, target.hp - (target.effect === 'resistance' ? 7.5 : 15));
+      // Share the attacker's position at impact, even if it dies before the next snapshot.
+      state.bites.push({ x: e.x, z: e.z, time: state.time });
+    }
     e.attack = 1;
     e.bite = e.boss ? 1.3 : .95;
   }
@@ -278,13 +283,13 @@ export function createGame(colors, random = Math.random) {
       !colors.every(id => Number.isInteger(id) && id >= 0 && id < 4)) throw new Error('Invalid colour slots');
   const state = {
     players: colors.map(player), enemies: [], drops: [], grenades:[], bursts:[], wave: 0, map: 0, time: 0,
-    phase: 'fight', remaining: 0, breakTime: 0
+    phase: 'fight', remaining: 0, breakTime: 0, bites: []
   };
   let nav, nextId = 1, spawnTimer = 0, scaling = 1;
 
   function transfer(mapIndex) {
     state.map = mapIndex;
-    state.drops.length=state.grenades.length=state.bursts.length=0;
+    state.drops.length=state.grenades.length=state.bursts.length=state.bites.length=0;
     nav = navigatorFor(maps[mapIndex]);
     state.players.forEach((p, i) => place(p, maps[mapIndex], i - (state.players.length - 1) / 2));
   }
@@ -328,6 +333,7 @@ export function createGame(colors, random = Math.random) {
 
   function tick(dt, inputs, first) {
     state.time += dt;
+    while (state.bites.length && state.time - state.bites[0].time >= biteHold + biteFade) state.bites.shift();
     for (const p of state.players) updatePlayer(p, inputs[p.id] || {}, state, dt, random, first, nav.floor);
     ordnance(state,dt,nav.floor,random,damage);
     if (state.phase === 'break') {
