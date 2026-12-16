@@ -29,3 +29,12 @@
 | Asset | Source | License |
 |---|---|---|
 | `assets/station/old_mosaic_floor_*`, `dirty_tiles_*`, `painted_metal_shutter_*` | [Poly Haven](https://polyhaven.com) | CC0 |
+
+### First-person body and weapons (js/fp.js)
+| Asset | Source | Licence |
+|---|---|---|
+| `assets/people/fp-arms.glb` (first-person arms: hands worn as gloves, jacket sleeves, generated storm cuffs and shoulder tubes, 36-bone arm and finger rig) | [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2) base mesh, `game_engine` rig and weights; sleeves fitted from the MakeHuman community asset `male_casualsuit05`. Built by `arms.mjs` (same pipeline as the scavengers). Fabric, leather and knit textures are generated at load time. | CC0 |
+| `assets/props/sidearm.glb` (service pistol, wood grips; split at load time into frame and slide) | [Poly Haven: Service Pistol](https://polyhaven.com/a/service_pistol) by Mateusz Sadek | CC0 |
+| Pump shotgun, patrol carbine, magazines, shells, muzzle flashes, smoke | Modelled procedurally in `js/fp.js` from the published dimensions of the generic types (no maker's marks). Poly Haven has no pump shotgun or carbine. | Project licence |
+
+Weapon behaviour reference (figures used for capacity, reload steps and handling): 9 mm double-action service pistol, 8-round single-stack magazine with a heel release; 12-gauge pump-action, 18.5 in cylinder-bore barrel, 5+1, 2¾ in 00 buckshot (9 pellets, about 1,200–1,325 ft/s); 5.56 mm semi-automatic police patrol carbine, 14.5 in barrel, 30-round magazine.

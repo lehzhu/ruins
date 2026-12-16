@@ -68,7 +68,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 @media(max-width:760px){#title{background-position:78% center;justify-content:center;padding-left:16px}#title .card{background:rgba(8,10,22,.82)}}
 .hb{position:fixed;pointer-events:none;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.8);line-height:1}
 #htl{left:22px;top:18px}#htl small,#htr small{display:block;font-size:12px;letter-spacing:.06em;color:var(--dim);font-weight:600;margin-bottom:4px}
-#htl b{font-size:34px;color:var(--red)}#htl span{display:block;font-size:15px;color:var(--ink);margin-top:4px;font-weight:600}
+#hobj{display:block;font-size:14px;letter-spacing:.14em;color:var(--ink);font-weight:600;text-transform:uppercase}#hobj i{font-style:italic;color:#ff7a2a;margin-right:6px}
 #htr{right:22px;top:18px;text-align:right}#htr b{font-size:28px}#htr span{display:block;font-size:14px;color:var(--amber);margin-top:4px}
 #hbl{left:22px;bottom:20px;display:flex;align-items:center;gap:10px}#hbl b{font-size:30px}#hbl i{display:block;width:150px;height:6px;background:rgba(255,255,255,.18)}#hbl i s{display:block;height:100%;background:var(--red)}
 #hbr{right:22px;bottom:20px;text-align:right}#hbr b{font-size:44px}#hbr em{font-style:normal;font-size:20px;color:var(--dim)}#hbr span{display:block;font-size:13px;color:var(--dim);margin-top:4px;font-weight:600}
@@ -90,23 +90,23 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <div class="hud" id="prompt"><k>E</k><span></span></div>
 <div class="hud" id="say"></div>
 <div class="hud" id="strip"></div>
-<div class="hb" id="htl"><small>WAVE</small><b id="hw">00</b><span id="hl"></span><span id="hobj" style="font-size:13px;color:var(--dim);margin-top:6px"></span></div>
+<div class="hb" id="htl"><span id="hobj"></span></div>
 <div class="hb" id="htr"><small>POINTS</small><b id="hp">500</b><span id="hd"></span><span id="hs"></span></div>
 <div class="hb" id="hbl"><b id="hh">100</b><i><s id="hbar" style="width:100%"></s></i></div>
 <div class="hb" id="hbr"><b id="hm">12</b><em> / <span id="hr" style="display:inline;font-size:20px;color:var(--dim)">84</span></em><span id="hwn">Sidearm</span></div>
 <div class="hb" id="nextw"></div><div class="hb" id="wavebig"></div><div class="hb" id="pops"></div>
-<div class="hud" id="obj"><b>Queen &amp; Spadina</b><span>Survive the waves · spend points at the shrines</span></div>
+<div class="hud" id="obj"><b>Queen &amp; Spadina</b><span>Survive the sweep · spend points at the shrines</span></div>
 
 <div class="panel on" id="title"><div class="card">
 <h1>Scrawl: <span>Ruins of the Six</span></h1>
-<div class="loop"><span class="r">Survive waves</span><i></i><span>Earn points</span><i></i><span>T · write a word</span><i></i><span>Reach the surface</span></div>
+<div class="loop"><span class="r">Evade the machines</span><i></i><span>Earn points</span><i></i><span>T · write a word</span><i></i><span>Reach the surface</span></div>
 <div class="row" id="lvls"><button type="button" class="alt" data-l="bayview">Bayview</button><button type="button" class="alt" data-l="line2">Line 2</button><button type="button" class="alt" data-l="path">PATH</button><button type="button" class="alt" data-l="street">Street</button></div>
 <div class="kb">
 <div class="grp"><div class="row"><k></k><k>W</k><k></k></div><div class="row"><k>A</k><k>S</k><k>D</k></div><small>move</small></div>
 <div class="grp"><k class="wide">Shift</k><small>sprint</small><k class="wide">Space</k><small>jump</small></div>
-<div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">fire</b> · <b class="c">aim</b></small></div>
+<div class="grp"><svg viewBox="0 0 60 84" width="48" aria-hidden="true"><rect x="2" y="2" width="56" height="80" rx="28" fill="none" stroke="#9aa6c4" stroke-width="3"/><path d="M30 2v32M2 34h56" stroke="#9aa6c4" stroke-width="3"/><path d="M5 31V30A25 25 0 0 1 28 5v26z" fill="#ff2a3d"/><path d="M32 5a25 25 0 0 1 23 25v1H32z" fill="#2de2e6"/></svg><small><b class="r">strike</b> · <b class="c">guard</b></small></div>
 <div class="grp"><k>T</k><small>write</small><k>R</k><small>reload</small></div><div class="grp"><k>F</k><small>use item</small><k>G</k><small>build</small></div>
-<div class="grp"><div class="row"><k>1</k><k>2</k><k>3</k><k>4</k><k>5</k></div><small>sidearm · items</small></div>
+<div class="grp"><div class="row"><k>1</k><k>2</k><k>3</k><k>4</k><k>5</k></div><small>hands · items</small></div>
 </div>
 <div class="bar"><i id="loadbar"></i></div>
 <p class="note" id="loadt">Loading the city…</p>
@@ -160,6 +160,9 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 <script src="js/ground.js"></script>
 <script src="js/scrawl.js"></script>
 <script src="js/station.js"></script>
+<script src="js/phys.js"></script>
+<script src="js/fp.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

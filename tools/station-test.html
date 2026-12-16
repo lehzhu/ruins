@@ -19,8 +19,10 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="../js/station.js"></script>
 <script>
-/* URL: ?variant=bayview|line2|path  &view=<name>  &bloom=0  &walk=1 (voxel collision + camLift like the game)  &sound=1
-   Keys: WASD move, Q/E down/up, mouse drag or arrows look, Shift fast, click = shoot (Station.shoot), T train arrive/depart, 1-9 views, G toggle walk mode.
+/* URL: ?variant=bayview|line2|path  &view=<name>  &bloom=0  &walk=1 (voxel + collider collision + camLift like the game)  &sound=1  &debug=1 (collider / prop wireframes)
+   Keys: WASD move, Q/E down/up, mouse drag or arrows look, Shift fast, click = shoot (Station.shoot), T train arrive/depart, 1-9 views, G toggle walk mode,
+         C toggle the collider debug view (green = static colliders, yellow = moving blockers, magenta = dynamic props, cyan = train), K knock over the nearest prop.
+   This page has NO physics engine: props stay where the level put them.  K / __t.knock(id) tips one over by hand so the level's reactions (spill, sound, puddle) can be seen.
    The voxel stub below mirrors game.js: 1 m cubes, hidden faces culled, per-vertex AO in vertex colour, one mesh per VT using level.voxelMaterials. */
 (function () {
   const T = THREE, Q = new URLSearchParams(location.search), variant = Q.get('variant') || 'bayview';
@@ -53,13 +55,30 @@
   scene.background = new T.Color(lvl.env.background); scene.fog = new T.FogExp2(lvl.env.fog[0], lvl.env.fog[1]); scene.add(new T.HemisphereLight(lvl.env.hemisphere[0], lvl.env.hemisphere[1], lvl.env.hemisphere[2]));
   lvl.setPointScale(innerHeight, 70);
 
-  const VIEWS = { bayview: { f10: [-19.6, 2.62, 5.0, 1.52, -.02], f19: [-29.6, 2.62, 4.6, 1.46, .03], f22: [8.3, 2.62, 4.0, 3.05, .17], f1: [-27, 2.9, 3.4, -1.47, -.08], plat: [-24, 2.62, 4, -1.5708, 0], mezz: [6.5, 7.62, 19.6, 3.14, -.05], gates: [1, 7.62, 20.5, 2.5, -.08], corridor: [18, 7.62, 26.5, -1.5708, -.02], exit: [55, 7.62, 26.5, -1.5708, .22], top: [63.2, 10.62, 26.2, -1.5708, 0], tile: [-10, 2.62, 6.3, 3.14159, 0], pit: [-20, 1.5, -1.8, -1.5708, .05], elev: [13, 2.62, 4.5, 3.3, .02] },
+  /* a view is [x,y,z,yaw,pitch] or [x,y,z, lookAtX,lookAtY,lookAtZ] */
+  const VIEWS = { bayview: { f1: [-31, 2.75, .95, 20, 2.3, -1.2], f10: [33.6, 2.62, 4.3, 48, 2.5, 4.9], f19: [40.5, 2.62, 4.5, 48, 2.45, 4.6], f22: [10.6, 2.62, 6.6, 20, 3.6, 5.6], plat: [-30, 2.62, 3.0, 10, 2.3, 4.5], platn: [6, 2.62, 9.4, -30, 2.3, 8.5], dwa: [-6.5, 2.62, 2.2, 1.5, 2.3, 6],
+      mezz: [25.2, 7.62, 5.5, 40, 7.2, 4.4], gates: [39.6, 7.62, 4.6, 30, 6.9, 2.6], booth: [38.6, 7.62, 12.6, 33.5, 7.2, 8.4], well: [19, 7.62, 11.5, 19, 5.2, 5.5], exitstair: [41, 7.62, 17.2, 41, 9.6, 27], top: [41, 12.62, 26, 41, 12.6, 40], pavilion: [49.8, 12.62, 45.2, 41, 13.4, 31], street: [41, 12.62, 44.6, 41, 13.6, 36],
+      east: [-41.4, 7.62, 9.6, -46, 7, 0], weststair: [50.5, 7.62, 6, 58, 7.2, 6], pit: [-20, 1.5, -1.67, 20, 1.6, -1.67], elev: [30, 2.62, 10.2, 30, 2.4, 7], endE: [-39, 2.62, 9.4, -48, 2.2, 8.4], stairsE: [-27, 2.62, 5.5, -40, 4.6, 5.5],
+      art1: [37, 2.62, 3.4, 47.6, 2.25, 9.0], art1side: [44.6, 2.62, 4.4, 47.6, 1.5, 9.4], art2: [17.2, 2.62, .8, 22, 2.2, 3], art3: [40.5, 2.62, 9.8, 32, 2.5, 5.6], art4: [22.5, 7.62, 3.2, 30, 7.55, -4], art5: [-14, 2.62, 2.2, -19.5, 1.25, 3.4], art5side: [-22, 2.62, 6.4, -19.5, 1.0, 3.4],
+      train: [3, 2.62, 4.6, -6, 2.3, -1.7], trainin: [-10.6, 2.68, -1.67, 12, 2.4, -1.67], traindoor: [-2.9, 2.62, 2.4, -2.9, 2.3, -1.7], over: [30, 42, 52, 14, 0, 6], overp: [-8, 13, 24, -2, 1, 5] },
     line2: { plat: [-22, 2.62, 5, -1.45, 0], comic: [14, 2.3, 4.6, -1.42, .05], wall: [-6, 2.62, 6, .5, 0], mezz: [6, 7.62, 19.5, 3.14, -.05], corridor: [13.5, 7.62, 22.5, -1.5708, 0], exit: [26, 7.62, 22.5, -1.5708, .22], stairs: [7.5, 2.62, 6, 3.3, .2], pit: [-20, 1.5, -1.8, -1.5708, .05] },
     path: { scr: [-10.5, 2.65, -1.2, 3.14159, 0], hall: [-15, 2.62, 3.5, -1.5708, 0], hall2: [10, 2.62, 5.5, 1.1, -.03], stalls: [-4, 2.62, 1, .35, 0], esc: [5.5, 2.62, 3.5, 3.14, .2], mezz: [5.5, 7.62, 20, 3.9, -.05], corridor: [18, 7.62, 26.5, -1.5708, -.02], shops: [30, 7.62, 27.6, -2.3, 0], exit: [55, 7.62, 26.5, -1.5708, .22], top: [63.2, 10.62, 26.2, -1.5708, 0], tile: [-10, 2.62, 6.3, 3.14159, 0] } }[variant];
   const P = { p: new T.Vector3(), yaw: 0, pitch: 0, vy: 0, walk: Q.get('walk') === '1' }, actor = { x: 0, y: 0, z: 0 };
-  function setView(n) { const v = Array.isArray(n) ? n : VIEWS[n] || Object.values(VIEWS)[0]; P.p.set(v[0], v[1], v[2]); P.yaw = v[3]; P.pitch = v[4] || 0 }
+  function setView(n) { const v = Array.isArray(n) ? n : VIEWS[n] || Object.values(VIEWS)[0]; P.p.set(v[0], v[1], v[2]); if (v.length >= 6) { const dx = v[3] - v[0], dy = v[4] - v[1], dz = v[5] - v[2]; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)) } else { P.yaw = v[3]; P.pitch = v[4] || 0 } }
+  // ---- collider debug view
+  const DBG = { on: Q.get('debug') === '1', st: null, dy: null }, EDG = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  function boxLines(arr, col, mn, mx, m) { const c = []; for (let i = 0; i < 8; i++) { const v = new T.Vector3(i & 1 ? mx[0] : mn[0], i & 2 ? mx[1] : mn[1], i & 4 ? mx[2] : mn[2]); if (m) v.applyMatrix4(m); c.push(v) } for (const [a, b] of EDG) { arr.p.push(c[a].x, c[a].y, c[a].z, c[b].x, c[b].y, c[b].z); arr.c.push(col[0], col[1], col[2], col[0], col[1], col[2]) } }
+  function linesMesh(arr) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(arr.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(arr.c, 3)); const m = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, fog: false, depthTest: true, transparent: true })); m.frustumCulled = false; m.renderOrder = 20; return m }
+  function debugDraw() { if (!DBG.on) { if (DBG.st) DBG.st.visible = false; if (DBG.dy) DBG.dy.visible = false; return }
+    if (!DBG.st) { const a = { p: [], c: [] }; for (const c of lvl.colliders) if (!c.dynamic) boxLines(a, [.2, 1, .35], c.min, c.max); DBG.st = linesMesh(a); scene.add(DBG.st) } DBG.st.visible = true;
+    if (DBG.dy) { scene.remove(DBG.dy); DBG.dy.geometry.dispose() } const a = { p: [], c: [] }; for (const c of lvl.colliders) if (c.dynamic && c.enabled) boxLines(a, [1, .9, .1], c.min, c.max);
+    for (const p of lvl.props) if (!p.broken) { p.object.updateMatrixWorld(); boxLines(a, [1, .2, 1], [-p.half[0], -p.half[1], -p.half[2]], p.half, p.object.matrixWorld) } for (const c of lvl.train.colliders()) boxLines(a, [.2, .9, 1], c.min, c.max); DBG.dy = linesMesh(a); scene.add(DBG.dy) }
+  /* hand-tip a prop (this page has no physics): lays it on its side on the floor; the level notices the tilt and reacts */
+  function knock(id) { let p = id ? lvl.propById(id) : null; if (!p) { let bd = 1e9; for (const q of lvl.props) { if (q.broken || q.toppled) continue; const d = q.object.position.distanceTo(P.p); if (d < bd) { bd = d; p = q } } } if (!p) return null; const o = p.object; o.position.y += -p.half[1] + Math.max(p.half[0], p.half[2]); o.rotation.z = Math.PI / 2; o.position.x += p.half[1]; return p.id }
+  /* body vs colliders, as phys would do it: is a 0.3 m radius, 1.8 m tall body at feet (x,y,z) inside any blocking box? */
+  function blocked(x, y, z) { const r = .3, t = (c) => c.enabled !== false && x + r > c.min[0] && x - r < c.max[0] && z + r > c.min[2] && z - r < c.max[2] && y + 1.8 > c.min[1] && y + .35 < c.max[1]; for (const c of lvl.colliders) if (t(c)) return c.kind; for (const c of lvl.train.colliders()) if (t(c)) return c.kind; return null }
   setView(Q.get('view') || Object.keys(VIEWS)[0]);
-  const keys = {}; addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyT') lvl.train.arrive() || lvl.train.depart(); if (e.code === 'KeyG') P.walk = !P.walk; if (/^Digit[1-9]$/.test(e.code)) { const n = Object.keys(VIEWS)[+e.code.slice(5) - 1]; if (n) setView(n) } });
+  const keys = {}; addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyT') lvl.train.arrive() || lvl.train.depart(); if (e.code === 'KeyG') P.walk = !P.walk; if (e.code === 'KeyC') DBG.on = !DBG.on; if (e.code === 'KeyK') knock(); if (/^Digit[1-9]$/.test(e.code)) { const n = Object.keys(VIEWS)[+e.code.slice(5) - 1]; if (n) setView(n) } });
   addEventListener('keyup', e => keys[e.code] = false); let drag = false;
   R.domElement.addEventListener('mousedown', e => { drag = true; if (!actx && Q.get('sound') === '1') { actx = new (window.AudioContext || window.webkitAudioContext)(); synth = Station.makeSynth(actx, null, () => P.p) } });
   addEventListener('mouseup', () => drag = false); addEventListener('mousemove', e => { if (drag) { P.yaw -= e.movementX * .004; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY * .004)) } });
@@ -70,18 +89,21 @@
   let time = 0, lift = 0;
   function step(dt) { time += dt; const sp = (keys.ShiftLeft ? 9 : 4.6) * dt, f = new T.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = new T.Vector3(-f.z, 0, f.x), w = new T.Vector3();
     if (keys.KeyW) w.add(f); if (keys.KeyS) w.sub(f); if (keys.KeyD) w.add(r); if (keys.KeyA) w.sub(r); if (keys.ArrowLeft) P.yaw += dt * 1.6; if (keys.ArrowRight) P.yaw -= dt * 1.6; if (keys.ArrowUp) P.pitch += dt; if (keys.ArrowDown) P.pitch -= dt;
-    if (P.walk) { const fy = P.p.y - 1.62 - lift; let nx = P.p.x + w.x * sp, nz = P.p.z + w.z * sp, y = fy; if (!hit(nx, y + .03, P.p.z)) P.p.x = nx; else if (!hit(nx, y + 1.02, P.p.z)) { P.p.x = nx; y += 1.02 } if (!hit(P.p.x, y + .03, nz)) P.p.z = nz; else if (!hit(P.p.x, y + 1.02, nz)) { P.p.z = nz; y += 1.02 }
+    if (P.walk) { const fy = P.p.y - 1.62 - lift; let nx = P.p.x + w.x * sp, nz = P.p.z + w.z * sp, y = fy; const yl = y + lift; if (blocked(nx, yl, P.p.z)) nx = P.p.x; if (blocked(nx, yl, nz)) nz = P.p.z;
+      if (!hit(nx, y + .03, P.p.z)) P.p.x = nx; else if (!hit(nx, y + 1.02, P.p.z)) { P.p.x = nx; y += 1.02 } if (!hit(P.p.x, y + .03, nz)) P.p.z = nz; else if (!hit(P.p.x, y + 1.02, nz)) { P.p.z = nz; y += 1.02 }
       P.vy -= 20 * dt; let ny = y + P.vy * dt; if (hit(P.p.x, ny, P.p.z)) { if (P.vy < 0) ny = Math.floor(ny) + 1; P.vy = 0 } y = ny; const tl = lvl.camLift(P.p.x, y, P.p.z); lift += (tl - lift) * Math.min(1, dt * 12); P.p.y = y + 1.62 + lift; actor.y = y }
     else { P.p.addScaledVector(w, sp); if (keys.KeyE) P.p.y += sp; if (keys.KeyQ) P.p.y -= sp; actor.y = P.p.y - 1.62 }
     actor.x = P.p.x; actor.z = P.p.z; cam.position.copy(P.p); cam.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); lvl.update(dt, time, [actor]) }
-  function draw() { if (bloom.enabled) composer.render(); else R.render(scene, cam) }
-  function stats() { R.info.autoReset = false; R.info.reset(); R.render(scene, cam); let meshes = 0; scene.traverse(o => { if ((o.isMesh || o.isPoints) && o.visible) meshes++ }); const s = { meshes, calls: R.info.render.calls, tris: R.info.render.triangles, voxels: lvl.voxelCount, voxTris, staticTris: lvl.triangles, lights: lvl.lights.length, interactables: lvl.interactables.length, programs: R.info.programs.length }; R.info.autoReset = true; return s }
+  function draw() { debugDraw(); if (bloom.enabled) composer.render(); else R.render(scene, cam) }
+  function stats() { R.info.autoReset = false; R.info.reset(); R.render(scene, cam); let meshes = 0; scene.traverse(o => { if ((o.isMesh || o.isPoints) && o.visible) meshes++ }); const s = { meshes, calls: R.info.render.calls, tris: R.info.render.triangles, voxels: lvl.voxelCount, voxTris, staticTris: lvl.triangles, lights: lvl.lights.length, interactables: lvl.interactables.length, programs: R.info.programs.length, colliders: lvl.colliders.length, dynColliders: lvl.colliders.filter(c => c.dynamic).length, props: lvl.props.length, trainColliders: lvl.train.colliders().length }; R.info.autoReset = true; return s }
   let baked = false; function bake() { lvl.update(.016, time, [actor]); R.render(scene, cam); lvl.bakeEnv(R, scene); baked = true }
   const hud = document.getElementById('hud'); let auto = Q.get('manual') !== '1', last = performance.now(), fr = 0;
   function loop(now) { requestAnimationFrame(loop); if (!auto) return; const dt = Math.min(.05, (now - last) / 1000); last = now; if (!baked && fr++ > 20) bake(); step(dt); draw();
     if (fr % 30 === 0) hud.textContent = `${variant}  pos ${P.p.x.toFixed(1)} ${P.p.y.toFixed(1)} ${P.p.z.toFixed(1)}  yaw ${P.yaw.toFixed(2)}  train ${lvl.train.state}  ${P.walk ? 'WALK' : 'FLY'}\n${log.slice(-4).join('  ')}`; fr++ }
   requestAnimationFrame(loop);
-  window.__t = { lvl, R, scene, cam, P, actor, setView, step, draw, stats, bake, shoot, log, views: VIEWS, setAuto: a => auto = a, keys, get time() { return time } };
+  /* x-ray: hide the voxel shell (and optionally the batched ceilings) so an overhead camera can see the layout and the collider wireframes */
+  function xray(on) { voxMeshes.forEach(m => m.visible = !on); scene.fog.density = on ? 0 : lvl.env.fog[1]; lvl.root.traverse(o => { if (o.name === 'station-ceil' || o.name === 'station-haze' || o.name === 'station-steel') o.visible = !on }); scene.background.set(on ? 0x101418 : lvl.env.background) }
+  window.__t = { lvl, R, scene, cam, P, actor, setView, step, draw, stats, bake, shoot, log, views: VIEWS, knock, blocked, DBG, xray, setAuto: a => auto = a, keys, get time() { return time } };
 })();
 </script>
 </body>
