@@ -8,7 +8,9 @@ export const gear = {
 };
 export const slots=Object.keys(gear);
 export const doses = {frenzy:'Frenzy', resistance:'Resistance', invisible:'Invisibility'};
-export const prices={ammo:150,heal:250,damage:[600,1200,2000],smg:900,shotgun:1200,sword:750,grenade:300,frenzy:4000,resistance:500,invisible:500};
+export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[150,350,750],smg:300,shotgun:400,sword:250,grenade:300,frenzy:4000,resistance:500,invisible:500};
+// One tier per player, shared across all equipment slots.
+export const beamPower=p=>p.light && p.battery>0 ? 1+.35*(p.flashLevel??0) : 0;
 export const owns=(p,key)=>p.weapon===key || Object.hasOwn(p.pack,key);
 export const starter=key=>({ammo:gear[key].mag,reserve:gear[key].reserve,level:0});
 
@@ -21,11 +23,18 @@ export function equip(p,key) {
 
 export function offer(p,key) {
   const current=gear[p.weapon];
-  const price=key==='damage'?prices.damage[p.level]:prices[key];
+  let price=prices[key];
+  if (key==='damage') price=prices.damage[p.level];
+  if (key==='flashlight') price=prices.flashlight[p.flashLevel];
+  if (key==='ammo') price+=Math.min(100,10*(p.refills[p.weapon]||0));
+  if (slots.includes(key)) {
+    // Exclude the free sidearm regardless of which slot is active.
+    price+=150*Object.keys(p.pack).length;
+  }
   let reason='';
   if (Object.hasOwn(doses,key) && p.dose) reason='Carrying a dose';
   if (slots.includes(key) && owns(p,key)) reason='Owned';
-  if (key==='damage' && !price) reason='Maxed';
+  if ((key==='damage'||key==='flashlight') && !price) reason='Maxed';
   if (key==='grenade' && p.grenades>=3) reason='Full';
   if (key==='heal' && p.hp>=100) reason='Full';
   if (key==='ammo' && !current.mag) reason='No ammo needed';
@@ -37,14 +46,18 @@ export function purchase(p,key) {
   const {price,available}=offer(p,key);
   if (!available) return;
   if (slots.includes(key)) {
-    p.pack[key]=starter(key);
+    p.pack[key]={...starter(key),reserve:0};
     equip(p,key);
   } else if (key==='ammo') {
-    p.ammo=gear[p.weapon].mag;
-    p.reserve=gear[p.weapon].reserve;
+    const {mag,reserve}=gear[p.weapon];
+    const total=p.ammo+p.reserve+mag;
+    p.ammo=mag;
+    p.reserve=Math.min(reserve,total-mag);
+    p.refills[p.weapon]=(p.refills[p.weapon]||0)+1;
     p.reload=0;
   } else if (key==='heal') p.hp=Math.min(100,p.hp+40);
   else if (key==='damage') p.level++;
+  else if (key==='flashlight') p.flashLevel++;
   else if (key==='grenade') p.grenades++;
   else if (Object.hasOwn(doses,key)) p.dose=key;
   else return;

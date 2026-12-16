@@ -17,7 +17,7 @@ function label(id,text) {
 }
 const pad=n=>String(Math.floor(n)).padStart(2,'0');
 const details={
-  ammo:['Refill ammo','Current weapon only'], damage:['Upgrade','+50% base damage'],
+  ammo:['Buy ammo',''], damage:['Damage',''], flashlight:['Flashlight',''],
   heal:['Heal','Restore 40 HP'], grenade:['Grenade','One charge · carry up to 3'],
   smg:['2 · SMG','Rapid fire · 32 rounds'],shotgun:['3 · Shotgun','Wide spread · 6 rounds'],
   sword:['4 · Sword','Sweeping arc · unlimited'],
@@ -36,6 +36,14 @@ export function shop(p) {
       note.textContent=description;
       b.append(document.createElement('span'),title,note);
     }
+    const note=b.lastChild;
+    if (key==='ammo') {
+      const {mag,reserve,name}=gear[p.weapon];
+      const count=Math.min(mag,mag+reserve-p.ammo-p.reserve);
+      note.textContent=mag?name+' · +'+count+' rounds · '+p.ammo+' / '+p.reserve:'Switch to a gun';
+    }
+    if (key==='damage') note.textContent=gear[p.weapon].name+' · '+p.level+'/3 · +50% per tier';
+    if (key==='flashlight') note.textContent=p.flashLevel+'/3 · +35% power and reach per tier';
     b.firstChild.textContent=reason || price+' PTS';
     b.disabled=!available;
   }
@@ -57,7 +65,7 @@ export function hud(s,me,p,fx,heading) {
   label('effect',p.effect?doses[p.effect]+' '+Math.ceil(p.effectTime)+'s':'');
   $('effect').className=p.effect||'';
   label('charge',String(Math.ceil(p.battery)));
-  label('light',' / 100  '+(p.light?'ON':'OFF')+(p.charge>0?'  +'+Math.ceil(p.charge):''));
+  label('light',' / 100  '+(p.light?'ON':'OFF')+(p.flashLevel?' · L'+p.flashLevel:'')+(p.charge>0?'  +'+Math.ceil(p.charge):''));
   $('battery').classList.toggle('low',p.battery<20);
   label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(q.hp||'DOWN')).join(' · '));
   label('spectate',me.hp?'':'Down  /  Watching '+names[p.id]+'  /  Return next round');

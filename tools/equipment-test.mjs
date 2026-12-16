@@ -47,7 +47,7 @@ test('Station keeps ammo and damage levels per slot, rejects unowned gear, retai
   send({buy:'sword'});
   send({buy:'ammo'});
   send({buy:'sword'});
-  assert.equal(p.points,20000-900-600-1200-150-750);
+  assert.equal(p.points,20000-300-200-550-75-550);
   assert.equal(p.pack.smg.ammo,32);
   p.hp=0;
   state.wave=3;
@@ -63,11 +63,12 @@ test('Automatic fire, separate reload, spread and sweeping arc',()=>{
   const {state,p,send,shop,enemy}=run();
   shop();
   send({buy:'smg'});
+  send({buy:'ammo'});
   send({fire:true},.5);
   assert.ok(p.shots>=5);
   send({reload:true},1.7);
   assert.equal(p.ammo,32);
-  assert.equal(p.reserve,160-p.shots);
+  assert.equal(p.reserve,32-p.shots);
   send({buy:'shotgun'});
   Object.assign(p,maps[0].home);
   Object.assign(enemy,{x:p.x+2,z:p.z,hp:5});
@@ -167,4 +168,56 @@ test('Invisible players are ignored and the AI retargets visible teammates',()=>
   send({},.4);
   assert.equal(p.hp,100);
   assert.equal(enemy.bite,0);
+});
+
+import {beamPower,offer} from '../js/story/equipment.js';
+
+test('Flashlight power is personal, capped, battery gated and survives slot changes',()=>{
+  const {state,p,send,shop}=run([0,1]);
+  const other=state.players[1];
+  send({buy:'flashlight'});
+  assert.equal(p.flashLevel,0);
+  shop();
+  for (const cost of [150,350,750]) {
+    const before=p.points;
+    assert.equal(offer(p,'flashlight').price,cost);
+    send({buy:'flashlight'});
+    assert.equal(p.points,before-cost);
+  }
+  send({buy:'flashlight'});
+  assert.equal(p.points,18750);
+  assert.equal(offer(p,'flashlight').reason,'Maxed');
+  send({buy:'sword'});
+  assert.equal(beamPower(p),2.05);
+  assert.equal(beamPower(other),1);
+  send({light:true});
+  assert.equal(beamPower(p),0);
+  p.light=true; p.battery=0;
+  assert.equal(beamPower(p),0);
+});
+
+test('One magazine per purchase, gentle independent refill curves and no charge at capacity',()=>{
+  const {p,send,shop}=run();
+  shop();
+  send({buy:'shotgun'});
+  assert.deepEqual([p.ammo,p.reserve,p.points],[6,0,19600]);
+  assert.equal(offer(p,'smg').price,450);
+  for(let i=0;i<12;i++) {
+    p.ammo=p.reserve=0;
+    const before=p.points;
+    send({buy:'ammo'});
+    assert.deepEqual([p.ammo,p.reserve,before-p.points],[6,0,Math.min(175,75+i*10)]);
+  }
+  send({buy:'smg'});
+  assert.deepEqual([p.ammo,p.reserve,offer(p,'ammo').price],[32,0,75]);
+  p.ammo=12;
+  send({buy:'ammo'});
+  assert.deepEqual([p.ammo,p.reserve],[32,12]);
+  p.reserve=160;
+  const before=p.points;
+  send({buy:'ammo'});
+  assert.equal(p.points,before);
+  assert.equal(offer(p,'ammo').price,85);
+  send({equip:'shotgun'});
+  assert.equal(offer(p,'ammo').price,175);
 });

@@ -58,7 +58,7 @@ function player(id) {
     id, hp:100, points:500, weapon:'sidearm', pack:{}, ...starter('sidearm'),
     grenades:2, tossDelay:0, tosses:0, slashes:0,
     dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
-    battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
+    flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
     kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
   };
 }

@@ -42,13 +42,15 @@ The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.
 | Open or close supplies | X at a lit cabinet |
 | Menu | Escape toggles pause and resume. Co-op continues. |
 
-You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Spend 150 to refill your equipped gun, 250 for 40 health or 600, 1,200 and 2,000 for successive damage upgrades. Each weapon has its own upgrade track and ammo. Purchases equip immediately. Your gear survives transfers and respawns.
+You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 150, 350 and 750. Each adds 35% of the original brightness and reach without increasing battery drain.
+
+Each gear unlock adds 150 points to remaining gear prices. Purchased guns come loaded with one magazine and no reserve. Buy up to one magazine for your equipped gun at a time. Ammo starts at 75 points per gun and rises by 10 per purchase to 175. The cabinet tops off the magazine first and stows the rest. Purchases, tiers and price history persist through transfers and respawns.
 
 | Station item | Points | Story effect |
 | --- | ---: | --- |
-| SMG | 900 | Rapid fire with 32 rounds and 160 in reserve |
-| Shotgun | 1,200 | Spread hits multiple targets, 6 rounds and 36 in reserve |
-| Sword | 750 | Sweeping attack without ammo |
+| SMG | 300+ | 32 rounds |
+| Shotgun | 400+ | 6 rounds |
+| Sword | 250+ | Sweeping attack without ammo |
 | Grenade | 300 | Start with two, carry three. The [burst](docs/screenshots/burst.jpg) clears exposed regulars within five metres after 1.2 seconds. It deals 10 damage to bosses and spares players. |
 | Resistance | 500 | Halves bite damage |
 | Invisibility | 500 | Enemies ignore you. [Teammates see a translucent outline](docs/screenshots/invisibility.jpg). |

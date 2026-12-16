@@ -110,13 +110,13 @@ test('Station enforces range, funds, upgrade cap, ammo and healing', () => {
   buy('ammo');
   assert.equal(p.ammo, 15);
   assert.equal(p.reserve, 90);
-  assert.equal(p.points, 100);
+  assert.equal(p.points, 175);
   buy('damage');
   assert.equal(p.level, 0);
   p.points = 4000;
   for (let i = 0; i < 4; i++) buy('damage');
   assert.equal(p.level, 3);
-  assert.equal(p.points, 200);
+  assert.equal(p.points, 2300);
   p.ammo = 9;
   p.reserve = 4;
   step(reloadSeconds + .1, { 0: { reload: true } });

@@ -1,3 +1,4 @@
+import {beamPower} from './equipment.js';
 import { maps } from './map.js';
 import { createWorld } from './world.js';
 import { enemy, survivor } from './actors.js';
@@ -24,7 +25,7 @@ function props() {
   g.fillStyle='#072027'; g.fillRect(0,0,512,256);
   g.textAlign='center'; g.fillStyle='#81ffe9'; g.font='bold 76px sans-serif';
   g.fillText('SUPPLIES',256,101);
-  g.font='bold 35px monospace'; g.fillText('AMMO  /  AID  /  DMG',256,183);
+  g.font='bold 35px monospace'; g.fillText('AMMO / AID / LIGHT',256,183);
   g.fillRect(35,215,442,6);
   const map = new T.CanvasTexture(panel);
   map.encoding=T.sRGBEncoding;
@@ -258,13 +259,14 @@ export function createRenderer(canvas,onSound) {
     const lift=bounce*intensity*(.036+.067*sprint);
     const roll=cycle*intensity*(.026+.058*sprint)+bankAngle*(1-zoom);
     camera.fov=86+6*sprint*(1-zoom)-40*zoom;
-    camera.far=frenzy?95:state.bursts.length?26:4.6;
+    const light=beamPower(player);
+    camera.far=frenzy?95:state.bursts.length?26:4.6*Math.max(1,light);
     camera.fov-=frenzy?7*Math.cos(state.time*10):0;
     camera.updateProjectionMatrix();
     camera.position.set(player.x+side*Math.cos(aim.yaw),player.y+1.62+lift,player.z-side*Math.sin(aim.yaw));
     camera.rotation.set(aim.pitch+lift*.27,aim.yaw,roll,'YXZ');
-    const light=Number(player.light && player.battery>0);
     world.flash.target.position.set(0,-.65+.56*zoom,-2.6);
+    world.flash.distance=5.4*Math.max(1,light);
     world.flash.intensity=light*2.45;
     view(dt,player,gait,zoom,feedback.kick,feedback.swing,phase,sprint,feedback.slash,feedback.toss);
     updateEntities(state,dt,player);
