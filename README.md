@@ -47,7 +47,7 @@ Deploy the image to any container host, or run `npm ci --omit=dev && npm start` 
 | Look and fire | Mouse and left click |
 | Aim down sights | Hold right click or E |
 | Reload and knife swipe | R and V |
-| Switch owned gear | 1 sidearm, 2 SMG, 3 shotgun, 4 sword, or mouse wheel |
+| Switch owned gear | 1 sidearm, 2 SMG, 3 shotgun, 4 sword, 5 flamethrower, or mouse wheel |
 | Toss grenade | G |
 | Activate held dose | Q |
 | Grab during Frenzy | Tap V or left click once per grab |
@@ -55,7 +55,7 @@ Deploy the image to any container host, or run `npm ci --omit=dev && npm start` 
 | Open or close supplies | X at a lit cabinet |
 | Menu | Escape toggles pause and resume. Co-op continues. |
 
-You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 250, 500, 1,000, 2,000 and 3,000 points for 1.35×, 1.70×, 2.05×, 2.20× and 2.35× brightness and reach. Battery drain stays the same.
+You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 250, 500, 1,000, 2,000 and 3,000 points for 1.35×, 1.70×, 2.05×, 2.20× and 2.35× brightness and reach.
 
 Each gear unlock adds 150 points to remaining gear prices. Purchased guns come loaded with one magazine and no reserve. Buy up to one magazine for your equipped gun at a time. Ammo starts at 75 points per gun and rises by 10 per purchase to 175. The cabinet tops off the magazine first and stows the rest. Purchases, tiers and price history persist through transfers and respawns.
 
@@ -64,6 +64,7 @@ Each gear unlock adds 150 points to remaining gear prices. Purchased guns come l
 | SMG | 300+ | 32 rounds |
 | Shotgun | 400+ | 6 rounds |
 | Sword | 250+ | Sweeping attack without ammo |
+| Flamethrower | 1,800+ | Hold fire to light nearby surfaces and damage groups. Starts with 60 fuel. |
 | Grenade | 300 | Start with two, carry three. The [burst](docs/screenshots/burst.jpg) clears exposed regulars within five metres after 1.2 seconds. It deals 10 damage to bosses and spares players. |
 | Resistance | 500 | Halves bite damage |
 | Invisibility | 500 | Enemies ignore you. [Teammates see a translucent outline](docs/screenshots/invisibility.jpg). |
@@ -72,6 +73,8 @@ Each gear unlock adds 150 points to remaining gear prices. Purchased guns come l
 Buy doses at stations. Carry one spare and run one effect at a time. Each lasts 20 seconds. Frenzy uses Falcon Neo’s animated gloves and jaw, with separate sounds for the reach, bite and chew. See the [Frenzy asset guide](docs/falcon-frenzy.md) and [explosion sheet guide](docs/falcon-burst.md).
 
 The flashlight reveals about ten feet ahead. Switch it off and only the nearest two or three feet remain visible. Sprinting adds strong camera bob, roll and motion blur. Hold aim to steady the view. If your browser releases the mouse on Escape, click the game to capture it again.
+
+Living enemies block movement. Fallen bodies leave the scene after you look away.
 
 The minimap faces north and fills in as you explore. The long tip of the ivory arrow points where you’re looking. When anyone on the team takes bite damage, a red dot marks where the zombie was when it bit. Everyone sees the dot for three seconds before it fades. Nearby dots sit just outside the arrow to keep your heading visible.
 

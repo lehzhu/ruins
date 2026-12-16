@@ -14,14 +14,15 @@ const main={
   sidearm:{name:'Sidearm',mag:15,reserve:90,reload:1.9,delay:.22,power:1},
   smg:{name:'SMG',mag:32,reserve:160,reload:1.55,delay:.085,power:.72},
   shotgun:{name:'Shotgun',mag:6,reserve:36,reload:2.35,delay:.82,power:.78},
-  sword:{name:'Sword',mag:0,reserve:0,reload:0,delay:.59,power:3}
+  sword:{name:'Sword',mag:0,reserve:0,reload:0,delay:.59,power:3},
+  flame:{name:'Flamethrower',mag:60,reserve:180,reload:2,delay:.1,power:.85}
 };
-const cabinetPrices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,grenade:300,frenzy:4000,resistance:500,invisible:500};
+const cabinetPrices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:4000,resistance:500,invisible:500};
 
 test('Combat stats match main and cabinet prices match the progression table',()=>{
   assert.deepEqual(gear,main);
   assert.deepEqual(prices,cabinetPrices);
-  assert.deepEqual(slots,['sidearm','smg','shotgun','sword']);
+  assert.deepEqual(slots,['sidearm','smg','shotgun','sword','flame']);
   assert.equal(reloadSeconds,1.9);
   for(const key of slots) assert.deepEqual(starter(key),{ammo:main[key].mag,reserve:main[key].reserve,level:0});
 });

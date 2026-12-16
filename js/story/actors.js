@@ -419,3 +419,49 @@ export function poseEnemy(root,e,time,dt,speed) {
     if (Number.isFinite(bottom)) root.position.y+=e.y-bottom;
   }
 }
+
+// Bodies live only on this client. Remember discarded IDs just while their
+// fatal events are being repeated in snapshots, so turning back cannot revive them.
+export function fallenEnemies() {
+  const bodies=new Map(), discarded=new Set();
+  const frustum=new T.Frustum(), matrix=new T.Matrix4();
+  function clear() {
+    bodies.clear();
+    discarded.clear();
+  }
+  function update(camera,time,impacts,pose,live) {
+    for (const id of discarded) if (!impacts.has(id)) discarded.delete(id);
+    for (const hit of impacts.values()) {
+      if (hit.fatal && !discarded.has(hit.id) && !bodies.has(hit.id)) {
+        bodies.set(hit.id,{...hit.pose,impact:hit,bounds:new T.Box3()});
+      }
+    }
+    if (!bodies.size) return;
+    // The camera moved since the last render, including during spectator changes.
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for (const [id,e] of bodies) {
+      const key='e'+id;
+      if (!e.settled) {
+        const body=pose(key,e);
+        body.updateMatrixWorld(true);
+        e.bounds.setFromObject(body);
+        if (time-e.impact.time>=1.1) {
+          e.settled=true;
+          body.traverse(part=>{
+            part.castShadow=false;
+            part.matrixAutoUpdate=false;
+          });
+        }
+      }
+      // Check the whole posed model so a visible limb keeps its body alive.
+      if (frustum.intersectsBox(e.bounds)) live.add(key);
+      else {
+        live.delete(key);
+        bodies.delete(id);
+        if (impacts.has(id)) discarded.add(id);
+      }
+    }
+  }
+  return {clear,update};
+}

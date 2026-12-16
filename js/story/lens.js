@@ -16,6 +16,9 @@ export function createLens(renderer) {
   atlas.minFilter=T.LinearFilter;
   atlas.generateMipmaps=false;
   const uniforms={
+    heatCount:{value:0},
+    heatStart:{value:Array.from({length:4},()=>new T.Vector3())},
+    heatEnd:{value:Array.from({length:4},()=>new T.Vector4())},
     atlas:{value:atlas}, frustum:{value:new T.Vector2()}, fury:{value:0},
     bursts:{value:Array.from({length:8},()=>new T.Vector4())}, burstCount:{value:0},
     burstSizes:{value:new Float32Array(8)}, worldUp:{value:new T.Vector3()},
@@ -36,7 +39,7 @@ export function createLens(renderer) {
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
   let ready=false;
-  return function expose(scene,camera,dt,light,aim,reset,state,fury){
+  return function expose(scene,camera,dt,light,aim,reset,state,fury,flames){
     uniforms.fury.value=fury;
     renderer.getDrawingBufferSize(uniforms.resolution.value);
     const {x,y}=uniforms.resolution.value;
@@ -48,6 +51,14 @@ export function createLens(renderer) {
     renderer.render(scene,camera);
     renderer.setRenderTarget(null);
     const scale=Math.tan(T.MathUtils.degToRad(camera.fov*.5));
+    uniforms.heatCount.value=flames?.count||0;
+    for(let i=0;i<uniforms.heatCount.value;i++){
+      const {start,end,power}=flames.streams[i];
+      uniforms.heatStart.value[i].copy(start).applyMatrix4(camera.matrixWorldInverse);
+      const to=uniforms.heatEnd.value[i];
+      to.set(end.x,end.y,end.z,1).applyMatrix4(camera.matrixWorldInverse);
+      to.w=power;
+    }
     uniforms.frustum.value.set(scale*camera.aspect,scale);
     uniforms.burstCount.value=Math.min(8,state.bursts.length);
     uniforms.worldUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
@@ -83,7 +94,9 @@ const fragment=`
   uniform sampler2D picture, depths, atlas;
   uniform vec2 frustum;
   uniform float fury;
-  uniform int burstCount;
+  uniform int burstCount,heatCount;
+  uniform vec3 heatStart[4];
+  uniform vec4 heatEnd[4];
   uniform vec4 bursts[8];
   uniform float burstSizes[8];
   uniform vec3 worldUp;
@@ -145,6 +158,30 @@ const fragment=`
     c=pow(max(c,vec3(0.)),vec3(mix(1.10,.88,hand)))*visibility;
     c*=mix(vec3(.54,.74,1.12),vec3(.98,1.,.98),max(lit,hand));
     c+=beam*cone*vec3(.024,.031,.036)*(1.-hand);
+    // Shade a continuous warm volume along each stream. Reconstruct the
+    // nearest visible surface only, so a wall stops the spill at its face.
+    if(heatCount>0){
+      vec3 surface=vec3(bent*frustum,-1.)*z;
+      float warmth=0.;
+      for(int i=0;i<4;i++){
+        if(i>=heatCount)break;
+        vec3 offset=surface-heatStart[i];
+        vec3 axis=heatEnd[i].xyz-heatStart[i];
+        float along=clamp(dot(offset,axis)/max(.0001,dot(axis,axis)),0.,1.);
+        vec3 delta=offset-axis*along;
+        float radius=5.3+1.25*along;
+        float falloff=max(0.,1.-length(delta)/radius);
+        warmth+=heatEnd[i].w*falloff*falloff;
+      }
+      vec4 scenePixel=texture2D(picture,uv);
+      float hot=clamp((1.-scenePixel.a)*1.6,0.,1.);
+      vec3 warm=vec3(1.,.385,.091)*min(1.15,warmth)*(1.-.74*hand);
+      c+=warm*(.105+scenePixel.rgb*1.58);
+      // Recover saturated amber colour from the additive particle layer
+      // even where several tongues overlap in the same camera pixel.
+      vec3 ember=mix(vec3(1.,.19,.019),vec3(1.,.87,.34),smoothstep(.41,.98,1.-scenePixel.a));
+      c=mix(c,max(ember,c*vec3(1.,.51,.19)),hot);
+    }
     if(fury>0.) {
       float red=smoothstep(.02,1.3,rr);
       vec3 dim=texture2D(picture,uv).rgb*.50;

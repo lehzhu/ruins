@@ -20,6 +20,7 @@ const details={
   ammo:['Buy ammo',''], damage:['Damage',''], flashlight:['Flashlight',''], regen:['Battery regen',''], armour:['Power armour',''],
   heal:['Heal','Restore 40 HP'], grenade:['Grenade','One charge · carry up to 3'],
   smg:['2 · SMG','Rapid fire · 32 rounds'],shotgun:['3 · Shotgun','Wide spread · 6 rounds'],
+  flame:['5 · Flamethrower','Hold fire · lights the room · 60 fuel'],
   sword:['4 · Sword','Sweeping arc · unlimited'],
   resistance:['Resistance','Half damage from bites'],invisible:['Invisibility','Enemies lose sight of you'],
   frenzy:['Frenzy','Immune · eat with V or click']
@@ -40,7 +41,7 @@ export function shop(p) {
     if (key==='ammo') {
       const {mag,reserve,name}=gear[p.weapon];
       const count=Math.min(mag,mag+reserve-p.ammo-p.reserve);
-      note.textContent=mag?name+' · +'+count+' rounds · '+p.ammo+' / '+p.reserve:'Switch to a gun';
+      note.textContent=mag?name+' · +'+count+(p.weapon==='flame'?' fuel · ':' rounds · ')+p.ammo+' / '+p.reserve:'Switch to a gun';
     }
     if (key==='damage') note.textContent=gear[p.weapon].name+' · '+p.level+'/3 · +50% per tier';
     if (key==='regen') note.textContent=p.regenLevel+'/5 · +0.2/s per tier · always active';
@@ -64,7 +65,7 @@ export function hud(s,me,p,fx,heading) {
   label('hp',String(Math.ceil(p.hp)));
   label('points',p.points+' PTS');
   const frenzy=p.effect==='frenzy', sword=p.weapon==='sword';
-  label('ammo',frenzy?'FRENZY':sword?'∞':p.ammo+' / '+p.reserve);
+  label('ammo',frenzy?'FRENZY':sword?'∞':(p.weapon==='flame'?'FUEL ':'')+p.ammo+' / '+p.reserve);
   label('tier',frenzy?'[V] / CLICK · GRAB':gear[p.weapon].name+' ×'+(1+p.level*.5).toFixed(1));
   label('belt','[G] ×'+p.grenades+'  ·  [Q] '+(doses[p.dose]||'Empty'));
   label('effect',p.effect?doses[p.effect]+' '+Math.ceil(p.effectTime)+'s':'');

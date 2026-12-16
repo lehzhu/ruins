@@ -277,3 +277,47 @@ test('Matched tiers sustain the beam and surplus regenerates up to full',()=>{
   send({});
   assert.equal(p.battery,100);
 });
+
+test('Flame slot has a premium price, personal fuel, refill and reload',()=>{
+  const {p,state,send,shop}=run([0,1]);
+  shop();
+  p.points=1799;
+  send({buy:'flame'});
+  assert.equal(p.weapon,'sidearm');
+  p.points=2000;
+  send({buy:'flame'});
+  assert.deepEqual([p.points,p.weapon,p.ammo,p.reserve],[200,'flame',60,0]);
+  send({buy:'ammo'});
+  assert.deepEqual([p.points,p.ammo,p.reserve],[125,60,60]);
+  send({fire:true});
+  send({equip:'sidearm'});
+  send({equip:'flame'});
+  assert.equal(p.ammo,59);
+  send({reload:true});
+  assert.equal(p.reload,2);
+  send({},2.1);
+  assert.deepEqual([p.ammo,p.reserve],[60,59]);
+  assert.equal(state.players[1].weapon,'sidearm');
+});
+
+test('Flame lights a clear corridor, hits each exposed target once and stops at a kiosk',()=>{
+  const {p,state,enemy,send,shop}=run();
+  shop();
+  send({buy:'flame'});
+  Object.assign(p,maps[0].home);
+  const targets=state.enemies=[-.5,.5,2].map((offset,i)=>({...enemy,id:i+1,hp:5,x:p.x+3,y:p.y,z:p.z+offset}));
+  send({fire:true});
+  assert.deepEqual(targets.map(e=>e.hp),[4.15,4.15,5]);
+  assert.ok(p.flameTime>0 && p.flameReach>=3);
+  send({},.2);
+  assert.equal(p.flameTime,0);
+  shop();
+  Object.assign(targets[0],{x:p.x-2,z:p.z});
+  send({yaw:Math.PI/2,fire:true});
+  assert.ok(p.flameReach>0 && p.flameReach<1);
+  assert.equal(targets[0].hp,4.15);
+  send({},.2);
+  p.ammo=0;
+  send({fire:true});
+  assert.equal(p.flameTime,0);
+});

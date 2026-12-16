@@ -1,3 +1,4 @@
+import {solstice} from './flame-art.js';
 import {gearArt} from './gear-art.js';
 import {weapons,props,rig as rigData,idle,camera as cameraSpring} from './weapon-data.js';
 import {sample,spring,stepSpring,assemble,createBrass} from './weapon-kit.js';
@@ -139,6 +140,8 @@ export function createViewmodel(camera,onCue=()=>{}) {
   const loader = new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const swipe=swipeRig(loader,root);
   const select=gearArt(loader,rig), frenzy=frenzyRig(camera);
+  select.models.flame=solstice();
+  rig.add(select.models.flame);
   const brass=createBrass(root);
   const grenade=new T.Group();
   grenade.scale.setScalar(props.grenade.scale);
@@ -312,6 +315,7 @@ export function createViewmodel(camera,onCue=()=>{}) {
 
     // ---- moving parts ----
     const model=select.models[player.weapon];
+    if(player.weapon==='flame') values.time=t;
     model.userData.pose?.(values);
     const magazine=def.model.parts?.mag && model.getObjectByName(def.model.parts.mag.node);
     if(magazine) magazine.visible=!values.magOut;
@@ -370,9 +374,10 @@ export function createViewmodel(camera,onCue=()=>{}) {
     off.visible=offPose[1]>rigData.stowed[1]+.02;
 
     brass.update(dt);
-    flash.visible=shotClock<.045 && !!def.fire;
+    flash.visible=player.weapon!=='flame' && shotClock<.045 && !!def.fire;
     flash.material.rotation = t*56;
     light.intensity = .13 + (shotClock<.07 ? 4*(1-shotClock/.07) : 0);
+    if(player.weapon==='flame') light.intensity=.21+1.4*(values.pulse||0);
     void kick;
   }
   update.root = root;

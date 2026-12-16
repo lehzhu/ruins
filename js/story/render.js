@@ -2,8 +2,9 @@ import {beamPower} from './equipment.js';
 import { maps } from './map.js';
 import { createWorld } from './world.js';
 import {splatter} from './splatter.js';
-import { enemy, survivor, poseEnemy } from './actors.js';
+import { enemy, survivor, poseEnemy, fallenEnemies } from './actors.js';
 import { createViewmodel } from './viewmodel.js';
+import { activeFlame, createFlames } from './flame-fx.js';
 import { createLens } from './lens.js';
 import { props as weaponProps } from './weapon-data.js';
 
@@ -73,6 +74,7 @@ export function createRenderer(canvas,onSound) {
   resize();
   const view = createViewmodel(camera,name=>onSound(name));
   const expose = createLens(renderer);
+  const flames=createFlames(scene,view.root);
   const {bank,kiosk,charge} = props();
   // Thrown grenades use the same GLB as the one in the off hand, enlarged to read at range.
   let grenade=charge;
@@ -99,7 +101,7 @@ export function createRenderer(canvas,onSound) {
   scene.add(terminals);
   let world, index, time=0, zoom=0;
   // Keep poses locally after the network impact window expires.
-  const fallen=new Map();
+  const fallen=fallenEnemies();
   function load(i) {
     fallen.clear();
     index=i;
@@ -119,11 +121,12 @@ export function createRenderer(canvas,onSound) {
   const poster = new T.Group(), wrap=enemy('wrap'), bowl=enemy('bowl');
   poster.add(wrap,bowl);
   const rim = new T.PointLight(0xff5034,2.3,5);
-  poster.add(rim);
+  scene.add(rim);
   scene.add(poster);
   function title(dt) {
     time+=dt;
     view.root.visible=false;
+    flames([],null,camera,time);
     const h=maps[0].home;
     camera.position.set(h.x,2.22,h.z);
     camera.rotation.set(-.07,h.yaw+.015*Math.sin(time*.25),0,'YXZ');
@@ -205,28 +208,11 @@ export function createRenderer(canvas,onSound) {
     for (const p of state.players) if (p.hp && p!==viewer) pose('p'+p.id,p,()=>survivor(colors[p.id]),'player');
     splash(state);
     const impacts=new Map();
-    for (const hit of state.impacts) {
-      impacts.set(hit.id,hit);
-      if (hit.fatal && !fallen.has(hit.id)) fallen.set(hit.id,{...hit.pose,impact:hit});
-    }
-    for (const [id,e] of fallen) {
-      const key='e'+id;
-      if (!e.settled) {
-        pose(key,e,()=>enemy(e.kind,e.boss),'enemy');
-        if (state.time-e.impact.time>=1.1) {
-          e.settled=true;
-          actors.get(key).traverse(part=>{
-            part.castShadow=false;
-            part.updateMatrix();
-            part.matrixAutoUpdate=false;
-          });
-        }
-      } else {
-        live.add(key);
-        const body=actors.get(key);
-        body.visible=body.position.distanceToSquared(camera.position)<(camera.far+3)**2;
-      }
-    }
+    for (const hit of state.impacts) impacts.set(hit.id,hit);
+    fallen.update(camera,state.time,impacts,(key,e)=>{
+      pose(key,e,()=>enemy(e.kind,e.boss),'enemy');
+      return actors.get(key);
+    },live);
     for (const e of state.enemies) pose('e'+e.id,{...e,impact:impacts.get(e.id)},()=>enemy(e.kind,e.boss),'enemy');
     for(const g of state.grenades) pose('g'+g.id,g,()=>grenade.clone(),'grenade');
     const meal=viewer.grabbed, elapsed=.62-viewer.cooldown;
@@ -286,7 +272,7 @@ export function createRenderer(canvas,onSound) {
     const roll=cycle*intensity*(.026+.058*sprint)+bankAngle*(1-zoom);
     camera.fov=86+6*sprint*(1-zoom)-40*zoom;
     const light=beamPower(player);
-    camera.far=frenzy?95:state.bursts.length?26:4.6*Math.max(1,light);
+    camera.far=frenzy?95:state.bursts.length || state.players.some(activeFlame)?26:4.6*Math.max(1,light);
     camera.fov-=frenzy?7*Math.cos(state.time*10):0;
     camera.updateProjectionMatrix();
     camera.position.set(player.x+side*Math.cos(aim.yaw),player.y+1.62+lift,player.z-side*Math.sin(aim.yaw));
@@ -296,8 +282,18 @@ export function createRenderer(canvas,onSound) {
     world.flash.intensity=light*2.45;
     view(dt,player,gait,zoom,feedback.kick,feedback.swing,phase,sprint,feedback.slash,feedback.toss);
     updateEntities(state,dt,player);
+    const streams=flames(state.players,player,camera,time);
+    // Reuse the title light so firing never changes shader light counts.
+    rim.intensity=0;
+    if (streams.count) {
+      const source=streams.streams[0];
+      rim.position.lerpVectors(source.start,source.end,.41);
+      rim.color.setHex(0xff882f);
+      rim.distance=7.5;
+      rim.intensity=4.4*source.power;
+    }
     world.update(dt,time,[...state.players,...state.enemies]);
-    expose(scene,camera,dt,light,zoom,reset,state,pulse);
+    expose(scene,camera,dt,light,zoom,reset,state,pulse,streams);
     return zoom;
   }
   return {draw,title,camera};

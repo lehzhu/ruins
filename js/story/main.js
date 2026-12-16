@@ -14,7 +14,7 @@ let yaw=maps[0].home.yaw, pitch=0, zoom=false, fire=false, impulses={}, mapIndex
 const keys=new Set();
 const aiming=()=>{
   const me=state?.players.find(p=>p.id===id);
-  return (zoom || keys.has('KeyE')) && me?.weapon!=='sword' && me?.effect!=='frenzy';
+  return (zoom || keys.has('KeyE')) && me?.weapon!=='sword' && me?.weapon!=='flame' && me?.effect!=='frenzy';
 };
 const fx={kick:0,swing:0,slash:0,toss:0,hurt:0,hit:0,gain:0};
 const controls=()=>state && !finished && !screen;
@@ -119,7 +119,7 @@ addEventListener('keydown',e=>{
   if (e.code==='KeyR') impulses.reload=true;
   if (e.code==='KeyG') impulses.toss=true;
   if (e.code==='KeyQ') impulses.use=true;
-  if (/^Digit[1-4]$/.test(e.code)) impulses.equip=slots[Number(e.code[5])-1];
+  if (/^Digit[1-5]$/.test(e.code)) impulses.equip=slots[Number(e.code[5])-1];
   if (e.code==='KeyV') impulses.melee=true;
   keys.add(e.code);
 });
@@ -170,7 +170,7 @@ function feedback(p,dt) {
   for (const [key,length] of Object.entries({kick:.16,swing:.51,slash:.56,toss:.4,hurt:.56,hit:.17,gain:.85}))
     fx[key]=Math.max(0,fx[key]-dt/length);
   if (previous) {
-    if (p.shots>previous.shots) { fx.kick=1; sound.effect(p.weapon==='sidearm'?'shot':p.weapon) }
+    if (p.shots>previous.shots) { fx.kick=p.weapon==='flame'?.09:1; if (p.weapon!=='flame') sound.effect(p.weapon==='sidearm'?'shot':p.weapon) }
     if(p.slashes>previous.slashes) {fx.slash=1;sound.effect('slash')}
     if(p.tosses>previous.tosses) {fx.toss=1;sound.effect('toss')}
     if(p.effect && p.effect!==previous.effect) sound.effect('dose');

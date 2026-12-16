@@ -268,7 +268,22 @@ const sword={
   }
 };
 
-export const weapons={sidearm,smg,shotgun,sword};
+const recharge={
+  duration:2,
+  tracks:{
+    charge:[[0,0],[.99,.5],[1.78,1],[2,1]],
+    gun:[[0,0,0,0,0,0,0],[.45,-.062,.018,-.04,.18,-.26,.36],
+         [1.46,-.062,.018,-.04,.18,-.26,.36],[1.77,.012,-.022,0,-.06,0,-.09],[2,0,0,0,0,0,0]]
+  },
+  cues:[[.14,'solstice_rise'],[1.66,'solstice_chime']]
+};
+const flame={
+  model:{scale:1,at:[0,.027,0],muzzle:[0,0,-.306]},
+  view:{hip:[0,-.014,-.026,0,0,0],ads:[0,-.044,-.075,0,0,0],hand:[0,-.026,0],rest:[0,-.052,-.267,.08,.2,1.06],flash:.19},
+  fire:{duration:.1,tracks:{pulse:[[0,1],[.06,.92],[.1,.58]]},cues:[[0,'flame_fire']]},
+  reload:{tactical:recharge,empty:recharge}
+};
+export const weapons={sidearm,smg,shotgun,sword,flame};
 // Thrown and carried props that are not weapons slots.
 export const props={grenade:{
   file:'grenade.glb', scale:1.15, world:1.6,
@@ -305,6 +320,9 @@ export const rooms=[
 const N=(filter,a,d,gain,extra)=>({wave:'noise',filter,a,d,gain,...extra});
 const O=(wave,f,a,d,gain,extra)=>({wave,f,a,d,gain,...extra});
 export const sounds={
+  flame_fire:{vary:{pitch:.12,gain:.07},layers:[N(['lowpass',[1350,310]],.022,.145,.32),O('sine',[184,76],.02,.11,.13)]},
+  solstice_rise:{layers:[O('sine',[178,720],.43,1.15,.16),N(['bandpass',[280,2600],3],.52,.86,.13)]},
+  solstice_chime:{layers:[O('sine',[864,862],.005,.32,.12),O('sine',[1296,1294],.005,.24,.08,{at:.07})]},
   // ---- sidearm: sharp but full ----
   sidearm_fire:{gain:0.9,vary:{pitch:.035,gain:.1},layers:[
     O('sine',[74,46],.002,.16,.9,{sweep:.07,wet:.1,name:'sub'}),

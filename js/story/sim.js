@@ -72,7 +72,7 @@ function updateLight(p, dt) {
 function player(id) {
   return {
     id, hp:100, points:500, weapon:'sidearm', pack:{}, ...starter('sidearm'),
-    grenades:2, tossDelay:0, tosses:0, slashes:0,
+    flameTime:0, flameReach:0, grenades:2, tossDelay:0, tosses:0, slashes:0,
     dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
     armourLevel:0, armour:15, recoveryDelay:0, regenLevel:0, flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
     kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
@@ -140,6 +140,32 @@ function trace(p, state, reach, floor, yaw=p.yaw, pitch=p.pitch) {
   if (clear(floor, origin, end)) return {...nearest, point:end};
 }
 
+// One pulse per fuel unit. Use the same clipped reach for lighting and hits.
+function flamePulse(p,state,power,random,floor) {
+  const eye={x:p.x,y:p.y+1.62,z:p.z};
+  const cp=Math.cos(p.pitch), dx=-Math.sin(p.yaw)*cp, dz=-Math.cos(p.yaw)*cp, dy=Math.sin(p.pitch);
+  p.flameTime=.14;
+  p.flameReach=0;
+  for (let t=.125;t<=7;t+=.125) {
+    const h=floor(p.x+dx*t,p.z+dz*t);
+    if (h==null || eye.y+dy*t<h) break;
+    p.flameReach=t;
+  }
+  let first=true;
+  // Kills remove entries, so visit the group in reverse order.
+  for (let i=state.enemies.length-1;i>=0;i--) {
+    const e=state.enemies[i], x=e.x-p.x, z=e.z-p.z;
+    const y=Math.max(e.y+.2,Math.min(e.y+(e.down?.45:1.7)*e.scale,eye.y+dy*Math.hypot(x,z)/Math.max(cp,.01)));
+    const height=y-eye.y, along=x*dx+z*dz+height*dy;
+    if (along<=0 || along>p.flameReach) continue;
+    if (Math.hypot(x-dx*along,z-dz*along,height-dy*along)>.42*e.scale+.19*along) continue;
+    const point={x:e.x,y,z:e.z};
+    if (!clear(floor,eye,point)) continue;
+    if (first) { p.lastGain=0; first=false }
+    damage(p,state,e,'body',power,random,point);
+  }
+}
+
 function fire(p, state, melee, random, floor) {
   const item=gear[p.weapon];
   const sword=!melee && p.weapon==='sword';
@@ -148,6 +174,7 @@ function fire(p, state, melee, random, floor) {
   else { p.shots++; p.ammo-- }
   p.cooldown=melee ? .55 : item.delay;
   const power=melee?1:item.power*(1+p.level*.5);
+  if (!melee && p.weapon==='flame') return flamePulse(p,state,power,random,floor);
   const reach=melee?1.8:sword?2.55:Infinity;
   const hits=new Map();
   const count=melee?1:sword?9:p.weapon==='shotgun'?7:1;
@@ -198,12 +225,52 @@ function damage(p,state,enemy,region,power,random,point) {
   p.points+=gain;
 }
 
+// Constrain a step to the near side of each live body, keeping the part
+// parallel to its surface. Both the initial step and the slide go through
+// the map collision routine so they respect walls, kiosks and stair heights.
+function moveAmong(floor, actor, blockers, dx, dz) {
+  if (!dx && !dz) return;
+  const {x, y, z} = actor;
+  const candidate = {x, y, z};
+  const reach = Math.hypot(dx, dz);
+  move(floor, candidate, dx, dz);
+  for (let pass = 0; pass < 3; pass++) {
+    let blocked = false;
+    for (const other of blockers) {
+      if (!other.hp || Math.abs(other.y - y) > 1.8) continue;
+      const radius = .31 + (other.down ? .25 : .42) * (actor.scale ?? other.scale ?? 1);
+      const ox = x - other.x, oz = z - other.z;
+      if (Math.abs(ox) > radius + reach || Math.abs(oz) > radius + reach) continue;
+      const dist = Math.hypot(ox, oz);
+      // A survivor standing on a recovering enemy must be able to leave.
+      if (!dist) continue;
+      const nx = ox / dist, nz = oz / dist;
+      const penetration = Math.min(radius, dist) -
+        ((candidate.x - other.x) * nx + (candidate.z - other.z) * nz);
+      if (penetration < 1e-8) continue;
+      blocked = true;
+      const sx = candidate.x - x + nx * penetration;
+      const sz = candidate.z - z + nz * penetration;
+      candidate.x = x;
+      candidate.y = y;
+      candidate.z = z;
+      move(floor, candidate, sx, sz);
+    }
+    if (!blocked) {
+      Object.assign(actor, candidate);
+      return;
+    }
+  }
+  // Pinned against a wall or between several bodies. Stay on valid ground.
+}
+
 function updatePlayer(p, input, state, dt, random, first, floor) {
+  p.flameTime=dec(p.flameTime,dt);
   p.effectTime=dec(p.effectTime,dt);
   if (!p.effectTime) p.effect=null;
   if (!p.hp) return;
   recover(p,dt);
-  move(floor, p, ...control(p, input, dt));
+  moveAmong(floor, p, state.enemies, ...control(p, input, dt));
   if (first && input.light && p.battery > 0) p.light = !p.light;
   updateLight(p, dt);
   for (let i = state.drops.length - 1; i >= 0; i--) {
@@ -243,7 +310,7 @@ function updatePlayer(p, input, state, dt, random, first, floor) {
   }
 }
 
-function approach(enemy, toward, floor, dt, enemies) {
+function approach(enemy, toward, floor, dt, enemies, players) {
   const dx = toward.x - enemy.x, dz = toward.z - enemy.z, len = Math.hypot(dx, dz);
   if (len < .001) return;
   enemy.yaw = Math.atan2(dx, dz);
@@ -257,7 +324,7 @@ function approach(enemy, toward, floor, dt, enemies) {
       vz += dt * z * 1.8;
     }
   }
-  move(floor, enemy, vx, vz);
+  moveAmong(floor, enemy, players, vx, vz);
 }
 
 const biteDelay={falafel:.2,wrap:.35,bowl:.46,stack:.58};
@@ -306,7 +373,7 @@ function tickEnemy(e, state, nav, dt, visible) {
         e.rush = dec(e.rush, dt);
         e.attack = 1;
         const x = e.x, z = e.z;
-        move(floor, e, Math.sin(e.yaw) * 10 * dt, Math.cos(e.yaw) * 10 * dt);
+        moveAmong(floor, e, state.players, Math.sin(e.yaw) * 10 * dt, Math.cos(e.yaw) * 10 * dt);
         const victim = visible.find(p => p.hp && distance(e, p) < 1.35 && clear(floor, e, p, true));
         if (victim) {
           if (victim.effect!=='frenzy') takeHit(victim,30);
@@ -317,7 +384,7 @@ function tickEnemy(e, state, nav, dt, visible) {
       }
     }
   }
-  if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies);
+  if (!direct || dist > 1.1 * e.scale) approach(e, toward, floor, dt, state.enemies, state.players);
   if (inReach && !e.bite) {
     e.prey=target.id;
     e.anticipation=(e.anticipation||0)+dt/(e.boss?.66:biteDelay[e.kind]??.35);

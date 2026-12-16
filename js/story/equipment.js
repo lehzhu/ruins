@@ -4,11 +4,12 @@ export const gear = {
   sidearm: {name:'Sidearm', mag:15, reserve:90, reload:1.9, delay:.22, power:1},
   smg: {name:'SMG', mag:32, reserve:160, reload:1.55, delay:.085, power:.72},
   shotgun: {name:'Shotgun', mag:6, reserve:36, reload:2.35, delay:.82, power:.78},
-  sword: {name:'Sword', mag:0, reserve:0, reload:0, delay:.59, power:3}
+  sword: {name:'Sword', mag:0, reserve:0, reload:0, delay:.59,power:3},
+  flame:{name:'Flamethrower',mag:60,reserve:180,reload:2,delay:.1,power:.85}
 };
 export const slots=Object.keys(gear);
 export const doses = {frenzy:'Frenzy', resistance:'Resistance', invisible:'Invisibility'};
-export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,grenade:300,frenzy:4000,resistance:500,invisible:500};
+export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],regen:[150,300,500,800,1200],armour:[300,700,1400],smg:300,shotgun:400,sword:250,flame:1800,grenade:300,frenzy:4000,resistance:500,invisible:500};
 // One tier per player, shared across all equipment slots.
 export const beamLevels=[1,1.35,1.7,2.05,2.2,2.35];
 export const beamPower=p=>p.light && p.battery>0 ? beamLevels[p.flashLevel??0] : 0;
