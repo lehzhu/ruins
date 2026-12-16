@@ -429,7 +429,7 @@ function reload() {
       [tRel, () => { if (empty) { w.slideBack = false; chamberFromMag(w); pistol ? SND.slideF() : SND.boltF(); SW.v.z -= .4; SW.rv.x -= 1; w.cyc = -9 } }]],
     onCancel: () => dock(U.mag), onEnd: () => dock(U.mag) }); return true;
 }
-function supportPose(out) { const g = gun(); if (!g) return cpy(HL.rest, out); const a = findAnchor('gripL'); return anchorPose(a, WD[cur.kind].twoHand ? 'wrap' : 'hold', out) }
+function supportPose(out) { const g = gun(); if (!g) return ST.item && ST.item.gL ? anchorPose(ST.item.gL, ST.item.gL.userData.F || 'hold', out) : cpy(HL.rest, out); const a = findAnchor('gripL'); return anchorPose(a, WD[cur.kind].twoHand ? 'wrap' : 'hold', out) }
 function inspect() { if (busy() || cur.fists) { if (cur.fists && !busy()) fidget('look'); return } const pistol = cur.kind === 'pistol'; SND.cloth(1);
   run({ name: 'inspect', dur: 3.2, soft: true, W: [[0, [0, 0, 0], [0, 0, 0]], [.55, pistol ? [-.07, .05, .06] : [-.06, .05, .05], [.2, 1.15, .35]], [1.4, pistol ? [-.07, .055, .06] : [-.06, .055, .05], [.25, 1.25, .3]], [1.95, pistol ? [-.03, .05, .05] : [0, .04, .03], [.1, -.7, -.55]], [2.65, pistol ? [-.03, .05, .05] : [0, .04, .03], [.14, -.75, -.5]], [3.2, [0, 0, 0], [0, 0, 0]]], ev: [[1.5, () => SND.cloth(.7)], [2.7, () => SND.cloth(.7)]] }) }
 function bash() {
@@ -476,14 +476,88 @@ function grant(p) { if (p.kind === 'ammo') give('ammo'); else give(p.kind, p.amm
 function interact() { const p = API.lookPickup; if (p && !p.taken) return take(p); return false }
 
 // ---------------- generic held item (lexicon items, SHARK): the firing hand grips it
-function hold(obj, opts) {
-  if (ST.item) { sw.remove(ST.item.g); ST.item = null } if (!obj) return; opts = opts || {}; const g = new T.Group(); g.add(obj); sw.add(g); vmAll(obj, opts.cloneMaterials !== false);
-  const it = ST.item = { g, obj, two: !!opts.two, shark: !!opts.shark, weapon: !!opts.weapon, drawK: 0 };
-  if (opts.shark) { const sg = obj.userData.shark || obj, rigO = sg.userData.rig || sg; it.gR = anchor(rigO, 'gripR', [.035, -.085, .2], [-.1, .45, -1], [1, .15, -.05]); it.gL = anchor(rigO, 'gripL', [-.06, -.07, -.02], [.6, .5, -.6], [-.55, -.7, -.45]) }
-  else { g.position.set(opts.weapon ? .17 : .15, opts.weapon ? -.17 : -.2, opts.weapon ? -.5 : -.44); it.gR = new T.Object3D(); g.add(it.gR); if (opts.weapon) { it.gR.position.set(.022, -.035, .25); qFB([-.08, .42, -1], [1, .15, 0], it.gR.quaternion) } else { it.gR.position.set(.05, -.09, .1); qFB([-.3, .75, -.6], [.6, -.35, -.7], it.gR.quaternion) } it.base = g.position.clone() }
-  SND.cloth(1);
+// ---------------- held lexicon weapons (slots 2-5): canonical orientation, class hold poses, sights found on the model
+// Weapon space after canon(): bore / blade along -Z, top +Y, real-world metres.  data/assets/weapons.json is authored +Z forward, +Y up, in metres;
+// anything else (scans, noun assets) is aligned from its bounding box: long axis forward, heavy end (head, blade) away from the hand, wide side vertical.
+const SCAN_FIX = { crowbar_01: { flip: 0 }, machete: {}, baseball_bat: {}, antique_katana_01: {} }; // per-scan overrides: { flip: 0|1, roll: radians }
+function boxesOf(rootO) { rootO.updateMatrixWorld(true); const inv = new T.Matrix4().copy(rootO.matrixWorld).invert(), out = []; rootO.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.noBox) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); out.push({ b, c: b.getCenter(V()), s: b.getSize(V()), o }) }); return out }
+function classOf(meta, len) { const w = (meta.word || '').toLowerCase(), b = meta.b;
+  if (/bow\b/.test(w) && !/cross/.test(w)) return 'bow';
+  if (b === 'gun' || b === 'rocket' || b === 'lance' || b === 'flare' || b === 'grapple') return b === 'rocket' || /launcher|mortar|bazooka|flamethrower|rotary|heavy machine/.test(w) ? 'launcher' : len < .46 ? 'handgun' : 'long';
+  if (b === 'melee' || b === 'smash') return /knuckle/.test(w) ? 'thrown' : len < .8 ? 'melee1' : 'melee2';
+  return 'thrown' }
+function canon(obj, meta) {
+  const spec = meta.spec, isW = !!(spec && spec.kind === 'weapon' && spec.parts && !meta.scan), g0 = new T.Group(), g1 = new T.Group(), g2 = new T.Group(), M = new T.Group(); g0.add(obj); g1.add(g0); g2.add(g1); M.add(g2);
+  const fix = meta.scan && SCAN_FIX[meta.scan] || {}; let bx = new T.Box3().setFromObject(M), sz = bx.getSize(V());
+  const wantCls = classOf(meta, Math.max(sz.x, sz.y, sz.z)), gunLike = wantCls === 'handgun' || wantCls === 'long' || wantCls === 'launcher', stick = gunLike || wantCls === 'melee1' || wantCls === 'melee2';
+  if (wantCls === 'bow') { if (sz.z >= sz.y && sz.z >= sz.x) g0.rotation.x = Math.PI / 2; else if (sz.x > sz.y) g0.rotation.z = Math.PI / 2 }        // limbs vertical
+  else if (isW) g0.rotation.y = Math.PI;
+  else if (stick) { if (sz.x >= sz.y && sz.x >= sz.z) g0.rotation.y = Math.PI / 2; else if (sz.y >= sz.z) g0.rotation.x = -Math.PI / 2; else g0.rotation.y = Math.PI;
+    // which end is the business end: the heavier one (vertex centroid) goes forward
+    M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); const mid = (bx.min.z + bx.max.z) / 2; let cz = 0, n = 0, cy = 0, cx = 0; const v = V(), inv = new T.Matrix4().copy(M.matrixWorld).invert();
+    M.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position, k = pa.normalized ? 1 / 32767 : 1, m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), st = Math.max(1, Math.floor(pa.count / 600)); for (let i = 0; i < pa.count; i += st) { v.set(pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k).applyMatrix4(m); cz += v.z; cy += v.y; cx += v.x; n++ } }); cz /= n || 1;
+    let flip = cz > mid; if (gunLike) flip = !flip; if (fix.flip) flip = !flip; if (flip) g1.rotation.y = Math.PI;
+    M.updateMatrixWorld(true); sz = new T.Box3().setFromObject(M).getSize(V()); if (sz.x > sz.y * 1.25) g2.rotation.z = Math.PI / 2; if (fix.roll) g2.rotation.z += fix.roll }
+  // scale: metres as authored; a noun asset is fitted to its stated size; nothing longer than 2.6 m or smaller than a fist
+  M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); sz = bx.getSize(V()); let L = Math.max(sz.x, sz.y, sz.z) || .1, k = 1; if (!isW && !meta.scan && spec && spec.size) k = clamp(spec.size, .12, 2.2) / L; if (L * k > 2.6) k = 2.6 / L; if (L * k < .09) k = .09 / L; g2.scale.setScalar(k);
+  M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); g2.position.x = -(bx.min.x + bx.max.x) / 2; M.updateMatrixWorld(true);
+  const B = boxesOf(M); bx = new T.Box3(); B.forEach(q => bx.union(q.b)); sz = bx.getSize(V()); const len = sz.z, cls = classOf(meta, wantCls === 'bow' ? sz.y : len), zF = bx.min.z, zR = bx.max.z, C = { g: M, cls, len, box: bx, sight: null, scope: null };
+  if (cls === 'handgun' || cls === 'long' || cls === 'launcher') {
+    // grip: the lowest-reaching compact part behind the middle; muzzle: the front-most part; sights: the top line over the bore
+    let grip = null; for (const q of B) { if (q.c.z < zF + len * .42 || q.s.z > Math.max(.09, len * .3) || q.s.y < .035) continue; if (!grip || q.b.min.y < grip.b.min.y - .004 || (Math.abs(q.b.min.y - grip.b.min.y) <= .004 && q.c.z > grip.c.z)) grip = q }
+    if (cls !== 'handgun' && grip) { for (const q of B) { if (q !== grip && q.s.z <= Math.max(.09, len * .3) && q.s.y >= .035 && q.c.z > grip.c.z + .03 && q.b.min.y < grip.b.max.y - .02 && q.c.z < zR - .08) grip = q } } // a magazine hangs lower than the pistol grip, which sits behind it
+    C.G = grip ? V(0, grip.b.max.y - Math.min(.045, grip.s.y * .45), grip.c.z) : V(0, bx.min.y + sz.y * .35, zR - len * (cls === 'handgun' ? .25 : .38));
+    let front = B[0]; for (const q of B) if (q.b.min.z < front.b.min.z - .002 || (Math.abs(q.b.min.z - front.b.min.z) <= .002 && q.s.x * q.s.y > front.s.x * front.s.y)) front = q; C.muzzle = V(front.c.x, front.c.y, front.b.min.z);
+    let top = -9, rearZ = zR, scope = null; for (const q of B) { if (q.b.min.x > .014 || q.b.max.x < -.014) continue; top = Math.max(top, q.b.max.y) }
+    for (const q of B) { const gp = q.o.geometry.parameters || {}; if (q.o.geometry.type === 'CylinderGeometry' && q.s.z > Math.max(.07, q.s.x * 2) && Math.abs(q.s.x - q.s.y) < .004 && q.s.x >= .022 && q.b.max.y > top - .012 && q.c.y > C.muzzle.y + .02) scope = q }
+    for (const q of B) if (q.b.max.y > top - .006 && Math.abs(q.c.x) < .02) rearZ = Math.max(q.c.z, rearZ === zR ? -9 : rearZ);
+    if (scope) { const gp = scope.o.geometry.parameters, og = new T.CylinderGeometry(gp.radiusTop, gp.radiusBottom, gp.height, 20, 1, true); scope.o.geometry = og; scope.o.material = scope.o.material.clone(); scope.o.material.side = T.DoubleSide; C.scope = scope; C.sight = V(scope.c.x, scope.c.y, scope.b.max.z) } else C.sight = V(0, top + .0015, rearZ);
+    C.fore = V(0, C.muzzle.y - .012, lerp(C.G.z, C.muzzle.z, cls === 'launcher' ? .42 : .5)); C.port = V(.022, C.muzzle.y, C.G.z - .05);
+  } else if (cls === 'melee1' || cls === 'melee2') { let rear = B[0]; for (const q of B) if (q.b.max.z > rear.b.max.z) rear = q; const pole = len > 1.45, gz = zR - (pole ? len * .28 : Math.min(.11, len * .2));
+    let yy = rear.c.y, xx = rear.c.x; for (const q of B) if (q.b.min.z <= gz && q.b.max.z >= gz && q.s.z > len * .3) { yy = q.c.y; xx = q.c.x } C.G = V(xx, yy, gz); C.fore = V(xx, yy, gz - (pole ? len * .26 : Math.min(.3, len * .3))); C.muzzle = V(0, yy, zF) }
+  else if (cls === 'bow') { C.G = bx.getCenter(V()); C.muzzle = V(C.G.x, C.G.y + .02, bx.min.z) }
+  else { C.G = V(0, (bx.min.y + bx.max.y) / 2, (zF + zR) / 2); C.muzzle = V(0, C.G.y, zF) }
+  return C;
 }
-function swing() { ST.swing = .32; SND.whoosh(1.2); ST.lungeV += 1.2; ST.rollV += 1 }
+// class hold poses.  hp: where the grip sits at the hip (sway space), hr: weapon rotation about the grip, eye: grip distance ahead of the eye when aimed,
+// r / l: wrist offset from the grip / support point and the hand's finger + back directions in weapon space.
+const HC = {
+  handgun: { hp: [.062, -.143, -.34], hr: [0, .07, -.05], eye: .34, zoom: .2, r: { o: [.026, -.005, .105], f: [-.08, .3, -1], b: [1, .12, -.06], F: 'grip' }, l: { o: [-.07, -.05, .06], f: [.52, .3, -.82], b: [-.8, -.25, -.55], F: 'wrap', at: 'G' } },
+  long: { hp: [.082, -.19, -.2], hr: [0, .035, 0], eye: .1, zoom: .3, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.04, -.062, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
+  launcher: { hp: [.1, -.17, -.17], hr: [0, .03, 0], eye: .07, zoom: .22, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.045, -.07, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
+  melee1: { hp: [.165, -.2, -.36], hr: [.95, .3, -.14], r: { o: [.03, .06, .045], f: [0, -.8, -.6], b: [1, 0, 0], F: 'fist' } },
+  melee2: { hp: [.125, -.25, -.3], hr: [.62, .42, -.1], r: { o: [.03, .06, .045], f: [0, -.8, -.6], b: [1, 0, 0], F: 'fist' }, l: { o: [-.03, .06, .045], f: [0, -.8, -.6], b: [-1, 0, 0], F: 'fist', at: 'fore' } },
+  thrown: { hp: [.15, -.165, -.36], hr: [0, .25, 0], r: { o: [.03, -.055, .08], f: [-.2, .45, -1], b: [.35, -1, 0], F: 'hold' } },
+  bow: { hp: [-.09, -.12, -.44], hr: [0, 0, .38], eye: .5, zoom: .16, l: { o: [-.02, 0, .075], f: [0, 0, -1], b: [-1, 0, 0], F: 'fist', at: 'G' } }
+};
+function hold(obj, opts) {
+  if (ST.item) { sw.remove(ST.item.g); ST.item = null; if (act && (act.item || act.name === 'reload')) act = null } if (!obj) return; opts = opts || {}; const g = new T.Group(); sw.add(g); vmAll(obj, opts.cloneMaterials !== false);
+  const it = ST.item = { g, obj, shark: !!opts.shark, drawK: 0, hipP: V(), hipR: V(), adsP: null, zoom: .2, cls: 'item' };
+  if (opts.shark) { g.add(obj); const sg = obj.userData.shark || obj, rigO = sg.userData.rig || sg; it.gR = anchor(rigO, 'gripR', [.035, -.085, .2], [-.1, .45, -1], [1, .15, -.05]); it.gL = anchor(rigO, 'gripL', [-.06, -.07, -.02], [.6, .5, -.6], [-.55, -.7, -.45]); it.cls = 'shark'; it.adsP = V(-sg.position.x, -.072 - sg.position.y, .05); it.mz = sg.userData.muzzle || null; it.zoom = .2 }
+  else { const C = canon(obj, opts.meta || { b: opts.weapon ? 'melee' : 'throw' }), h = HC[C.cls], G = C.G; it.C = C; it.cls = C.cls; C.g.position.copy(G).negate(); g.add(C.g); it.hipP.fromArray(h.hp); it.hipR.fromArray(h.hr); it.zoom = C.scope ? .55 : h.zoom || 0;
+    if (C.cls === 'melee2' && C.len > 1.45) { it.hipR.set(.3, .3, -.05); it.hipP.set(.14, -.24, -.2) }
+    const A = (d, at) => { const o = new T.Object3D(); o.position.set(at.x - G.x + d.o[0], at.y - G.y + d.o[1], at.z - G.z + d.o[2]); qFB(d.f, d.b, o.quaternion); o.userData.F = d.F; g.add(o); return o };
+    if (h.r) it.gR = A(h.r, G); if (h.l) it.gL = A(h.l, h.l.at === 'fore' && C.fore ? C.fore : G);
+    it.mz = new T.Object3D(); it.mz.position.copy(C.muzzle).sub(G); g.add(it.mz); if (C.port) { it.port = new T.Object3D(); it.port.position.copy(C.port).sub(G); g.add(it.port) }
+    if (C.sight) { const eyeD = C.scope ? Math.max(.055, .07) : h.eye, zW = C.scope ? -eyeD - C.sight.z : Math.min(-eyeD - G.z, -.06 - C.sight.z); it.adsP = V(G.x - C.sight.x, G.y - C.sight.y, zW + G.z) } // the sight line, as found on this model, goes through the lens
+    else if (C.cls === 'bow') it.adsP = V(-.03, -.02, -.5);
+    const w = (opts.meta && opts.meta.word || '').toLowerCase(), tags = opts.meta && opts.meta.spec && opts.meta.spec.tags || [], am = opts.meta && opts.meta.spec && opts.meta.spec.stats && opts.meta.spec.stats.ammo;
+    it.energy = tags.indexOf('power') >= 0; it.quiet = C.cls === 'bow' || /crossbow|blowgun|sling|harpoon|tranq|nail|throwing|shuriken|javelin/.test(w) || am === 'arrow' || am === 'thrown';
+    it.flash = it.energy || it.quiet || /flamethrower/.test(w) ? null : am === 'shell' || /shotgun|blunderbuss|musket|flintlock/.test(w) ? 'shotgun' : C.cls === 'handgun' ? 'pistol' : 'carbine';
+    it.shell = !it.flash || /revolver|flintlock|musket|blunderbuss|sawed|launcher|zip/.test(w) ? null : am === 'shell' ? '12ga' : C.cls === 'handgun' ? '9mm' : '556' }
+  it.canAds = !!it.adsP; SND.cloth(1); return it;
+}
+// a shot from the held lexicon gun: sound, recoil, flash on the model's own muzzle, smoke, brass from its port.  The game resolves the hit (bullet()).
+function itemFire(o) { const it = ST.item; if (!it) return null; o = o || {}; const heavy = !!(o.heavy || o.pellets), mz = it.mz; cam.getWorldDirection(_dir); const tip = mz ? mz.getWorldPosition(V()) : cam.getWorldPosition(V());
+  if (it.flash && FXI && mz) { FXI.muzzle(tip, _dir, it.flash, mz); FXI.heat(heavy ? 2 : 1, mz, it.port) } if (it.shell && it.port && FXI) FXI.shell(apparent(it.port.getWorldPosition(V())), cam.getWorldQuaternion(Qn()), it.shell, [1.7, 1.2, .4]);
+  if (it.energy) { SND.o(0, .16, 1900, 320, .22, 'sawtooth'); SND.n(0, .1, 6000, 1800, 3, .16, 'bandpass'); SND.o(0, .2, 160, 60, .3) } else if (it.quiet) { SND.o(0, .09, 240, 120, .3, 'triangle'); SND.n(0, .08, 2400, 700, 2, .2, 'bandpass') } else SND.shot(it.flash === 'shotgun' ? 'shotgun' : it.cls === 'handgun' ? 'pistol' : 'carbine');
+  const k = (it.quiet ? .012 : it.energy ? .02 : o.pellets ? .11 : heavy ? .075 : it.cls === 'handgun' ? .042 : .034) * (1 - .35 * ST.adsK), push = it.quiet ? .25 : it.energy ? .4 : o.pellets ? 1.8 : heavy ? 1.3 : it.cls === 'handgun' ? 1 : .7;
+  if (P) { P.pitch = Math.min(1.5, P.pitch + k * .3); P.yaw += rnd(-1, 1) * k * .1 } ST.kpv += k * 9; ST.kyv += rnd(-1, 1) * k * 3; SW.v.z += .55 * push; SW.v.y += .12 * push; SW.rv.x += 1.7 * push * (1 - .4 * ST.adsK); SW.rv.z += rnd(-1, 1) * .5 * push; ST.idle = 0; ST.heat = Math.min(6, ST.heat + 1); if (H.shake) H.shake(heavy ? .14 : .05); return tip }
+function itemReload(dur, done) { const it = ST.item; if (!it || busy()) return false; const bow = it.cls === 'bow' || it.quiet; SND.cloth(1); if (P) P.ads = false;
+  const sup = () => it.gL ? anchorPose(it.gL, it.gL.userData.F || 'hold', mk()) : cpy(HL.rest, mk()), belt = () => cpy(HL.belt, mk());
+  run({ name: 'reload', item: true, hard: true, dur, L: it.cls === 'bow' ? null : [[0, sup], [dur * .3, belt], [dur * .45, belt], [dur * .72, sup], [dur, sup]], Rk: it.cls === 'bow' ? [[0, () => cpy(ARMS.r.cur, mk())], [dur * .5, HP.belt], [dur, HP.rest]] : null, itemTilt: [dur * .15, dur * .8, bow ? .5 : 1],
+    ev: [[dur * .3, () => bow ? SND.grab() : SND.magOut()], [dur * .72, () => { bow ? SND.creak() : SND.magIn(); SW.v.y += .3; SW.rv.x -= .8 }], [dur * .9, () => { if (!bow && dur > 1.5) SND.slideF() }]], onEnd: () => done && done() }); return true }
+function swing() { ST.swing = .4; SND.whoosh(1.3); SND.cloth(1); ST.lungeV += 1.4; ST.rollV += 1.2; ST.stam = Math.max(0, ST.stam - 9); ST.stamT = .6 }
 
 // ---------------- damage taken: a raised guard soaks most of a frontal hit and costs stamina
 function absorb(n, from) { if (!ST.block || ST.blockK < .5) { ST.guard = 1; ST.guardT = 4; return n } let front = true; if (from && cam) { cam.getWorldPosition(_o); cam.getWorldDirection(_dir); _dd.set(from.x - _o.x, 0, from.z - _o.z).normalize(); front = _dd.dot(_dir) > .1 } if (!front) return n;
@@ -511,8 +585,11 @@ function update(dt, inp) {
   let w = cur, d = WD[w.kind];
   if (w.fists && ST.holding) { ST.hold += dt; if (ST.hold > .24 && !busy() && !ST.heavy && ST.stam >= 10) { ST.heavy = true; ST.guard = 1; ST.guardT = 4; SND.cloth(1.3) } }
   ST.comboT -= dt; if (ST.comboT <= 0) ST.combo = 0; ST.guardT -= dt; if (ST.guardT <= 0 && !ST.block && !ST.heavy) ST.guard = Math.max(0, ST.guard - dt * 1.6); else if (ST.guardT > 0 || ST.block) ST.guard = Math.min(1, ST.guard + dt * 7);
-  ST.block = w.fists && ST.alt && !(act && act.punch); ST.blockK += ((ST.block ? 1 : 0) - ST.blockK) * Math.min(1, dt * 16);
-  const wantAds = !w.fists && ST.alt && !busy() && ST.sprintK < .5; if (P && !ST.item) P.ads = wantAds; ST.adsK += ((wantAds ? 1 : 0) - ST.adsK) * Math.min(1, dt * 11);
+  ST.block = w.fists && !ST.item && ST.alt && !(act && act.punch); ST.blockK += ((ST.block ? 1 : 0) - ST.blockK) * Math.min(1, dt * 16);
+  ST.blockK2 = (ST.blockK2 || 0) + ((ST.item && !ST.item.canAds && ST.alt ? 1 : 0) - (ST.blockK2 || 0)) * Math.min(1, dt * 12); // a melee item raised across the body
+  // aim down sights: right mouse with any firearm (roster, lexicon gun, SHARK, bow).  Heavier guns come up slower; the zoom trails the pose.
+  const canAds = ST.item ? ST.item.canAds : !w.fists, wantAds = canAds && ST.alt && !busy() && ST.sprintK < .5, aw = ST.item ? (ST.item.cls === 'handgun' ? 12 : ST.item.cls === 'launcher' ? 6.5 : 8.5) : w.kind === 'pistol' ? 12 : 9;
+  if (P) P.ads = wantAds; ST.adsK += ((wantAds ? 1 : 0) - ST.adsK) * Math.min(1, dt * aw); ST.zoomK = (ST.zoomK || 0) + (ST.adsK * (ST.item ? ST.item.zoom : w.fists ? 0 : d.adsFov) - (ST.zoomK || 0)) * Math.min(1, dt * 7);
   if (!w.fists && ST.trig && !ST.semi) { if (!busy()) { ST.semi = true; trigger() } else if (act.name === 'reload' && act.interruptible) { ST.semi = true; cancelReload() } }
   stepAct(dt); pickTick(dt); w = cur; d = WD[w.kind];
   // ---- idle fidgets and glances at the hands
@@ -524,12 +601,13 @@ function update(dt, inp) {
   ST.kpv += (-ST.kp * 120 - ST.kpv * 17) * dt; const dkp = ST.kpv * dt; ST.kp += dkp; ST.kyv += (-ST.ky * 120 - ST.kyv * 17) * dt; const dky = ST.kyv * dt; ST.ky += dky;
   let look = 0; if (act && act.look) look = bump(act.t, act.look[0] - .4, act.look[1] + .5) * act.look[2]; if (act && act.dip) look = Math.max(look, bump(act.t, act.dip[0], act.dip[1]) * act.dip[2]); ST.look += (look - ST.look) * Math.min(1, dt * 5);
   if (P) { P.pitch = clamp(P.pitch + dkp * .01, -1.5, 1.5); P.yaw += dky * .01 }
+  { const bz = ST.adsK * (1 + clamp((40 - ST.stam) / 40, 0, 1) * 2.5) * (1 + (ST.zoomK || 0) * 1.5) * (inp.reduced ? .2 : 1); cam.rotation.x += Math.sin(ST.t * 1.25) * .0032 * bz; cam.rotation.y += Math.sin(ST.t * .8 + 1.3) * .0026 * bz }
   cam.rotation.x += ST.kp * .01 - ST.look - ST.land * .03; cam.rotation.y += ST.ky * .01; cam.rotation.z += ST.roll * .01 + (pp ? 0 : Math.sin(ST.stride) * .004 * ST.moveK * (1 + ST.sprintK));
   if (ST.lunge) { cam.getWorldDirection(_dir); _dir.y *= .3; cam.position.addScaledVector(_dir, clamp(ST.lunge, -.05, .2) * .1) }
   cam.updateMatrixWorld();
   // ---- sway group: mouse lag, breathing, stride bob, sprint, landing
   const mvx = clamp(SW.mx * .0016, -1.2, 1.2), mvy = clamp(SW.my * .0016, -1.2, 1.2); SW.mx *= Math.pow(.02, dt * 8); SW.my *= Math.pow(.02, dt * 8);
-  const ads = ST.adsK, hip = 1 - ads * .85, tired = clamp((40 - ST.stam) / 40, 0, 1), brf = 1.5 + tired * 2.2, br = Math.sin(ST.t * brf), br2 = Math.sin(ST.t * brf + .9), tr = Math.sin(ST.t * 7.3) * Math.sin(ST.t * 3.1) * (.0009 + tired * .0025);
+  const ads = ST.adsK, hip = 1 - ads * .93, tired = clamp((40 - ST.stam) / 40, 0, 1), brf = 1.5 + tired * 2.2, br = Math.sin(ST.t * brf), br2 = Math.sin(ST.t * brf + .9), tr = Math.sin(ST.t * 7.3) * Math.sin(ST.t * 3.1) * (.0009 + tired * .0025);
   const sph = ST.stride, mK = ST.moveK * (1 + ST.sprintK * .9), bx = Math.sin(sph) * .013 * mK, by = -Math.abs(Math.cos(sph)) * .017 * mK;
   _st.set(bx * hip - mvx * .028 * hip + tr, by * hip + br * (.0042 + tired * .006) * hip - mvy * .02 * hip - ST.land * .09, ST.land * .03);
   _sr.set(br2 * (.011 + tired * .02) * hip + mvy * .07 * hip + ST.land * .22, -mvx * .09 * hip + Math.sin(sph) * .012 * mK, mvx * .11 * hip + Math.sin(sph) * .03 * mK * hip);
@@ -547,8 +625,13 @@ function update(dt, inp) {
     if (U.bolt && !d.pump) { const back = w.slideBack ? 1 : cy < .025 ? cy / .025 : cy < .075 ? 1 - (cy - .025) / .05 : 0; U.bolt.position.z = U.boltZ + back * .044 }
     if (U.pump) { let k = 0; if (act && act.name === 'pump') k = bump(act.t, .12, .44); if (act && act.pumpOpen) k = Math.max(k, ss((act.t - act.pumpOpen[0]) / .12) * (1 - ss((act.t - act.pumpOpen[1]) / .1))); U.pump.position.z = k * .095; U.bolt.position.z = U.boltZ + k * .05 }
   }
-  if (ST.item) { const it = ST.item; it.drawK = Math.min(1, it.drawK + dt * 2.6); const dr = 1 - ss(it.drawK); ST.swing = Math.max(0, ST.swing - dt); const s = ST.swing > 0 ? Math.sin((1 - ST.swing / .32) * Math.PI) : 0;
-    if (it.base) { it.g.position.set(it.base.x - s * .22, it.base.y - dr * .35 + s * .05, it.base.z - s * .22); it.g.rotation.set(-dr * .9 - s * 1.0, s * .7, s * .9) } else { it.g.position.set(0, -dr * .35, 0); it.g.rotation.set(-dr * .9, 0, 0) } }
+  if (ST.item) { const it = ST.item, a = it.adsP ? ST.adsK : 0; it.drawK = Math.min(1, it.drawK + dt * 2.6); const dr = 1 - ss(it.drawK); ST.swing = Math.max(0, ST.swing - dt);
+    let rx = 0, ry = 0, rz = 0, px = 0, py = 0, pz = 0; if (ST.swing > 0) { const t = 1 - ST.swing / .4, wind = ss(t / .28), hit = ss((t - .28) / .2), rec = 1 - ss((t - .55) / .45), kk = (wind * .5 - hit * 1.9) * rec; rx = kk; ry = hit * rec * .55; rz = hit * rec * .5; px = -hit * rec * .16; pz = -hit * rec * .14 + wind * rec * .06; py = -hit * rec * .05 }
+    if (act && act.itemTilt) { const tl = act.itemTilt, k = ss(act.t / tl[0]) * (1 - ss((act.t - tl[1]) / .22)) * tl[2]; rx += .4 * k; rz -= .5 * k; py += .03 * k; px -= .02 * k }
+    const sp = ST.sprintK * (1 - a), gunC = it.cls === 'handgun' || it.cls === 'long' || it.cls === 'launcher', guardK = !it.adsP && it.cls !== 'thrown' && it.cls !== 'item' ? ss(ST.blockK2 || 0) : 0;
+    const P0 = it.hipP, R0 = it.hipR, A0 = it.adsP || P0;
+    it.g.position.set(lerp(P0.x, A0.x, a) + px - guardK * .06, lerp(P0.y, A0.y, a) + py - dr * .36 - sp * (gunC ? .03 : 0) + guardK * .07, lerp(P0.z, A0.z, a) + pz + sp * .05 + guardK * .04);
+    it.g.rotation.set(R0.x * (1 - a) + rx - dr * .9 + (gunC ? sp * .1 : 0) + guardK * .2, R0.y * (1 - a) + ry + (gunC ? sp * (it.cls === 'handgun' ? .25 : .7) : 0) - guardK * .5, R0.z * (1 - a) + rz + (gunC ? sp * .3 : 0) + guardK * .5) }
   root.updateMatrixWorld(true);
   // ---- hand targets
   const R = ARMS.r, L = ARMS.l, tR = R.tgt, tL = L.tgt; let lamR = 16, lamL = 16;
@@ -559,7 +642,11 @@ function update(dt, inp) {
     anchorPose(AN('gripR'), ST.trig || rt() - (w.cyc || -9) < .12 ? 'trig' : 'grip', tR); lamR = 90;
     if (act && act.L) { track(act.L, act.t, tL); lamL = 34 } else if (act && act.Lk) { track(act.Lk, act.t, tL); lamL = 26 } else { supportPose(tL); lamL = 60 }
     if (act && act.name === 'holster') { lamL = 20 }
-  } else if (ST.item) { const it = ST.item; anchorPose(it.gR, 'wrap', tR); lamR = 80; if (it.gL) { anchorPose(it.gL, 'hold', tL); lamL = 80 } else swingPose(HL, -1, tL) }
+  } else if (ST.item) { const it = ST.item;
+    if (it.gR) { anchorPose(it.gR, it.gR.userData.F === 'grip' && ST.trig ? 'trig' : it.gR.userData.F || 'wrap', tR); lamR = 80 } else { // bow: the right hand hangs, then draws the string to the cheek
+      swingPose(HP, 1, tR); if (ST.adsK > .01) { _tp.p.set(.045, -.075, -.17); qFB([-.5, .15, -1], [.6, .8, .1], _tp.q); _tp.F.set(FG.pinch); mix(tR, _tp, ss(ST.adsK), tR) } lamR = 24 }
+    if (act && act.L) { track(act.L, act.t, tL); lamL = 30 } else if (it.gL) { anchorPose(it.gL, it.gL.userData.F || 'hold', tL); lamL = 80 } else swingPose(HL, -1, tL);
+    if (act && act.Rk && !it.gR) { track(act.Rk, act.t, tR); lamR = 22 } }
   else { // fists
     const gk = ss(ST.guard), bk = ss(ST.blockK);
     for (const [A, lib, sgn, t] of [[R, HP, 1, tR], [L, HL, -1, tL]]) { swingPose(lib, sgn, t); if (gk > 0) mix(t, lib.guard, gk * (1 - .35 * ST.sprintK), t); if (bk > 0) mix(t, lib.block, bk, t) }
@@ -675,7 +762,7 @@ const API = {
   mouse(dx, dy) { SW.mx += dx; SW.my += dy },
   attackDown() { if (!ready) return; ST.trig = true; ST.semi = false; if (cur.fists && !ST.item) { ST.holding = true; ST.hold = 0; ST.heavy = false } },
   attackUp() { if (!ready) return; ST.trig = false; if (cur.fists && ST.holding) { ST.holding = false; if (ST.item) return; if (ST.heavy) { ST.heavy = false; if (!busy()) { punch('hay'); ST.combo = 0 } } else if (!busy() || (act && act.punch && act.t > act.punch.hitT + .06)) { const n = COMBO[ST.combo % 3]; ST.combo++; ST.comboT = .95; punch(n) } } },
-  altDown() { ST.alt = true; if (cur.fists) { ST.guard = 1; ST.guardT = 2; SND.cloth(.8) } }, altUp() { ST.alt = false },
+  altDown() { ST.alt = true; if (cur.fists && !ST.item) { ST.guard = 1; ST.guardT = 2; SND.cloth(.8) } }, altUp() { ST.alt = false },
   reload, bash, inspect, interact, shove, fidget, give, spawnPickup, hold, swing, absorb, punch, trigger,
   fire() { ST.semi = true; return trigger() },
   kick(k) { if (P) { P.pitch = Math.min(1.5, P.pitch + k * .25); P.yaw += rnd(-1, 1) * k * .06 } ST.kpv += k * 8; SW.v.z += 5 * k; SW.rv.x += 14 * k; SW.rv.z += rnd(-1, 1) * 5 * k; ST.idle = 0 }, // recoil from a held lexicon item (SHARK, word guns)                       // one trigger press (tests / bots)
@@ -687,7 +774,10 @@ const API = {
   ammo() { const d = WD[cur.kind]; return cur.fists ? { mag: 0, cap: 0, res: 0, resMax: 0, name: '' } : { mag: ammoOf(cur), cap: d.cap, res: cur.res, resMax: d.resMax, name: d.name, reloading: !!act && act.name === 'reload' } },
   setRes(v) { if (cur.fists) return; cur.res = clamp(v, 0, WD[cur.kind].resMax) }, setMag(v) { if (cur.fists) return; const d = WD[cur.kind]; v = clamp(v, 0, d.cap + 1); cur.chamber = v > 0; cur.mag = Math.max(0, v - 1); cur.slideBack = !cur.chamber && !d.pump; },
   refill() { give('ammo') },
-  muzzleWorld(out) { const g = gun(); out = out || V(); if (g) return g.userData.anchors.muzzle.getWorldPosition(out); return cam.getWorldPosition(out) },
+  itemFire, itemReload, canon, HC, get adsK() { return ST.adsK }, zoom() { return ST.zoomK || 0 }, get item() { return ST.item },
+  meleeStrike(o) { o = o || {}; const d = { range: o.range || 2, dmg: o.dmg || 1, force: o.force || 2, lunge: .8, roll: .04, yaw: -.03, heavy: (o.force || 2) > 2.5 }; API.lastHit = null; strike(d, 1); return API.lastHit }, // a held melee item landing: same sweep and pipeline as the fists
+  muzzleAnchor() { const g = gun(); return g ? g.userData.anchors.muzzle : ST.item && ST.item.mz || null },
+  muzzleWorld(out) { const g = gun(); out = out || V(); if (!g && ST.item && ST.item.mz) return ST.item.mz.getWorldPosition(out); if (g) return g.userData.anchors.muzzle.getWorldPosition(out); return cam.getWorldPosition(out) },
   pickups: PICK,
   // world-space copy of a weapon model for NPCs (js/ai.js): -Z along the bore, userData.muzzle = Object3D at the muzzle
   makeWorldModel(kind) { if (!WD[kind] || !WD[kind].build) return null; const m = pickModel(kind); m.rotation.y = Math.PI; const g = new T.Group(); g.add(m); // js/ai.js convention: +Z along the bore, grips and muzzle as Vector3 in model space

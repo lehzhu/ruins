@@ -634,7 +634,7 @@ function genDef(a) {
   if (st) { // weapons
     if (t.has('explosive') && t.has('ranged')) return Object.assign(d, { b: 'rocket', uses: 6 });
     if (t.has('explosive')) return Object.assign(d, { b: 'charge', uses: 3 });
-    if (t.has('ranged')) return Object.assign(d, { b: 'gun', dmg: Math.max(1, Math.round(st.damage / 3)), cd: clamp(1.15 - st.rate * .095, .08, 1.4), range: Math.max(20, st.range_m || 60), uses: st.ammo === 'none' ? 0 : 40, heavy: st.damage >= 8 });
+    if (t.has('ranged')) return Object.assign(d, { b: 'gun', dmg: Math.max(1, Math.round(st.damage / 3)), cd: [2.2, 2.2, 1.3, .8, .4, .25, .18, .13, .1, .08, .067][clamp(Math.round(st.rate), 0, 10)], range: Math.max(20, st.range_m || 60), uses: st.ammo === 'none' ? 0 : 40, heavy: st.damage >= 8 });
     return Object.assign(d, { b: 'melee', dmg: Math.max(1, Math.round(st.damage / 2.5)), cd: clamp(.35 + (10 - st.rate) * .08, .3, 1.4), r: st.damage >= 7 ? 1.4 : .8 });
   }
   const U = tier === 1 ? 3 : 2;
@@ -674,8 +674,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('wheel', e => { if (state !== 'play' || !P.inv.length) return; const n = P.inv.length + 1; P.sel = ((P.sel + 1 + (e.deltaY > 0 ? 1 : -1)) % n + n) % n - 1; showHeld(); showStrip() });
 addEventListener('mousemove', e => { if (!locked) return; FP.mouse(e.movementX, e.movementY); const k = .0022 * S.sens * (1 - .45 * (P.adsK || 0)); P.yaw -= e.movementX * k; P.pitch = clamp(P.pitch - e.movementY * k * (S.inv ? -1 : 1), -1.5, 1.5) });
-R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; if (!locked) { lock(); return } if (e.button === 0) { firing = true; if (P.sel < 0 && !(window.Phys && Phys.held)) FP.attackDown() } if (e.button === 2) { if (P.sel < 0) FP.altDown(); else P.ads = true } });
-addEventListener('mouseup', e => { if (e.button === 0) { firing = false; FP.attackUp() } if (e.button === 2) { FP.altUp(); if (P.sel >= 0) P.ads = false } });
+R.domElement.addEventListener('mousedown', e => { if (state !== 'play') return; if (!locked) { lock(); return } if (e.button === 0) { firing = true; if (P.sel < 0 && !(window.Phys && Phys.held)) FP.attackDown() } if (e.button === 2) FP.altDown() });
+addEventListener('mouseup', e => { if (e.button === 0) { firing = false; FP.attackUp() } if (e.button === 2) FP.altUp() });
 R.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function lock() { try { const r = R.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}) } catch (e) {} }
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === R.domElement; if (locked && wantPlay) { wantPlay = false; show(null); state = 'play' } else if (!locked && state === 'play') pause() });
@@ -720,9 +720,11 @@ function showHeld() {
   if (FP.kind !== 'fists') { showHeld.gun = FP.kind; FP.holster() }
   const a = it.def.asset || (LIB.get(it.def.syn ? it.def.syn[0] : '') || null);
   if (it.def.b === 'shark') { held = new T.Group(); const g = Scrawl.makeShark({ hands: false }); g.position.set(.13, -.13, -.36); g.rotation.fromArray(Scrawl.SHARK_VM.rot); g.scale.setScalar(.8); held.add(g); held.userData.shark = g; g.userData.drawT = .9; FP.hold(held, { shark: true, cloneMaterials: false }); return }
-  held = new T.Group(); const mdl = phFor(it) || (a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888')));
-  const wpn = WEAP.has(it.def.b); held.add(fitTo(mdl, wpn ? .62 : .3)); if (wpn) held.rotation.set(0, Math.PI / 2, 0); else held.rotation.set(.1, .5, 0);
-  FP.hold(held, { weapon: wpn });
+  // every other item: the model goes to js/fp.js as built (no blind fit or turn). FP.canon() finds its long axis, business end, grip, muzzle and sights,
+  // picks the hold class (handgun, long gun, launcher, bow, one- or two-hand melee, thrown) and puts it in the hands at real scale.
+  const ph = phFor(it); held = ph || (a && a.parts && a.parts.length ? buildAsset(a) : new T.Mesh(new T.BoxGeometry(.1, .1, .1), pmat('plastic', '#888')));
+  let scan = null; if (ph) { const ws = [it.id.replace(/^asset:/, ''), a && a.word, ...(it.def.syn || [])].filter(Boolean); for (const w of ws) if (PHW[w] && PHM[PHW[w]]) { scan = PHW[w]; break } }
+  it.rl = false; if (it.def.b === 'gun') gunInit(it); FP.hold(held, { meta: { spec: a, b: it.def.b, word: (a && a.word) || it.def.name || it.id, scan } });
 }
 
 // ---------------------------------------------------------------- entities
@@ -954,7 +956,11 @@ function hitmark(kill) { const h = $('hit'); h.className = 'hud' + (kill ? ' kil
 const WEAP = new Set(['shark', 'gun', 'melee', 'smash', 'rocket', 'flare', 'charge', 'lance', 'grapple']);
 // slot 1 is the body: fists, or the firearm that was found. FP.attackDown/Up drive it from the mouse; held lexicon items (slots 2-5) fire through useItem.
 function primary() { const it = P.sel >= 0 && P.inv[P.sel]; if (it && WEAP.has(it.def.b) && !(it.cd > 0)) useItem() }
-function reload() { if (P.sel < 0) FP.reload() }
+function reload() { if (P.sel < 0) FP.reload(); else { const it = P.inv[P.sel]; if (it && it.def.b === 'gun') gunReload(it) } }
+// lexicon firearms keep a magazine sized for their type; it.n is the reserve
+function gunCap(it) { const a = it.def.asset, w = String((a && a.word) || it.def.name || '').toLowerCase(), am = a && a.stats && a.stats.ammo; return /flintlock|musket|blunderbuss|zip gun|flare|tranquil|bow|blowgun|harpoon|sling|javelin|throwing|shuriken|launcher|mortar/.test(w) ? 1 : /sawed/.test(w) ? 2 : /revolver/.test(w) ? 6 : /rotary/.test(w) ? 200 : /machine gun/.test(w) && !/sub/.test(w) ? 100 : /sniper|hunting|bolt|anti-mat|lever|railgun|gauss/.test(w) ? 5 : am === 'shell' ? 5 : am === 'cell' ? 24 : am === 'fuel' ? 100 : /pistol/.test(w) ? 12 : 30 }
+function gunInit(it) { if (it.cap == null) { it.cap = gunCap(it); it.mag = it.cap; if (!it.n) it.n = Math.max(it.cap * 3, 12) } }
+function gunReload(it) { gunInit(it); if (it.rl || it.mag >= it.cap || it.n <= 0) return false; const dur = it.cap === 1 ? 1.15 : it.cap <= 6 ? 2.1 : it.cap >= 100 ? 3.4 : 2.3; if (!FP.itemReload(dur, () => { const k = Math.min(it.cap - it.mag, it.n); it.mag += k; it.n -= k; it.rl = false; showStrip() })) return false; it.rl = true; it.cd = dur; return true }
 function fire() { return P.sel < 0 ? FP.fire() : false } // one trigger press (bots / tests)
 // one hitscan round from the firearm in hand, called by js/fp.js per pellet: voxels, level interactables, physics props, then whatever entHit() finds.
 // DAMAGE PIPELINE: entHit(origin, dir, max) -> hit | null and damage(hit, amount) are the only two calls the weapons make (fists use the same pair with
@@ -971,8 +977,8 @@ function bullet(o, d, dmg, range, opt) {
 // a fist or a weapon butt landing on the world: dust, a scuff of chips, and a thump the drones can hear
 function meleeWorld(p, n, dir, force, h) { if (LVL && LVL.hit) { const sh = LVL.raycast(eye(), dir, 2.2); if (sh) LVL.hit(sh.point, sh.normal, force > 2 ? 3 : 1) } if (h && !h.g) chip(p, 0x8a8070, 2, .5); if (force >= 4 && h && !h.g && !UNDER) blast(V(h.x + .5, h.y + .5, h.z + .5), .6) }
 function recoil(k) { FP.kick(k) }
-function muzzleTip() { return P.sel < 0 ? FP.muzzleWorld() : cam.localToWorld(V(.2 - .2 * P.adsK, -.16 + .06 * P.adsK, -.9)) }
-function muzzleFlash(d) { d = d || look(); FX.muzzle(muzzleTip(), d, 'pistol') }
+function muzzleTip() { return FP.muzzleWorld() } // the muzzle of whatever is in the hands (roster firearm or held lexicon weapon)
+function muzzleFlash(d) { d = d || look(); FX.muzzle(muzzleTip(), d, 'pistol', FP.muzzleAnchor()) }
 function place() { if (scrap < 1) { msg('No scrap. Shoot a wall to salvage some.'); AU.ui(false); return } const h = cast(eye(), look(), 6); if (!h) return; const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
   const px = P.p.x, pz = P.p.z; if (x + 1 > px - .3 && x < px + .3 && z + 1 > pz - .3 && z < pz + .3 && y + 1 > P.p.y && y < P.p.y + 1.8) return; if (y < 0 || solid(x, y, z)) return; addVox(x, y, z, VT.CONC, 0x9a7a5a, -1); scrap--; AU.step(false) }
 
@@ -989,11 +995,14 @@ function useItem() {
   if (D0.passive) { msg(`${D0.name} is always on.`); return } if (it.cd > 0) return;
   const o = eye(), d = look(); let used = true;
   switch (D0.b) {
-    case 'melee': { swing(); let any = false; ZED.forEach(z => { if (z.dead) return; const c = z.G.position.clone().add(V(0, 1.1, 0)); if (c.distanceTo(o) < 3 && c.clone().sub(o).normalize().dot(d) > .5) { any = true; damage({ e: z, k: 'z', head: 0 }, (D0.dmg || 2) * 1.5); z.G.position.add(V(d.x, 0, d.z).multiplyScalar(.8)) } }); drones.concat(rivals).forEach(e => { if (e.dead) return; const c = (e.g || e.G).position.clone().add(V(0, e.G ? 1 : 0, 0)); if (c.distanceTo(o) < 3.4 && c.clone().sub(o).normalize().dot(d) > .55) { any = true; e.hp -= D0.dmg || 2; hitmark(e.hp <= 0); if (e.vel) e.vel.add(d.clone().multiplyScalar(14)); if (e.hp <= 0) (e.vel ? killDrone : killRival)(e) } });
-      if (!any) { const h = cast(o, d, 3); if (h && !h.g) { blast(V(h.x + .5, h.y + .5, h.z + .5), D0.r || .7); AU.noise && AU.ctx && AU.noise(AU.out, AU.ctx.currentTime, .2, 1200, 200, 1, .5) } } break }
+    case 'melee': { swing(); const hit = FP.meleeStrike({ range: 2.3, dmg: (D0.dmg || 2) * 1.5, force: (D0.dmg || 2) >= 3 ? 3 : 2 }); // same sweep and entHit/damage pipeline as the fists
+      if (!hit) { const h = cast(o, d, 2.6); if (h && !h.g && !UNDER) blast(V(h.x + .5, h.y + .5, h.z + .5), D0.r || .7) } break }
     case 'smash': { swing(); const h = cast(o, d, 4.2); if (h && !h.g) { blast(V(h.x + .5, h.y + .5, h.z + .5), 2); noise(P.p, 30); shake(.3); AU.boom(.25) } else used = false; break }
-    case 'gun': { AU.shot(null, D0.heavy || D0.pellets); recoil(D0.pellets ? .12 : D0.heavy ? .09 : .05); muzzleFlash(d); FX.shell(cam.localToWorld(V(.3, -.1, -.5)), cam.quaternion); const sp0 = (D0.pellets ? .06 : .015) * (1 - .75 * P.adsK);
-      for (let pi = 0; pi < (D0.pellets || 1); pi++) { const dd = d.clone().add(V(rnd(-sp0, sp0), rnd(-sp0, sp0), rnd(-sp0, sp0))).normalize(); const hh = cast(o, dd, D0.range), e = entHit(o, dd, hh ? hh.t : D0.range), end = o.clone().add(dd.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range)); if (e) { e.dir = dd; damage(e, D0.dmg) } else if (hh) impact(end, hh) } noise(P.p, 30); break }
+    case 'gun': { gunInit(it); if (it.rl) return; // lexicon firearm: magazine, dry click, reload; the shot itself is the same hitscan as the roster guns
+      if (it.mag <= 0) { if (it.n > 0) gunReload(it); else { AU.click(); it.cd = .3; msg(`${D0.name} is empty.`); P.inv.splice(P.sel, 1); P.sel = P.inv.length ? Math.min(P.sel, P.inv.length - 1) : -1; showHeld() } showStrip(); return }
+      it.mag--; FP.itemFire({ heavy: D0.heavy, pellets: D0.pellets }); const sp0 = (D0.pellets ? .045 : D0.heavy ? .006 : .012) * (1 - .8 * FP.adsK) * (P.v.lengthSq() > 4 ? 1.6 : 1);
+      for (let pi = 0; pi < (D0.pellets || 1); pi++) { const r0 = Math.sqrt(Math.random()) * sp0, a0 = Math.random() * 6.283, dd = V(Math.cos(a0) * r0, Math.sin(a0) * r0, -1).normalize().transformDirection(cam.matrixWorld); bullet(cam.getWorldPosition(V()), dd, D0.dmg, D0.range, { pellet: pi, kind: 'item' }) }
+      noise(P.p, 30); it.cd = D0.cd; if (it.mag <= 0 && it.n > 0 && it.cap === 1) gunReload(it); showStrip(); return }
     case 'gunOld': { const hh = cast(o, d, D0.range), e = entHit(o, d, hh ? hh.t : D0.range), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : D0.range));
       if (e) damage(e, D0.dmg); else if (hh) { if (D0.heavy && !hh.g) blast(V(hh.x + .5, hh.y + .5, hh.z + .5), 1.2); else impact(o.clone().add(d.clone().multiplyScalar(hh.t)), hh) } noise(P.p, 30); break }
     case 'shark': { const g = held && held.userData.shark; const mz = g ? g.userData.muzzle.getWorldPosition(V()) : o.clone(); const hh = cast(o, d, 80), e = entHit(o, d, hh ? hh.t : 80), end = o.clone().add(d.clone().multiplyScalar(e ? e.t : hh ? hh.t : 80));
@@ -1069,7 +1078,7 @@ function writeWord() {
   });
 }
 // a written firearm word becomes the real thing in the hands (js/fp.js roster); every other word stays a lexicon item
-function fpKind(w) { w = String(w || '').toLowerCase(); return /shotgun|scatter ?gun|pump/.test(w) ? 'shotgun' : /rifle|carbine|smg|submachine|machine ?gun|assault/.test(w) ? 'carbine' : /pistol|handgun|revolver|sidearm|^gun$|firearm/.test(w) ? 'pistol' : null }
+function fpKind(w) { w = String(w || '').toLowerCase().trim(); return ({ pistol: 'pistol', handgun: 'pistol', sidearm: 'pistol', gun: 'pistol', firearm: 'pistol', shotgun: 'shotgun', 'pump shotgun': 'shotgun', carbine: 'carbine', 'patrol carbine': 'carbine', rifle: 'carbine' })[w] || null }
 function give(r) { const d = r.def; { const fk = d.b === 'gun' && fpKind(r.word || r.id); if (fk) { FP.give(fk, { pistol: 24, shotgun: 12, carbine: 60 }[fk]); P.sel = -1; showHeld(); return } } if (!d.cd && !d.passive) d.cd = { rocket: .9, charge: .8, flare: .6, lance: .8, emp: 1, smash: 1.2, melee: .5, gun: .25 }[d.b] || .35; if (d.b === 'gun' && /shotgun|blunderbuss/.test(r.word || '')) { d.pellets = 8; d.cd = Math.max(d.cd, .75); d.dmg = Math.max(1, d.dmg * .6); d.uses = 24 } if (d.passive === 'parka') P.parka = true; if (d.passive === 'armor') P.armor = true; if (d.passive === 'stealth') P.stealth = true; if (d.passive === 'ride') P.ride = true;
   const ex = P.inv.find(i => i.id === r.id); if (ex && d.uses) { ex.n += d.uses } else if (!ex) { const it = { id: r.id, def: Object.assign({}, d, { asset: d.asset || r.asset }), n: d.uses || 0, cd: 0 }; if (P.inv.length >= 4) P.inv[Math.max(0, P.sel)] = it; else P.inv.push(it); P.sel = P.inv.indexOf(it) } showHeld() }
 
@@ -1202,7 +1211,7 @@ function update(dt) {
   cam.position.set(p.x + PL.offX + rnd(-1, 1) * sh * .08, p.y + PL.eyeY + rnd(-1, 1) * sh * .08, p.z + PL.offZ); cam.rotation.x += PL.pitch; cam.rotation.z = PL.roll;
   { const cs = PL.carrying ? 'scale(.6)' : PL.canGrab ? 'scale(1.4)' : ''; if (cs !== PC.cs) { PC.cs = cs; $('cross').style.transform = cs } }
   FX.update(dt); Ground.update(dt, P.p);
-  P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - .3 * P.adsK); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
+  P.adsK += ((P.ads ? 1 : 0) - P.adsK) * Math.min(1, dt * 12); const fv = S.fov * (1 - FP.zoom()); if (Math.abs(cam.fov - fv) > .05) { cam.fov = fv; cam.updateProjectionMatrix() }
   $('cross').style.opacity = (1 - P.adsK) * (P.sel < 0 && FP.kind === 'fists' ? .3 : 1);
   FP.update(dt, { moving, run, landVy: wasAir && P.gr ? vy : 0 }); // arms, fists, firearm, held item; adds recoil / punch kick to the camera after Phys placed it
   Scrawl.update(dt); if (held && held.userData.shark) { const g = held.userData.shark; let st = 'idle'; if (g.userData.drawT > 0) { g.userData.drawT -= dt; st = 'draw' } if (g.userData.fireK) { st = 'fire'; g.userData.fireK = 0 } Scrawl.sharkAnim(g, st, dt, { mx: 0, my: 0, move: moving, run }) }
@@ -1283,7 +1292,7 @@ function update(dt) {
   drones.forEach(d => { if (d.snd && !d.dead) d.snd.g.gain.value = d.alert > 0 ? .08 : .05 });
   $('hp').textContent = P.pts; $('hd').textContent = P.dbl > 0 ? `×2 · ${Math.ceil(P.dbl)} s` : '';
   $('hh').textContent = Math.max(0, Math.round(P.hp)); $('hbar').style.width = Math.max(0, P.hp) + '%';
-  const it = P.sel >= 0 && P.inv[P.sel]; if (it) { $('hm').textContent = it.def.uses ? it.n : '∞'; $('hr').textContent = it.def.uses ? it.def.uses : '∞'; $('hwn').textContent = it.def.name } else { const am = FP.ammo(); $('hm').textContent = am.cap ? (am.reloading ? '··' : am.mag) : ''; $('hr').textContent = am.cap ? am.res : ''; $('hwn').textContent = am.name; $('hbr').style.opacity = am.cap ? 1 : 0 } if (it) $('hbr').style.opacity = 1; // bare hands: no readout
+  const it = P.sel >= 0 && P.inv[P.sel]; if (it) { const gm = it.def.b === 'gun' && it.cap != null; $('hm').textContent = gm ? (it.rl ? '··' : it.mag) : it.def.uses ? it.n : '∞'; $('hr').textContent = gm ? it.n : it.def.uses ? it.def.uses : '∞'; $('hwn').textContent = it.def.name } else { const am = FP.ammo(); $('hm').textContent = am.cap ? (am.reloading ? '··' : am.mag) : ''; $('hr').textContent = am.cap ? am.res : ''; $('hwn').textContent = am.name; $('hbr').style.opacity = am.cap ? 1 : 0 } if (it) $('hbr').style.opacity = 1; // bare hands: no readout
   { const ob = AI.director.objective(), tx = UNDER ? (ob ? ob.n + '  ' + ob.text : '') : G.extractOpen ? '03  GET TO THE RED FLARE' : G.signal ? `02  HOLD · RESCUE IN ${Math.ceil(G.sigT)} S` : G.wave >= 5 ? '02  SEND THE SIGNAL AT THE RADIO' : '01  SURVIVE THE SWEEP'; const he = $('hobj'); if (he._t !== tx) { he._t = tx; he.innerHTML = `<i>${tx.slice(0, 2)}</i>${esc(tx.slice(2))}` } }
   $('hs').textContent = '';
   AU.listen(cam);
@@ -1353,5 +1362,5 @@ boot().catch(error => {
   $('loadt').textContent = 'Could not load ' + districtName + '. Check your connection and retry.';
   $('go').textContent = 'Retry'; $('go').disabled = false; $('go').onclick = () => location.reload();
 });
-window.__g = { AI, aiInit, FP, bullet, LVL: () => LVL, NAV, navDir: q => navDir(q), cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
+window.__g = { showHeld, buildAsset, genDef, PHW, PHM, entHit, damage, AI, aiInit, FP, bullet, LVL: () => LVL, NAV, navDir: q => navDir(q), cast, FX, look, writeWord: () => writeWord(), useItem: () => useItem(), reload, flush, composer, fire: () => fire(), G, ZED, startWave, INT, AU, P, ITEMS, give, useItem, update, drones, rivals, blast, VOX, LIB, lookup, state: () => state, setState: s => state = s, cam, scene, R, B, SPAWN: () => SPAWN, EX: () => EX };
 }
