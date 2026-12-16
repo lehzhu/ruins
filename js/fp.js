@@ -479,7 +479,7 @@ function interact() { const p = API.lookPickup; if (p && !p.taken) return take(p
 // ---------------- held lexicon weapons (slots 2-5): canonical orientation, class hold poses, sights found on the model
 // Weapon space after canon(): bore / blade along -Z, top +Y, real-world metres.  data/assets/weapons.json is authored +Z forward, +Y up, in metres;
 // anything else (scans, noun assets) is aligned from its bounding box: long axis forward, heavy end (head, blade) away from the hand, wide side vertical.
-const SCAN_FIX = { crowbar_01: { flip: 0 }, machete: {}, baseball_bat: {}, antique_katana_01: {} }; // per-scan overrides: { flip: 0|1, roll: radians }
+const SCAN_FIX = { antique_katana_01: { flip: 1 } }; // per-scan overrides: { flip: 0|1, roll: radians }
 function boxesOf(rootO) { rootO.updateMatrixWorld(true); const inv = new T.Matrix4().copy(rootO.matrixWorld).invert(), out = []; rootO.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.noBox) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); out.push({ b, c: b.getCenter(V()), s: b.getSize(V()), o }) }); return out }
 function classOf(meta, len) { const w = (meta.word || '').toLowerCase(), b = meta.b;
   if (/bow\b/.test(w) && !/cross/.test(w)) return 'bow';
@@ -499,20 +499,25 @@ function canon(obj, meta) {
     let flip = cz > mid; if (gunLike) flip = !flip; if (fix.flip) flip = !flip; if (flip) g1.rotation.y = Math.PI;
     M.updateMatrixWorld(true); sz = new T.Box3().setFromObject(M).getSize(V()); if (sz.x > sz.y * 1.25) g2.rotation.z = Math.PI / 2; if (fix.roll) g2.rotation.z += fix.roll }
   // scale: metres as authored; a noun asset is fitted to its stated size; nothing longer than 2.6 m or smaller than a fist
-  M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); sz = bx.getSize(V()); let L = Math.max(sz.x, sz.y, sz.z) || .1, k = 1; if (!isW && !meta.scan && spec && spec.size) k = clamp(spec.size, .12, 2.2) / L; if (L * k > 2.6) k = 2.6 / L; if (L * k < .09) k = .09 / L; g2.scale.setScalar(k);
+  M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); sz = bx.getSize(V()); let L = Math.max(sz.x, sz.y, sz.z) || .1, k = 1; if (!isW && !meta.scan) k = clamp(spec && spec.size || L, .12, stick ? .95 : .4) / L; if (L * k > 2.6) k = 2.6 / L; if (L * k < .09) k = .09 / L; g2.scale.setScalar(k);
   M.updateMatrixWorld(true); bx = new T.Box3().setFromObject(M); g2.position.x = -(bx.min.x + bx.max.x) / 2; M.updateMatrixWorld(true);
   const B = boxesOf(M); bx = new T.Box3(); B.forEach(q => bx.union(q.b)); sz = bx.getSize(V()); const len = sz.z, cls = classOf(meta, wantCls === 'bow' ? sz.y : len), zF = bx.min.z, zR = bx.max.z, C = { g: M, cls, len, box: bx, sight: null, scope: null };
   if (cls === 'handgun' || cls === 'long' || cls === 'launcher') {
     // grip: the lowest-reaching compact part behind the middle; muzzle: the front-most part; sights: the top line over the bore
-    let grip = null; for (const q of B) { if (q.c.z < zF + len * .42 || q.s.z > Math.max(.09, len * .3) || q.s.y < .035) continue; if (!grip || q.b.min.y < grip.b.min.y - .004 || (Math.abs(q.b.min.y - grip.b.min.y) <= .004 && q.c.z > grip.c.z)) grip = q }
-    if (cls !== 'handgun' && grip) { for (const q of B) { if (q !== grip && q.s.z <= Math.max(.09, len * .3) && q.s.y >= .035 && q.c.z > grip.c.z + .03 && q.b.min.y < grip.b.max.y - .02 && q.c.z < zR - .08) grip = q } } // a magazine hangs lower than the pistol grip, which sits behind it
-    C.G = grip ? V(0, grip.b.max.y - Math.min(.045, grip.s.y * .45), grip.c.z) : V(0, bx.min.y + sz.y * .35, zR - len * (cls === 'handgun' ? .25 : .38));
+    // muzzle first: the front-most part gives the bore line.  Grip: a compact part hanging below the bore behind the middle; of several (magazine, grip) the rear one.
+    for (let i = B.length - 1; i >= 0; i--) { const q = B[i]; if (q.s.x > .14 && q.s.y > .14 && q.b.max.y > bx.min.y + sz.y * .6 && q.s.z < len * .6 && /flame/.test((meta.word || '').toLowerCase())) { q.o.visible = false; B.splice(i, 1) } } // a fuel tank rides on the back, not in front of the face
+    const bore0 = (() => { let f = B[0]; for (const q of B) if (q.b.min.z < f.b.min.z) f = q; return f.c.y })();
+    let grip = null; for (const q of B) { if (q.s.z > Math.max(.085, len * .12) || q.s.y < .035 || q.b.min.y > bore0 - .035 || q.c.z < zF + len * .3 || q.b.max.y > bore0 + .03 || (cls !== 'handgun' && q.c.z > zR - Math.max(.1, len * .14))) continue; if (!grip || q.c.z > grip.c.z) grip = q }
+    if (grip) { const tor = grip.o.geometry.type === 'TorusGeometry'; C.G = tor ? V(0, grip.c.y + .005, Math.min(zR - .03, grip.c.z + .055)) : V(0, grip.b.max.y - Math.min(.04, grip.s.y * .4), grip.c.z) }
+    else C.G = V(0, bore0 - .045, cls === 'handgun' ? zR - len * .22 : zR - Math.max(.26, len * .36)); // straight stock: the wrist behind the action
     let front = B[0]; for (const q of B) if (q.b.min.z < front.b.min.z - .002 || (Math.abs(q.b.min.z - front.b.min.z) <= .002 && q.s.x * q.s.y > front.s.x * front.s.y)) front = q; C.muzzle = V(front.c.x, front.c.y, front.b.min.z);
     let top = -9, rearZ = zR, scope = null; for (const q of B) { if (q.b.min.x > .014 || q.b.max.x < -.014) continue; top = Math.max(top, q.b.max.y) }
     for (const q of B) { const gp = q.o.geometry.parameters || {}; if (q.o.geometry.type === 'CylinderGeometry' && q.s.z > Math.max(.07, q.s.x * 2) && Math.abs(q.s.x - q.s.y) < .004 && q.s.x >= .022 && q.b.max.y > top - .012 && q.c.y > C.muzzle.y + .02) scope = q }
-    for (const q of B) if (q.b.max.y > top - .006 && Math.abs(q.c.x) < .02) rearZ = Math.max(q.c.z, rearZ === zR ? -9 : rearZ);
-    if (scope) { const gp = scope.o.geometry.parameters, og = new T.CylinderGeometry(gp.radiusTop, gp.radiusBottom, gp.height, 20, 1, true); scope.o.geometry = og; scope.o.material = scope.o.material.clone(); scope.o.material.side = T.DoubleSide; C.scope = scope; C.sight = V(scope.c.x, scope.c.y, scope.b.max.z) } else C.sight = V(0, top + .0015, rearZ);
-    C.fore = V(0, C.muzzle.y - .012, lerp(C.G.z, C.muzzle.z, cls === 'launcher' ? .42 : .5)); C.port = V(.022, C.muzzle.y, C.G.z - .05);
+    rearZ = -9; for (const q of B) if (q.b.max.y > top - .006 && Math.abs(q.c.x) < .02) rearZ = Math.max(q.c.z, rearZ);
+    if (scope) { const gp = scope.o.geometry.parameters, og = new T.CylinderGeometry(gp.radiusTop, gp.radiusBottom, gp.height, 20, 1, true); scope.o.geometry = og; scope.o.material = scope.o.material.clone(); scope.o.material.side = T.DoubleSide; C.scope = scope; for (const q of B) if (q !== scope && (q.o.material.transparent || (q.o.geometry.type === 'SphereGeometry' && Math.abs(q.c.y - scope.c.y) < .03))) q.o.visible = false; C.sight = V(scope.c.x, scope.c.y, scope.b.max.z) } else if (cls === 'launcher') C.sight = V(bx.min.x - .012, Math.min(top, C.muzzle.y + sz.x * .5) - .01, C.G.z - .1); // a tube on the shoulder: the eye sits beside it
+    else if (top - bore0 > .11) C.sight = V(C.muzzle.x, bore0 + .04, C.G.z); // something tall rides on top (tank, drum): aim along the barrel
+    else C.sight = V(0, top + .0015, rearZ);
+    C.fore = V(0, bore0 - .035, lerp(C.G.z, C.muzzle.z, cls === 'launcher' ? .42 : .5)); C.port = V(.022, C.muzzle.y, C.G.z - .05);
   } else if (cls === 'melee1' || cls === 'melee2') { let rear = B[0]; for (const q of B) if (q.b.max.z > rear.b.max.z) rear = q; const pole = len > 1.45, gz = zR - (pole ? len * .28 : Math.min(.11, len * .2));
     let yy = rear.c.y, xx = rear.c.x; for (const q of B) if (q.b.min.z <= gz && q.b.max.z >= gz && q.s.z > len * .3) { yy = q.c.y; xx = q.c.x } C.G = V(xx, yy, gz); C.fore = V(xx, yy, gz - (pole ? len * .26 : Math.min(.3, len * .3))); C.muzzle = V(0, yy, zF) }
   else if (cls === 'bow') { C.G = bx.getCenter(V()); C.muzzle = V(C.G.x, C.G.y + .02, bx.min.z) }
@@ -522,9 +527,9 @@ function canon(obj, meta) {
 // class hold poses.  hp: where the grip sits at the hip (sway space), hr: weapon rotation about the grip, eye: grip distance ahead of the eye when aimed,
 // r / l: wrist offset from the grip / support point and the hand's finger + back directions in weapon space.
 const HC = {
-  handgun: { hp: [.062, -.143, -.34], hr: [0, .07, -.05], eye: .34, zoom: .2, r: { o: [.026, -.005, .105], f: [-.08, .3, -1], b: [1, .12, -.06], F: 'grip' }, l: { o: [-.07, -.05, .06], f: [.52, .3, -.82], b: [-.8, -.25, -.55], F: 'wrap', at: 'G' } },
-  long: { hp: [.082, -.19, -.2], hr: [0, .035, 0], eye: .1, zoom: .3, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.04, -.062, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
-  launcher: { hp: [.1, -.17, -.17], hr: [0, .03, 0], eye: .07, zoom: .22, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.045, -.07, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
+  handgun: { hp: [.07, -.135, -.34], hr: [0, .1, -.06], eye: .34, zoom: .2, r: { o: [.026, -.005, .105], f: [-.08, .3, -1], b: [1, .12, -.06], F: 'grip' }, l: { o: [-.07, -.05, .06], f: [.52, .3, -.82], b: [-.8, -.25, -.55], F: 'wrap', at: 'G' } },
+  long: { hp: [.1, -.175, -.2], hr: [-.02, .1, -.07], eye: .2, zoom: .3, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.04, -.062, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
+  launcher: { hp: [.15, -.21, -.14], hr: [-.02, .06, -.04], eye: .12, zoom: .22, r: { o: [.03, 0, .105], f: [-.1, .5, -1], b: [1, .18, -.04], F: 'grip' }, l: { o: [-.045, -.07, .07], f: [.6, .52, -.6], b: [-.55, -.7, -.45], F: 'hold', at: 'fore' } },
   melee1: { hp: [.165, -.2, -.36], hr: [.95, .3, -.14], r: { o: [.03, .06, .045], f: [0, -.8, -.6], b: [1, 0, 0], F: 'fist' } },
   melee2: { hp: [.125, -.25, -.3], hr: [.62, .42, -.1], r: { o: [.03, .06, .045], f: [0, -.8, -.6], b: [1, 0, 0], F: 'fist' }, l: { o: [-.03, .06, .045], f: [0, -.8, -.6], b: [-1, 0, 0], F: 'fist', at: 'fore' } },
   thrown: { hp: [.15, -.165, -.36], hr: [0, .25, 0], r: { o: [.03, -.055, .08], f: [-.2, .45, -1], b: [.35, -1, 0], F: 'hold' } },
@@ -539,12 +544,13 @@ function hold(obj, opts) {
     const A = (d, at) => { const o = new T.Object3D(); o.position.set(at.x - G.x + d.o[0], at.y - G.y + d.o[1], at.z - G.z + d.o[2]); qFB(d.f, d.b, o.quaternion); o.userData.F = d.F; g.add(o); return o };
     if (h.r) it.gR = A(h.r, G); if (h.l) it.gL = A(h.l, h.l.at === 'fore' && C.fore ? C.fore : G);
     it.mz = new T.Object3D(); it.mz.position.copy(C.muzzle).sub(G); g.add(it.mz); if (C.port) { it.port = new T.Object3D(); it.port.position.copy(C.port).sub(G); g.add(it.port) }
-    if (C.sight) { const eyeD = C.scope ? Math.max(.055, .07) : h.eye, zW = C.scope ? -eyeD - C.sight.z : Math.min(-eyeD - G.z, -.06 - C.sight.z); it.adsP = V(G.x - C.sight.x, G.y - C.sight.y, zW + G.z) } // the sight line, as found on this model, goes through the lens
+    if (C.sight) { const eyeD = C.scope ? .11 : h.eye, zW = C.scope ? -eyeD - C.sight.z : Math.min(-eyeD - G.z, -.06 - C.sight.z); it.adsP = V(G.x - C.sight.x, G.y - C.sight.y, zW + G.z) } // the sight line, as found on this model, goes through the lens
     else if (C.cls === 'bow') it.adsP = V(-.03, -.02, -.5);
     const w = (opts.meta && opts.meta.word || '').toLowerCase(), tags = opts.meta && opts.meta.spec && opts.meta.spec.tags || [], am = opts.meta && opts.meta.spec && opts.meta.spec.stats && opts.meta.spec.stats.ammo;
     it.energy = tags.indexOf('power') >= 0; it.quiet = C.cls === 'bow' || /crossbow|blowgun|sling|harpoon|tranq|nail|throwing|shuriken|javelin/.test(w) || am === 'arrow' || am === 'thrown';
     it.flash = it.energy || it.quiet || /flamethrower/.test(w) ? null : am === 'shell' || /shotgun|blunderbuss|musket|flintlock/.test(w) ? 'shotgun' : C.cls === 'handgun' ? 'pistol' : 'carbine';
     it.shell = !it.flash || /revolver|flintlock|musket|blunderbuss|sawed|launcher|zip/.test(w) ? null : am === 'shell' ? '12ga' : C.cls === 'handgun' ? '9mm' : '556' }
+  if (!opts.shark) obj.traverse(o => { const m = o.material; if (m && m.isMeshStandardMaterial) { if (!m.roughnessMap) m.roughness = clamp(m.roughness, .45, .62); m.metalness = Math.min(m.metalness, .8); m.envMap = null; m.needsUpdate = true } }); // under the station's strong lights a very rough dark surface turns to pale sheen and a flat mirror face washes out
   it.canAds = !!it.adsP; SND.cloth(1); return it;
 }
 // a shot from the held lexicon gun: sound, recoil, flash on the model's own muzzle, smoke, brass from its port.  The game resolves the hit (bullet()).
