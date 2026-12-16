@@ -82,32 +82,8 @@ The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 
 
 ## Development
 
-`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs`, `node tools/coop-browser.cjs`, `node tools/online-browser.cjs` and `node tools/campaign-test.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
+`npm test` runs the shared simulation and local WebSocket tests. The room test needs permission to listen on loopback. With Playwright and Chromium installed and the server running, run `node tools/story-browser.cjs`, `node tools/coop-browser.cjs` and `node tools/online-browser.cjs`. Set `CHROMIUM` for a custom executable or `BASE_URL` for a different host.
 
 Run `node tools/equipment-browser.cjs` for a test of equipment, purchases, the Falcon burst, Frenzy input and the teammate outline. It injects points, positions and a fixed clock into a test browser only. Set `STILLS` to an existing folder to capture those scenes.
 
 See the [story plan](docs/PLAN.md), [PATH references](docs/moodboards/path.md), [lighting studies](docs/moodboards/lighting.md), [explosion studies](docs/moodboards/explosions.md) and [credits](CREDITS.md).
-
-## Scrawl: Ruins of the Six
-
-Choose **Play Scrawl** on the title screen or open [the original campaign](scrawl.html). Existing links with a `level` query parameter still load Scrawl.
-
-![A hooded scavenger in a red parka holds a glowing pen in a snowbound Toronto street, a raccoon on their shoulder, drones sweeping red searchlights under the CN Tower](assets/art/cover-hooded-scavenger.webp)
-
-Wave survival in frozen, destructible Toronto. Kill the infected, earn points, write words at Chalk Shrines to summon weapons, blow buildings apart, signal for rescue.
-
-**Play:** https://lehzhu.github.io/ruins/ · [Design](DESIGN.md) · [Lexicon vetting](lexicon.html) · [Credits](CREDITS.md)
-
-```mermaid
-flowchart LR
-  W[Survive the wave] --> P[Earn points: headshots pay more]
-  P --> S[Spend at stations: shrine word, ammo, heal, overcharge]
-  S --> W
-  W -- wave 5+ --> R[Send the signal] --> X[Survive 90 s, reach the flare]
-```
-
-Serve the repository over HTTP with `python3 -m http.server 8108` and open http://localhost:8108. Use a desktop browser with WebGL, a keyboard and a mouse.
-
-Bayview, Line 2 and PATH each lead to Queen & Spadina. Clear three waves, follow the directions upstairs and choose Continue. The street begins at wave four with your items, points, scrap and word history. Health and ammunition refill. Choosing Street directly starts at wave one. Press T to write, E to interact and F to use an item.
-
-With Playwright and Chromium installed, run `node tools/campaign-test.cjs` against the local server. The test simulates a cleared station and checks the handoff after navigation.
