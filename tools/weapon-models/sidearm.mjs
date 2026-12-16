@@ -4,28 +4,11 @@
 // slide, 34 mm across the grips, 110–120 mm barrel, 150–160 mm sight radius.
 import {createModel,look,prism,loft,slab,rect,outline,mirrored,rod,barrel,turned,cross,screw,block,sphere,pitched,moved} from './kit.mjs';
 
-export const sidearmSpec={
-  file:'sidearm.glb',
-  // Model-space facts another engine needs. Metres, -Z to the muzzle.
-  sightLine:{rear:[0,0,0],front:[0,0,-.154]},
-  muzzle:[0,-.014,-.169],
-  eject:[.012,-.008,-.058],
-  grip:[0,-.095,.005],
-  parts:{
-    Slide:{axis:[0,0,1],travel:.042},
-    Magazine:{axis:[0,-.972,.235],travel:.13},
-    Trigger:{hinge:[1,0,0],angle:.3},
-    Hammer:{hinge:[1,0,0],angle:.85},
-    SlideStop:{hinge:[1,0,0],angle:-.16},
-    MagRelease:{axis:[1,0,0],travel:.0012}
-  }
-};
-
 export function buildSidearm() {
   const m=createModel('Sidearm');
-  const steel=look('blued',0x1c2027,0x9aa1a8,.85);
-  const frameSteel=look('blued',0x21252c,0x8f969d,.8);
-  const control=look('blued',0x121418,0x858c93,.7);
+  const steel=look('blued',0x2b3038,0xa4abb2,.9);
+  const frameSteel=look('blued',0x30353d,0x9aa1a8,.85);
+  const control=look('blued',0x1b1e23,0x8d949b,.75);
   const bare=look('bare',0xa3a8ad,0xd2d6da,.3);
   const dull=look('bare',0x5b6066,0xa3a8ad,.5);
   const walnut=look('checker',0xd8d2cc,0xfff4e6,.25);
@@ -37,24 +20,19 @@ export function buildSidearm() {
   // ---- frame, dust cover, trigger guard and grip: one side profile ----
   const frame=m.node('Frame',{parent:m.root});
   const profile=outline([
-    [-.031,-.0215,.002],[-.017,-.0265,.004],[.152,-.0265,.001],[.153,-.036,.004],[.108,-.0405,.003],
-    [.106,-.072,.011],[.052,-.0835,.007],[.0345,-.086,.003],[.0105,-.140,.004],[-.044,-.1385,.005],
-    [-.0235,-.050,.012],[-.0315,-.031,.004]
+    [-.031,-.0225,.002],[-.017,-.0265,.004],[.164,-.0265,.001],[.165,-.0355,.004],[.104,-.040,.003],
+    [.102,-.068,.011],[.050,-.0765,.007],[.0325,-.082,.003],[.0105,-.140,.004],[-.040,-.1385,.005],
+    [-.021,-.052,.012],[-.031,-.031,.004]
   ],0,4);
-  const guard=outline([[.0405,-.0465],[.0975,-.0455],[.098,-.068],[.054,-.0765],[.0405,-.070]],.0065,4);
+  const guard=outline([[.039,-.0455],[.0945,-.0445],[.095,-.0635],[.052,-.0705],[.039,-.066]],.0065,4);
   frame.add(frameSteel,prism(profile,{w:.025,bevel:.0014,holes:[guard],...frameSteel}));
   // Accessory rail lugs under the dust cover.
-  for(let i=0;i<3;i++) frame.add(frameSteel,slab(.118+i*.011,-.0425,.124+i*.011,-.0375,{w:.019,bevel:.0006,r:.0006,...frameSteel}));
-  // Front and back strap serrations.
-  for(let i=0;i<9;i++) {
-    const y=-.094-i*.0048;
-    frame.add(control,pitched(slab(.0318,y-.0011,.0336,y+.0011,{w:.018,bevel:.0004,r:.0003,...control}),0));
-  }
+  for(let i=0;i<3;i++) frame.add(frameSteel,slab(.124+i*.011,-.042,.130+i*.011,-.037,{w:.019,bevel:.0006,r:.0006,...frameSteel}));
   for(const s of [-1,1]) {
     // Walnut panels with cut checkering and two slotted screws each.
-    frame.add(walnut,prism(outline([[.0265,-.0525],[-.0205,-.0505],[-.0375,-.1315],[.009,-.134]],.006,4),{w:.0042,x:s*.0143,bevel:.0016,bevelSegments:2,...walnut}));
-    frame.add(bare,screw(.004,-.064,.0026,s,.0162,dull,pit));
-    frame.add(bare,screw(-.012,-.121,.0026,s,.0162,dull,pit));
+    frame.add(walnut,prism(outline([[.0245,-.0535],[-.0185,-.0525],[-.0335,-.1315],[.0075,-.134]],.006,4),{w:.0042,x:s*.0143,bevel:.0016,bevelSegments:2,...walnut}));
+    frame.add(bare,screw(.004,-.066,.0026,s,.0162,dull,pit));
+    frame.add(bare,screw(-.0115,-.121,.0026,s,.0162,dull,pit));
     // Trigger and hammer pins.
     frame.add(dull,cross(.0625,-.0375,.0016,{w:.0258,...dull}));
     frame.add(dull,cross(-.0115,-.0325,.0019,{w:.0258,...dull}));
@@ -73,34 +51,34 @@ export function buildSidearm() {
 
   // ---- slide: three lofted sections so the ejection port is a real opening ----
   const slide=m.node('Slide',{parent:m.root});
-  const top=-.0035, bot=-.0265, hw=.0136, ch=.0034;
+  const top=-.0055, bot=-.0265, hw=.0136, ch=.0034;
   const full=mirrored([[0,top],[hw-ch,top],[hw,top-ch],[hw,bot+.0012],[hw-.0012,bot],[0,bot]]);
   // Port section: left wall and roof, right rail only.
   const ported=[[-.004,top],[-.004,-.012],[.0095,-.0165],[hw,-.0165],[hw,bot+.0012],[hw-.0012,bot],[-hw+.0012,bot],[-hw,bot+.0012],[-hw,top-ch],[-hw+ch,top]];
-  slide.add(steel,loft(full,-.014,.0412,{bevel:.0012,...steel}),loft(full,.0748,.166,{bevel:.0012,...steel}),loft(ported,.040,.076,{bevel:0,...steel}));
+  slide.add(steel,loft(full,-.014,.0412,{bevel:.0012,...steel}),loft(full,.0748,.178,{bevel:.0012,...steel}),loft(ported,.040,.076,{bevel:0,...steel}));
   // Cocking serrations, both sides, raked.
   for(let i=0;i<10;i++) slide.add(control,pitched(slab(-.0105+i*.0036,-.0245,-.0091+i*.0036,-.0085,{w:.0279,bevel:.0005,r:.0003,...control}),-.14,-.0105+i*.0036,-.0165));
   // Rear sight: dovetailed notch blade, two dots. Front sight: ramped post, one dot.
   slide.add(control,
-    prism(outline([[-.002,-.0035],[-.002,0,.0004],[.004,0,.0004],[.011,-.0035]],0),{w:.0052,x:.0048,bevel:.0004,...control}),
-    prism(outline([[-.002,-.0035],[-.002,0,.0004],[.004,0,.0004],[.011,-.0035]],0),{w:.0052,x:-.0048,bevel:.0004,...control}),
-    slab(-.002,-.0038,.011,-.0023,{w:.0148,bevel:.0004,r:.0002,...control}),
-    prism(outline([[.150,-.0035],[.150,0,.0003],[.1535,0,.0003],[.161,-.0035]],0),{w:.0034,bevel:.0004,...control}));
-  slide.add(white,sphere(.00095,.0048,-.0013,-.0021,white,[1,1,.35]),sphere(.00095,-.0048,-.0013,-.0021,white,[1,1,.35]));
-  slide.add(amber,sphere(.00105,0,-.0013,.1499,amber,[1,1,.35]));
+    prism(outline([[-.002,-.0058],[-.002,0,.0004],[.004,0,.0004],[.012,-.0058]],0),{w:.0052,x:.0049,bevel:.0004,...control}),
+    prism(outline([[-.002,-.0058],[-.002,0,.0004],[.004,0,.0004],[.012,-.0058]],0),{w:.0052,x:-.0049,bevel:.0004,...control}),
+    slab(-.002,-.006,.012,-.0036,{w:.015,bevel:.0004,r:.0002,...control}),
+    prism(outline([[.162,-.0058],[.162,0,.0003],[.1655,0,.0003],[.176,-.0058]],0),{w:.0034,bevel:.0004,...control}));
+  slide.add(white,sphere(.0013,.0049,-.0019,-.0021,white,[1,1,.35]),sphere(.0013,-.0049,-.0019,-.0021,white,[1,1,.35]));
+  slide.add(amber,sphere(.0014,0,-.0018,.1619,amber,[1,1,.35]));
   // Extractor on the right, firing pin stop, safety levers on both sides.
   slide.add(dull,slab(.020,-.0125,.040,-.0098,{w:.0012,x:.0137,bevel:.0004,...dull}));
   slide.add(control,block(.006,.007,.0006,0,-.016,-.0142,control));
   for(const s of [-1,1]) slide.add(control,cross(.0035,-.0205,.0029,{w:.0026,x:s*.0143,...control}),
-    pitched(slab(-.006,-.0218,.0035,-.0192,{w:.0024,x:s*.0152,bevel:.0007,r:.0009,...control}),.25,.0035,-.0205));
+    pitched(prism(outline([[-.0095,-.0228],[.004,-.0235],[.0045,-.0178],[-.009,-.0195]],.0012,2),{w:.0026,x:s*.0152,bevel:.0008,...control}),.2,.0035,-.0205));
 
   // ---- barrel: static in this rig; the hood fills the port in battery ----
   const barrelNode=m.node('Barrel',{parent:m.root});
-  barrelNode.add(bare,barrel(.046,.1685,.0068,.0046,{y:-.014,...bare}),
-    loft(mirrored([[0,-.0037],[.0095,-.0037],[.0128,-.0068],[.0128,-.0185],[0,-.0185]]),.0416,.0744,{bevel:.0006,...bare}));
-  barrelNode.add(pit,rod(.1475,.1482,.0045,{y:-.014,...pit}));
+  barrelNode.add(bare,barrel(.046,.1805,.0068,.0046,{y:-.014,...bare}),
+    loft(mirrored([[0,-.0057],[.0095,-.0057],[.0128,-.0088],[.0128,-.0185],[0,-.0185]]),.0416,.0744,{bevel:.0006,...bare}));
+  barrelNode.add(pit,rod(.1595,.1602,.0045,{y:-.014,...pit}));
   // Recoil spring guide under the muzzle.
-  barrelNode.add(dull,rod(.10,.1668,.0031,{y:-.0228,...dull}));
+  barrelNode.add(dull,rod(.10,.1788,.0031,{y:-.0228,...dull}));
 
   // ---- hammer: ring spur, pivots on the frame ----
   const hammer=m.node('Hammer',{parent:m.root,at:[0,-.0325,-.0115]});

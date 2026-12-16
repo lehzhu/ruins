@@ -3,6 +3,7 @@ import { createWorld } from './world.js';
 import { enemy, survivor } from './actors.js';
 import { createViewmodel } from './viewmodel.js';
 import { createLens } from './lens.js';
+import { props as weaponProps } from './weapon-data.js';
 
 const T = THREE;
 export const colors = [0xff6620,0x398dff,0xe23134,0xa759ee];
@@ -67,9 +68,15 @@ export function createRenderer(canvas,onSound) {
   }
   window.addEventListener('resize',resize);
   resize();
-  const view = createViewmodel(camera);
+  const view = createViewmodel(camera,name=>onSound(name));
   const expose = createLens(renderer);
   const {bank,kiosk,charge} = props();
+  // Thrown grenades use the same GLB as the one in the off hand, enlarged to read at range.
+  let grenade=charge;
+  new T.GLTFLoader().load(new URL('../../assets/story/weapons/'+weaponProps.grenade.file,import.meta.url).href,({scene})=>{
+    scene.scale.setScalar(weaponProps.grenade.world);
+    grenade=new T.Group().add(scene);
+  });
   const ghost=new T.ShaderMaterial({
     transparent:true,depthWrite:true,
     vertexShader:`varying vec3 n,v;
@@ -194,7 +201,7 @@ export function createRenderer(canvas,onSound) {
     }
     for (const p of state.players) if (p.hp && p!==viewer) pose('p'+p.id,p,()=>survivor(colors[p.id]),'player');
     for (const e of state.enemies) pose('e'+e.id,e,()=>enemy(e.kind,e.boss),'enemy');
-    for(const g of state.grenades) pose('g'+g.id,g,()=>charge.clone(),'grenade');
+    for(const g of state.grenades) pose('g'+g.id,g,()=>grenade.clone(),'grenade');
     const meal=viewer.grabbed, elapsed=.62-viewer.cooldown;
     if(meal && viewer.effect==='frenzy' && elapsed<.40) {
       const key='e'+meal.id;

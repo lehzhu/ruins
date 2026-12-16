@@ -175,10 +175,13 @@ function feedback(p,dt) {
     if(p.effect && p.effect!==previous.effect) sound.effect('dose');
     if(p.grabs>previous.grabs) sound.effect(p.grabbed?'eat':'reach');
     if (p.swings>previous.swings) { fx.swing=1; sound.effect('swing') }
-    if (p.hits>previous.hits) { fx.hit=fx.gain=1; if(p.lastHit!=='eat') sound.effect('hit') }
+    if (p.hits>previous.hits) {
+      fx.hit=fx.gain=1;
+      // Blades land with their own low end. The sim counts every hit the same way.
+      if(p.lastHit!=='eat') sound.effect(fx.slash>.4?'sword_hit':fx.swing>.4?'knife_hit':'hit');
+    }
     if (p.hp<previous.hp) { fx.hurt=1; sound.effect('pain') }
     if (p.charge>previous.charge || p.points<previous.points) sound.effect('pickup');
-    if (p.reload>previous.reload) sound.effect('reload');
   }
   for(const b of state.bursts) if(b.time>lastBurst) {
     lastBurst=b.time;
@@ -202,6 +205,7 @@ function frame(now) {
     const viewer=me.hp?me:state.players.find(p=>p.hp) || me;
     if (state.map!==mapIndex || (previous && !previous.hp && me.hp)) {
       mapIndex=state.map;
+      sound.room(mapIndex);
       yaw=maps[mapIndex].home.yaw;
       pitch=0;
       if (screen==='shop') show('');

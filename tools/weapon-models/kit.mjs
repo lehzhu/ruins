@@ -46,7 +46,7 @@ function finish(g,{color,wear=color,amount=0,edge=()=>false,crease=38,uv=16,vary
     fn.copy(b).sub(a).cross(c.clone().sub(a));
     const area=fn.length();
     if(area) fn.divideScalar(area);
-    faces.push({n:fn.clone(),area,bevel:edge(fn)});
+    faces.push({n:fn.clone(),area,bevel:+edge(fn)});
     for(let k=0;k<3;k++){
       const v=k===0?a:k===1?b:c;
       const key=Math.round(v.x*2e5)+','+Math.round(v.y*2e5)+','+Math.round(v.z*2e5);
@@ -70,8 +70,8 @@ function finish(g,{color,wear=color,amount=0,edge=()=>false,crease=38,uv=16,vary
     sum.normalize().toArray(normals,i*3);
     const tone=1+vary*(patch(v.x,v.y,v.z,90)-.5)*2;
     let k=0;
-    if(amount && bevelNear) k=amount*Math.min(1,.25+1.5*patch(v.x+3,v.y,v.z,55))*(f.bevel?1:.55);
-    else if(amount) k=amount*.5*Math.max(0,patch(v.x,v.y+7,v.z,38)-.62)*2.6;
+    if(amount && bevelNear) k=amount*Math.min(1,.1+1.7*patch(v.x+3,v.y,v.z,48)**1.5)*f.bevel;
+    else if(amount) k=amount*.3*Math.max(0,patch(v.x,v.y+7,v.z,38)-.66)*2.6;
     for(let ch=0;ch<3;ch++) colors[i*4+ch]=Math.max(0,Math.min(65535,Math.round(65535*(color[ch]*(1-k)+wear[ch]*k)*tone)));
     colors[i*4+3]=65535;
     const ax=Math.abs(f.n.x),ay=Math.abs(f.n.y),az=Math.abs(f.n.z);
@@ -152,7 +152,7 @@ export function loft(section,u0,u1,o={}) {
   const L=u1-u0, bt=Math.min(bevel,L*.45);
   const g=new T.ExtrudeGeometry(shape,{depth:L-2*bt,bevelEnabled:bt>0,bevelThickness:bt,bevelSize:bt,bevelOffset:-bt,bevelSegments:1,curveSegments:1});
   g.translate(0,0,bt-u1);
-  return finish(g,{edge:n=>{const k=Math.abs(n.z);return (k>.12&&k<.985)||(Math.abs(n.x)>.3&&Math.abs(n.y)>.3)},...look});
+  return finish(g,{edge:n=>{const k=Math.abs(n.z);return (k>.12&&k<.985)?1:(Math.abs(n.x)>.3&&Math.abs(n.y)>.3)?(o.chamferWear??.5):0},...look});
 }
 // Mirror-symmetric section helper: give the right half from top centre to bottom centre.
 export const mirrored=half=>[...half,...half.slice().reverse().map(([x,y])=>[-x,y])].filter((p,i,a)=>{const q=a[(i+1)%a.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>1e-6});
@@ -170,11 +170,8 @@ export function turned(points,o={}) {
     const nrm=b.clone().sub(a).cross(c.clone().sub(a));
     outward+=nrm.x*(a.x+b.x+c.x)+nrm.y*(a.y+b.y+c.y);
   }
-  const increasing=points[points.length-1][0]>points[0][0];
-  // A profile that runs out along u and back along the bore is a closed solid.
   if(outward<0 !== !!o.inside) for(let i=0;i<idx.length;i+=3){const t=idx[i];idx[i]=idx[i+2];idx[i+2]=t}
   g.translate(x,y,0);
-  void increasing;
   return finish(g,{crease:o.crease??50,edge:()=>false,...look});
 }
 export const rod=(u0,u1,r,o={})=>turned([[u0,0],[u0,r-(o.chamfer??.0005)],[u0+(o.chamfer??.0005),r],[u1-(o.chamfer??.0005),r],[u1,r-(o.chamfer??.0005)],[u1,0]],o);
@@ -303,9 +300,9 @@ const textures={
     const fine=fbm(S,11,32,S,n=>n>=64?1:.4), mott=fbm(S,5,4,32), sc=scratches(S,91,70,46);
     const h=fine.map((v,i)=>v*.5-sc[i]*.8);
     return {
-      color:rgb(S,(x,y,i)=>{const m=.86+mott[i]*.38+sc[i]*.5;return [m,m,m*1.02]}),
-      normal:normalMap(h,S,1.6),
-      orm:rgb(S,(x,y,i)=>[1,.46+mott[i]*.35+fine[i]*.2-sc[i]*.22,1])
+      color:rgb(S,(x,y,i)=>{const m=.9+mott[i]*.16+sc[i]*.3;return [m,m,m*1.02]}),
+      normal:normalMap(h,S,.55),
+      orm:rgb(S,(x,y,i)=>[1,.44+mott[i]*.22+fine[i]*.1-sc[i]*.15,1])
     };
   },
   bare(){ // brushed bare steel for barrels, bolts and worn internals
@@ -344,14 +341,14 @@ const textures={
     };
   },
   wood(){ // oiled walnut, grain along U
-    const warp=fbm(S,13,4,16), fine=fbm(S,29,64,S), pores=scratches(S,77,260,14);
+    const warp=fbm(S,13,4,8), fine=fbm(S,29,64,S), pores=scratches(S,77,260,14);
     const ring=(x,y,i)=>.5+.5*Math.sin((y/S*9+warp[i]*3.4+.35*Math.sin(x/S*Math.PI*2))*Math.PI*2);
     return {
       color:rgb(S,(x,y,i)=>{
-        const g=ring(x,y,i)**1.6, d=1-pores[i]*.35+fine[i]*.25;
-        return [(.33+.4*g)*d,(.17+.2*g)*d,(.075+.075*g)*d];
+        const g=ring(x,y,i)**1.6, d=1-pores[i]*.22+fine[i]*.12;
+        return [(.2+.2*g)*d,(.1+.095*g)*d,(.052+.04*g)*d];
       }),
-      normal:normalMap(fine.map((v,i)=>v*.5-pores[i]*.7+ring(i%S,Math.floor(i/S),i)*.25),S,1.5),
+      normal:normalMap(fine.map((v,i)=>v*.25-pores[i]*.35+ring(i%S,Math.floor(i/S),i)*.2),S,.8),
       orm:rgb(S,(x,y,i)=>[1,.42+.2*ring(x,y,i)+pores[i]*.25,0])
     };
   },
@@ -408,11 +405,11 @@ const texture=name=>{
 // ---------- materials ----------
 // uv = tiles per metre. Colours are multiplied by the vertex colours.
 export const materials={
-  blued:{tex:'steel',metal:1,rough:1,uv:15,normal:.8},
+  blued:{tex:'steel',metal:1,rough:1,uv:15,normal:.6},
   bare:{tex:'bare',metal:1,rough:1,uv:22,normal:.6},
   polymer:{tex:'polymer',metal:0,rough:1,uv:30,normal:1},
   moulded:{tex:'smooth',metal:0,rough:1,uv:14,normal:.6},
-  wood:{tex:'wood',metal:0,rough:1,uv:9,normal:.7},
+  wood:{tex:'wood',metal:0,rough:1,uv:6,normal:.5},
   checker:{tex:'checker',metal:0,rough:1,uv:36,normal:1},
   rubber:{tex:'ribbed',metal:0,rough:1,uv:34,normal:1},
   brass:{tex:'brass',metal:1,rough:1,uv:30,normal:.5},
