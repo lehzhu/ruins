@@ -320,6 +320,25 @@ export const rooms=[
 const N=(filter,a,d,gain,extra)=>({wave:'noise',filter,a,d,gain,...extra});
 const O=(wave,f,a,d,gain,extra)=>({wave,f,a,d,gain,...extra});
 export const sounds={
+  wet_step:{vary:{pitch:.16,gain:.13},layers:[
+    O('sine',[142,57],.006,.19,.16,{sweep:.08}),
+    N(['lowpass',[810,180]],.008,.23,.32,{wet:.2}),
+    N(['bandpass',[1250,4200],1],.018,.16,.13,{at:.022,wet:.24}),
+    O('sine',[440,970],.004,.061,.035,{at:.065}),
+    N(['bandpass',[550,1900],3],.024,.12,.11,{at:.105}),
+    O('sine',[730,1450],.002,.04,.018,{at:.15})]},
+  maw:{vary:{pitch:.12,gain:.08},layers:[
+    O('triangle',[174,39],.003,.42,.52,{sweep:.19}),
+    N(['lowpass',[2700,160]],.004,.34,.75,{wet:.23}),
+    N(['bandpass',[3600,900],1],.002,.085,.37,{at:.034}),
+    N(['bandpass',[600,1900],2],.025,.23,.45,{at:.083}),
+    O('sawtooth',[99,48],.017,.52,.21,{at:.045,filter:['lowpass',[980,210]]})]},
+  scare:{vary:{pitch:.1,gain:.06},layers:[
+    O('sine',[106,32],.004,1.05,.59,{sweep:.28,wet:.28}),
+    N(['bandpass',[1900,350],.8],.009,.71,.46,{wet:.52}),
+    O('sawtooth',[362,706],.012,.81,.15,{filter:['lowpass',2100],wet:.6}),
+    O('triangle',[385,270],.024,1.28,.17,{wet:.65}),
+    N(['bandpass',[480,86],2],.08,1.4,.3,{at:.15,wet:.6})]},
   flame_fire:{vary:{pitch:.12,gain:.07},layers:[N(['lowpass',[1350,310]],.022,.145,.32),O('sine',[184,76],.02,.11,.13)]},
   solstice_rise:{layers:[O('sine',[178,720],.43,1.15,.16),N(['bandpass',[280,2600],3],.52,.86,.13)]},
   solstice_chime:{layers:[O('sine',[864,862],.005,.32,.12),O('sine',[1296,1294],.005,.24,.08,{at:.07})]},
@@ -334,7 +353,8 @@ export const sounds={
     O('triangle',3400,.001,.05,.04,{at:.04,name:'slide ring'}),
     N(['bandpass',1900,4],.001,.03,.16,{at:.085,name:'slide home'}),
     O('sine',[170,120],.001,.03,.12,{at:.085,name:'slide thud'}),
-    N(['lowpass',[1400,300]],.01,.45,.12,{at:.01,wet:.9,name:'tail'})]},
+    N(['bandpass',[1250,510],.8],.004,.19,.48,{at:.009,wet:.3,name:'bark'}),
+    N(['lowpass',[1900,300]],.01,.52,.23,{at:.055,wet:.75,name:'tail'})]},
   mag_release:{vary:{pitch:.05,gain:.1},layers:[
     O('square',[2400,1800],.0005,.012,.12),N(['bandpass',3800,6],.0005,.015,.16)]},
   pistol_mag_out:{vary:{pitch:.05,gain:.1},layers:[
@@ -373,7 +393,8 @@ export const sounds={
     O('square',[2600,1000],.0003,.01,.22,{sweep:.006,name:'snap'}),
     N(['bandpass',3200,6],.0005,.018,.2,{at:.03,name:'bolt back'}),
     N(['bandpass',2300,5],.0005,.02,.16,{at:.055,name:'bolt home'}),
-    N(['lowpass',[1200,300]],.008,.22,.07,{at:.008,wet:.8,name:'tail'})]},
+    N(['bandpass',[1750,840],1.1],.002,.092,.42,{at:.005,name:'rasp'}),
+    N(['lowpass',[1200,300]],.008,.22,.16,{at:.008,wet:.6,name:'tail'})]},
   smg_mag_out:{gain:0.6,vary:{pitch:.05,gain:.1},layers:[
     N(['bandpass',[1500,800],2],.008,.09,.3),O('sine',[170,110],.002,.06,.35,{at:.02}),O('square',2000,.0005,.01,.1)]},
   smg_mag_in:{gain:0.45,vary:{pitch:.04,gain:.08},layers:[
@@ -402,7 +423,8 @@ export const sounds={
     N(['lowpass',[520,90]],.002,.24,1,{wet:.5,name:'boom'}),
     N(['highpass',[1300,3000]],.0005,.06,1,{wet:.6,name:'crack'}),
     O('square',[1500,500],.0003,.02,.25,{sweep:.012,name:'snap'}),
-    N(['bandpass',[900,300],.8],.02,.5,.16,{at:.02,wet:1,name:'air'})]},
+    N(['bandpass',[1200,240],.7],.008,.48,.62,{at:.012,wet:.45,name:'roar'}),
+    N(['lowpass',[2100,330]],.006,.68,.39,{at:.081,wet:.65,name:'reflection'})]},
   pump_back:{gain:0.55,vary:{pitch:.04,gain:.08},layers:[
     N(['bandpass',[900,1900],2],.012,.06,.4,{name:'bars'}),
     O('sine',[130,64],.001,.11,.9,{at:.06,sweep:.05,wet:.25,name:'stop'}),
@@ -430,11 +452,14 @@ export const sounds={
   knife_hit:{gain:0.5,vary:{pitch:.08,gain:.1},layers:[
     O('sine',[130,60],.001,.12,.7,{wet:.2}),N(['lowpass',[1200,300]],.001,.07,.6,{wet:.2}),N(['highpass',3000],.0005,.015,.2)]},
   sword_whoosh:{gain:0.7,vary:{pitch:.07,gain:.1},layers:[
+    O('sine',[1390,820],.044,.29,.085,{at:.045,wet:.45,name:'whistle'}),
     N(['bandpass',[600,2400],1.6],.09,.2,.5,{wet:.3,name:'blade air'}),
     N(['lowpass',[300,120]],.08,.22,.55,{name:'low air'}),
     O('sine',[95,52],.06,.22,.5,{name:'push'}),
     N(['highpass',[3000,6000]],.1,.12,.1,{wet:.3,name:'edge'})]},
   sword_hit:{gain:0.75,vary:{pitch:.06,gain:.1},layers:[
+    O('sine',[1210,1184],.002,.82,.12,{at:.012,wet:.5,name:'steel'}),
+    O('sine',1986,.001,.56,.067,{at:.014,wet:.35}),
     O('sine',[110,48],.001,.2,1,{sweep:.1,wet:.25,name:'thud'}),
     O('triangle',[240,120],.001,.08,.5,{name:'body'}),
     N(['lowpass',[1400,250]],.001,.1,.8,{wet:.35,name:'chop'}),
@@ -444,6 +469,9 @@ export const sounds={
     O('square',2800,.0003,.008,.1),O('triangle',4300,.0005,.08,.04,{wet:.3}),
     N(['bandpass',[700,1800],2],.06,.14,.2,{at:.12}),O('sine',[100,70],.05,.12,.2,{at:.12})]},
   burst:{gain:1,vary:{pitch:.05,gain:.05},layers:[
+    N(['bandpass',[1060,165],.65],.009,.82,.56,{at:.032,wet:.4,name:'pressure'}),
+    N(['lowpass',[540,95]],.075,2.2,.72,{at:.125,wet:.45,name:'rumble'}),
+    ...[.25,.31,.46,.72,.81].map((at,i)=>N(['bandpass',3400-i*520,2],.002,.14,.22-i*.035,{at,wet:.42})),
     O('sine',[60,26],.004,.9,1,{sweep:.35,wet:.3,name:'sub'}),
     O('sine',[38,24],.006,.7,.6,{name:'floor'}),
     O('triangle',[130,45],.002,.3,.6,{sweep:.15,wet:.4,name:'body'}),

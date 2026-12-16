@@ -264,7 +264,11 @@ export function createRenderer(canvas,onSound) {
       sprint=damp(sprint,T.MathUtils.smoothstep(speed,5,7.6),11);
       const turn=reset?0:(aim.yaw-lastPose.yaw)/Math.max(.01,elapsed);
       bankAngle=damp(bankAngle,T.MathUtils.clamp(-turn*.027,-.19,.19),10);
+      // Heel strikes coincide with the low points of the camera bounce.
+      const step=Math.floor(phase/Math.PI+.5);
       phase+=Math.min(.8,distance)*(1.73-.35*sprint);
+      if(player.hp && distance<2 && Math.floor(phase/Math.PI+.5)!==step)
+        onSound?.('wet_step',null,.7+.3*sprint);
       lastPose={id:player.id,x:player.x,z:player.z,yaw:aim.yaw,time:state.time};
     }
     const frenzy=player.effect==='frenzy';

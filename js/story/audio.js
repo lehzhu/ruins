@@ -1,12 +1,13 @@
 import {frenzyAudio} from './frenzy.js';
 import {mix,rooms,sounds} from './weapon-data.js';
 import {createChain,play} from './weapon-audio.js';
+import {createScore} from './score.js';
 // Weapons, reload foley and impacts are layered recipes from weapon-data.js,
 // played through a per-location convolution reverb. The station synth still
 // covers diegetic props. Everything shares one compressor and ceiling.
 // The AudioContext is opened only on a user gesture.
 export function createAudio() {
-  let grab,ctx, synth, master, listener, chain, location=0;
+  let grab,ctx, synth, master, listener, chain, score, location=0, nextScare=0;
   function unlock(camera) {
     if (ctx) return ctx.resume();
     listener=camera.position;
@@ -18,13 +19,7 @@ export function createAudio() {
     master.connect(chain.bus);
     grab=frenzyAudio(ctx,master);
     synth=Station.makeSynth(ctx,master,()=>listener);
-    for (const hz of [60,120.4]) {
-      const osc=ctx.createOscillator(), vol=ctx.createGain();
-      osc.frequency.value=hz;
-      vol.gain.value=.035;
-      osc.connect(vol).connect(master);
-      osc.start();
-    }
+    score=createScore(chain);
   }
   function room(index) {
     if(index===location) return;
@@ -60,7 +55,13 @@ export function createAudio() {
     if(key==='breakShield') sweep(680,62,.34,.1);
     if(key==='dose') sweep(120,740,.37,.12);
     if (key==='growl') { sweep(91,52,.81,.16); sweep(119,41,.99,.09) }
-    if (key==='pain') sweep(146,36,.32,.4);
+    if (key==='bite' && ctx) {
+      recipe('maw');
+      if(ctx.currentTime>=nextScare) {
+        recipe('scare');
+        nextScare=ctx.currentTime+6;
+      }
+    }
     if (key==='pickup') sound('button_click',null,.6);
     if (key==='transfer') sound('door_chime',null,.65);
   }
@@ -81,5 +82,5 @@ export function createAudio() {
     }
     hiss.gain.setTargetAtTime(.11*level,ctx.currentTime,.06);
   }
-  return {unlock,sound,effect,room,flare};
+  return {unlock,sound,effect,room,flare,score:(mode,active)=>score?.(mode,active)};
 }
