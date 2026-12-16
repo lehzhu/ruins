@@ -1,3 +1,5 @@
+import { maps, burstClearance } from './map.js';
+
 // Project the current scene into the previous camera to get per-pixel
 // motion. A viewmodel moves with the camera, so exclude it from that blur.
 const T=THREE;
@@ -16,6 +18,7 @@ export function createLens(renderer) {
   const uniforms={
     atlas:{value:atlas}, frustum:{value:new T.Vector2()}, fury:{value:0},
     bursts:{value:Array.from({length:8},()=>new T.Vector4())}, burstCount:{value:0},
+    burstSizes:{value:new Float32Array(8)}, worldUp:{value:new T.Vector3()},
     picture:{value:buffer.texture}, depths:{value:buffer.depthTexture},
     resolution:{value:new T.Vector2()}, toPrevious:{value:new T.Matrix4()},
     clipPlanes:{value:new T.Vector2()}, shutter:{value:0}, clock:{value:0},
@@ -47,11 +50,16 @@ export function createLens(renderer) {
     const scale=Math.tan(T.MathUtils.degToRad(camera.fov*.5));
     uniforms.frustum.value.set(scale*camera.aspect,scale);
     uniforms.burstCount.value=Math.min(8,state.bursts.length);
+    uniforms.worldUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
     for(let i=0;i<uniforms.burstCount.value;i++) {
       const b=state.bursts[i];
       const view=uniforms.bursts.value[i];
       view.set(b.x,b.y,b.z,1).applyMatrix4(camera.matrixWorldInverse);
       view.w=state.time-b.time;
+      // Scale the entire growth curve uniformly. Even the final smoke
+      // frame must fit, without a sudden stop as the burst expands.
+      const peak=Math.min(11.4,burstClearance(maps[state.map],b));
+      uniforms.burstSizes.value[i]=peak*(8.6+1.4*view.w)/11.4;
     }
     current.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     uniforms.toPrevious.value.copy(current).invert().premultiply(previous);
@@ -73,6 +81,8 @@ const fragment=`
   uniform float fury;
   uniform int burstCount;
   uniform vec4 bursts[8];
+  uniform float burstSizes[8];
+  uniform vec3 worldUp;
   uniform vec2 resolution, clipPlanes;
   uniform mat4 toPrevious;
   uniform float clock, shutter, beam, aim;
@@ -144,9 +154,14 @@ const fragment=`
       vec3 delta=ray*z-origin;
       float bounce=1.-smoothstep(0.,11.,length(delta));
       c+=flash*bounce*vec3(1.,.37,.09)*(.35+1.6*texture2D(picture,uv).rgb)*(1.-hand);
-      vec3 centre=origin+vec3(0.,2.9+.5*age,0.);
-      if(centre.z>=-.05 || z< -centre.z-.06) continue;
-      vec2 q=(-ray.xy*centre.z-centre.xy)/(8.6+1.4*age);
+      // Raise the square in world space. Counter camera roll so the
+      // corners cannot rotate past the ceiling while sprinting.
+      float size=burstSizes[i];
+      vec3 centre=origin+worldUp*(.5*size);
+      if(size<=0. || centre.z>=-.05 || z< -centre.z-.06) continue;
+      vec2 up=worldUp.xy/max(length(worldUp.xy),.0001);
+      vec2 offset=-ray.xy*centre.z-centre.xy;
+      vec2 q=vec2(dot(offset,vec2(up.y,-up.x)),dot(offset,up))/size;
       if(max(abs(q.x),abs(q.y))<.5) {
         float frame=min(15.,floor(age*16./2.));
         vec2 tile=vec2(mod(frame,4.),3.-floor(frame/4.));

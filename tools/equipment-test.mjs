@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame} from '../js/story/sim.js';
-import {maps} from '../js/story/map.js';
+import {maps,burstClearance} from '../js/story/map.js';
+
+test('Full-size bursts fit below the local ceiling on both floors and stairs',()=>{
+  for (const map of maps) {
+    const {sx0,sx1,cx1,cz0,cz1}=map.geo;
+    const hallCeiling={path:4.72,line2:4.44,bayview:4.32}[map.variant];
+    for (const [x,z,ceiling] of [
+      [0,4,hallCeiling], [(sx0+sx1)/2,18,8.72],
+      [cx1-4,(cz0+cz1)/2,8.72], [cx1+5,(cz0+cz1)/2,11.93]
+    ]) {
+      const floor=map.floor(x,z);
+      assert.notEqual(floor,null);
+      const y=floor+.09;
+      const size=burstClearance(map,{x,y,z});
+      assert.ok(size>2 && y+size<ceiling, map.name+' at '+x+','+z);
+    }
+  }
+});
 
 const dt=1/30;
 function run(colors=[0]) {

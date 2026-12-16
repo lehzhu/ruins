@@ -3,6 +3,18 @@
 export const pillars = [[-15, -4], [3, -4], [-6, 0], [6, 0]];
 export const planters = [[-20, 6.9], [10.5, 6.9]];
 
+// Undersides of the fixtures in Station.hall, platform and concourse.
+// Use the actual detonation height, including on the two stair runs.
+export function burstClearance(map, {x,y,z}) {
+  let ceiling = 8.72;
+  if (z < 9) {
+    ceiling = map.variant === 'path' ? 4.72 : map.variant === 'line2' ? 4.44 : 4.32;
+  } else if (x >= map.geo.cx1) {
+    ceiling = 11.93;
+  }
+  return Math.max(0, ceiling - y - 0.10);
+}
+
 // The hall connects to a mezzanine through a stairwell cut into its floor.
 // Both stair runs use continuous slopes under the rendered treads. Chairs,
 // tables and bins are loose props pushed aside by Station.update.

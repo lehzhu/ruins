@@ -2,6 +2,8 @@
 
 Story plays the Falcon Neo sheet over two seconds after detonation. See the [impact](screenshots/burst.jpg) and [smoke](screenshots/smoke.jpg) in the game. The prompt below is for further iterations.
 
+The renderer scales the square uniformly to fit below the local ceiling. It keeps the base at the detonation height and compensates for camera roll. The [corridor example](screenshots/corridor.jpg) shows two overlapping bursts beneath the lower ceiling.
+
 ## Prompt for Falcon Neo
 
 > Draw one original, hand-inked comic explosion for a dark Toronto underground horror game. Produce a single coherent flipbook with 16 consecutive animation frames. Use chunky black contour lines, jagged asymmetric shapes, stepped curls of smoke, thin speed lines and printed halftone shadows. Let the graphic read clearly at a distance against nearly black tile.
