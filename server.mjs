@@ -13,6 +13,9 @@ const mime = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '
   '.wav':'audio/wav', '.woff2':'font/woff2', '.txt':'text/plain'};
 async function serve(req,res) {
   try {
+    if (req.url==='/' && process.argv.includes('--demo')) {
+      return res.writeHead(302,{Location:'/?demo'}).end();
+    }
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1) || 'index.html';
     if (!/^(?:(?:assets|data|js)\/[\w .\/-]+|[\w-]+\.html)$/.test(path) ||
         path.split('/').some(part => part.startsWith('.'))) throw Error();
