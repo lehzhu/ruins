@@ -175,7 +175,7 @@ Choreography. The off hand rides the fore-end. After every shot it racks the pum
 
 - **Sword.** The Poly Haven antique katana scan, with higher metalness and environment reflection. The slash is a 0.56 s track: wind-up to the right by 0.10 s, sweep across by 0.24 s, follow-through to 0.33 s, then recovery, with camera nudges at 0.12 s and 0.25 s. `sword_whoosh` plays on the swing and `sword_hit` when the simulation reports the hit.
 - **Knife.** The existing fish knife scan and swipe. It gains `knife_whoosh` and `knife_hit`.
-- **Grenade.** `assets/story/weapons/grenade.glb`: spherical body with a painted band, fuze, safety lever (`Spoon`) and pull ring (`Pin`). The off hand brings it up, cocks back and releases at 0.20 s of a 0.40 s throw. The same model, scaled 2.4, is the thrown object in the world.
+- **Grenade.** `assets/story/weapons/grenade.glb`: spherical body with a painted band, fuze, safety lever (`Spoon`) and pull ring (`Pin`). The off hand brings it up, cocks back and releases at 0.20 s of a 0.40 s throw. The same model, scaled 1.6, is the thrown object in the world.
 
 ## Sound
 

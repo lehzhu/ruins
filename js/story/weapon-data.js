@@ -262,8 +262,8 @@ const sword={
   view:{hip:[0,0,0,0,0,0], ads:[0,0,0,0,0,0], hand:[0,0,0], rest:null, blade:[-.72,.23,.22]},
   slash:{
     duration:.56,
-    tracks:{gun:[[0,0,0,0,0,0,0],[.1,.08,.07,.03,-.12,-.28,-.42,'out'],[.24,-.35,.12,.02,.05,.75,1.35,'in'],
-      [.33,-.4,.07,.04,.12,.86,1.52,'out'],[.56,0,0,0,0,0,0]]},
+    tracks:{gun:[[0,0,0,0,0,0,0],[.1,.08,.07,.03,-.12,-.28,-.42,'out'],[.24,-.32,-.03,.02,.3,.4,.8,'in'],
+      [.33,-.36,-.07,.03,.38,.46,.9,'out'],[.56,0,0,0,0,0,0]]},
     cues:[[.12,'',{nudge:[0,.06,.035]}],[.25,'',{nudge:[.02,-.05,-.03]}]]
   }
 };
@@ -271,7 +271,7 @@ const sword={
 export const weapons={sidearm,smg,shotgun,sword};
 // Thrown and carried props that are not weapons slots.
 export const props={grenade:{
-  file:'grenade.glb', scale:1.15, world:2.4,
+  file:'grenade.glb', scale:1.15, world:1.6,
   // Off hand: up from the belt, cock back, throw, drop away. The grenade leaves the hand at `release`.
   toss:{duration:.4,release:.2,
     tracks:{off:[[0,...rig.stowed],[.1,-.3,-.06,-.02,.2,0,.5,'out'],[.2,-.2,.1,-.4,-.5,0,.3,'in'],[.4,...rig.stowed]]},
