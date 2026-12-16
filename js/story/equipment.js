@@ -8,9 +8,11 @@ export const gear = {
 };
 export const slots=Object.keys(gear);
 export const doses = {frenzy:'Frenzy', resistance:'Resistance', invisible:'Invisibility'};
-export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[150,350,750],smg:300,shotgun:400,sword:250,grenade:300,frenzy:4000,resistance:500,invisible:500};
+export const prices={ammo:75,heal:250,damage:[200,500,1000],flashlight:[250,500,1000,2000,3000],armour:[300,700,1400],smg:300,shotgun:400,sword:250,grenade:300,frenzy:4000,resistance:500,invisible:500};
 // One tier per player, shared across all equipment slots.
-export const beamPower=p=>p.light && p.battery>0 ? 1+.35*(p.flashLevel??0) : 0;
+export const beamLevels=[1,1.35,1.7,2.05,2.2,2.35];
+export const beamPower=p=>p.light && p.battery>0 ? beamLevels[p.flashLevel??0] : 0;
+export const armourMax=p=>15+5*p.armourLevel;
 export const owns=(p,key)=>p.weapon===key || Object.hasOwn(p.pack,key);
 export const starter=key=>({ammo:gear[key].mag,reserve:gear[key].reserve,level:0});
 
@@ -25,6 +27,7 @@ export function offer(p,key) {
   const current=gear[p.weapon];
   let price=prices[key];
   if (key==='damage') price=prices.damage[p.level];
+  if (key==='armour') price=prices.armour[p.armourLevel];
   if (key==='flashlight') price=prices.flashlight[p.flashLevel];
   if (key==='ammo') price+=Math.min(100,10*(p.refills[p.weapon]||0));
   if (slots.includes(key)) {
@@ -34,7 +37,7 @@ export function offer(p,key) {
   let reason='';
   if (Object.hasOwn(doses,key) && p.dose) reason='Carrying a dose';
   if (slots.includes(key) && owns(p,key)) reason='Owned';
-  if ((key==='damage'||key==='flashlight') && !price) reason='Maxed';
+  if ((key==='damage'||key==='flashlight'||key==='armour') && !price) reason='Maxed';
   if (key==='grenade' && p.grenades>=3) reason='Full';
   if (key==='heal' && p.hp>=100) reason='Full';
   if (key==='ammo' && !current.mag) reason='No ammo needed';
@@ -58,6 +61,7 @@ export function purchase(p,key) {
   } else if (key==='heal') p.hp=Math.min(100,p.hp+40);
   else if (key==='damage') p.level++;
   else if (key==='flashlight') p.flashLevel++;
+  else if (key==='armour') { p.armourLevel++; p.armour=armourMax(p) }
   else if (key==='grenade') p.grenades++;
   else if (Object.hasOwn(doses,key)) p.dose=key;
   else return;

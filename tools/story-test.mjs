@@ -161,7 +161,7 @@ test('Simultaneous bites leave independent team markers at impact through the fa
   Object.assign(e, { x: a.x + 1, z: a.z, bite: 0 });
   state.enemies.push({ ...e, id: 99, x: b.x - 1, z: b.z });
   step(.32); assert.equal(a.hp,100); step(.03);
-  assert.deepEqual([a.hp, b.hp], [85, 92.5]);
+  assert.deepEqual([a.hp,b.hp,a.armour,b.armour],[100,100,0,7.5]);
   const impacts = state.enemies.map(({x,z}) => ({ x, z, time: state.time }));
   assert.deepEqual(state.bites, impacts);
   e.x += 3;
@@ -212,7 +212,7 @@ test('Charging wrap telegraphs, resists knockdown and hits once for 30. Bowl add
       step(1);
       assert.ok(e.rush > 0);
       step(1.2);
-      assert.equal(p.hp, 70);
+      assert.deepEqual([p.hp,p.armour],[85,0]);
       assert.deepEqual(state.bites, []);
     } else assert.equal(state.remaining, 3);
   }
@@ -310,8 +310,8 @@ test('Different bite speeds allow time to dodge and reset after a miss',()=>{
     assert.equal(e.anticipation,0);
     e.x-=2;
     let n=0;
-    while(p.hp===100 && n<30){step(dt); n++}
-    assert.equal(p.hp,85);
+    while(p.armour===15 && n<30){step(dt); n++}
+    assert.deepEqual([p.hp,p.armour],[100,0]);
     durations.push(n);
   }
   assert.deepEqual(durations,[6,11,14,18]);

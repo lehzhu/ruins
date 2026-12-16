@@ -49,7 +49,8 @@
   <div id="cross"></div><div id="hit"></div><div id="gain"></div>
   <div id="prompt"></div><div id="spectate"></div>
   <div id="left"><div class="vital"><strong id="hp"></strong><small> / 100</small></div>
-    <div class="vital" id="battery"><strong id="charge"></strong><small id="light"></small></div>
+    <div class="vital" id="armour"><strong id="shield"></strong><small id="shieldStatus"></small></div>
+    <div id="battery">LIGHT <strong id="charge"></strong><small id="light"></small></div>
     <div id="team"></div>
   </div>
   <div id="map"><canvas id="minimap" aria-hidden="true"></canvas><div id="mapped"></div></div>
@@ -65,7 +66,7 @@
     <dt>1–4 / Wheel</dt><dd>Switch gear</dd><dt>G</dt><dd>Toss grenade</dd>
     <dt>Q</dt><dd>Use dose</dd><dt>Frenzy · V / Click</dt><dd>Grab / Strike boss</dd>
     <dt>X</dt><dd>Supply station</dd><dt>Esc</dt><dd>Pause / Resume</dd></dl>
-    <p>Aim for the filling for bonus points. Shoot the feet to knock down regular zombies. Walk over power banks to recharge.</p>
+    <p>Aim for the filling for bonus points. Shoot the feet to knock down regular zombies. The yellow bolt is armour. Power banks restore armour and charge your flashlight. After 5 seconds without a hit, armour recharges and low health recovers to 25 HP.</p>
     <button id="resume" class="primary">Back</button><button class="quit">Quit run</button>
   </section>
   <section id="shop" hidden>
@@ -76,6 +77,7 @@
         <button data-buy="grenade"></button><button data-buy="flashlight"></button>
       </fieldset>
       <fieldset><legend>Gear</legend>
+        <button data-buy="armour"></button>
         <button data-buy="smg"></button><button data-buy="shotgun"></button><button data-buy="sword"></button>
         <small>Guns include one magazine. Each unlock adds 150 PTS to other gear. Switch with 1–4 or the wheel.</small>
       </fieldset>

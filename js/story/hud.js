@@ -1,5 +1,5 @@
 import { maps } from './map.js';
-import {gear,doses,offer} from './equipment.js';
+import {gear,doses,offer,armourMax,beamLevels,prices} from './equipment.js';
 import { nearbyStation } from './sim.js';
 import { createMinimap } from './minimap.js';
 
@@ -17,7 +17,7 @@ function label(id,text) {
 }
 const pad=n=>String(Math.floor(n)).padStart(2,'0');
 const details={
-  ammo:['Buy ammo',''], damage:['Damage',''], flashlight:['Flashlight',''],
+  ammo:['Buy ammo',''], damage:['Damage',''], flashlight:['Flashlight',''], armour:['Power armour',''],
   heal:['Heal','Restore 40 HP'], grenade:['Grenade','One charge · carry up to 3'],
   smg:['2 · SMG','Rapid fire · 32 rounds'],shotgun:['3 · Shotgun','Wide spread · 6 rounds'],
   sword:['4 · Sword','Sweeping arc · unlimited'],
@@ -43,7 +43,11 @@ export function shop(p) {
       note.textContent=mag?name+' · +'+count+' rounds · '+p.ammo+' / '+p.reserve:'Switch to a gun';
     }
     if (key==='damage') note.textContent=gear[p.weapon].name+' · '+p.level+'/3 · +50% per tier';
-    if (key==='flashlight') note.textContent=p.flashLevel+'/3 · +35% power and reach per tier';
+    if (key==='flashlight') {
+      const next=beamLevels[Math.min(p.flashLevel+1,prices.flashlight.length)];
+      note.textContent=p.flashLevel+'/5 · '+next.toFixed(2)+'× power and reach';
+    }
+    if (key==='armour') note.textContent=p.armourLevel+'/3 · '+Math.min(30,armourMax(p)+5)+' capacity · rechargeable';
     b.firstChild.textContent=reason || price+' PTS';
     b.disabled=!available;
   }
@@ -64,10 +68,14 @@ export function hud(s,me,p,fx,heading) {
   label('belt','[G] ×'+p.grenades+'  ·  [Q] '+(doses[p.dose]||'Empty'));
   label('effect',p.effect?doses[p.effect]+' '+Math.ceil(p.effectTime)+'s':'');
   $('effect').className=p.effect||'';
+  label('shield',String(Math.ceil(p.armour)));
+  const status=p.armour>=armourMax(p)?'':p.recoveryDelay>0?' · '+Math.ceil(p.recoveryDelay)+'s':' · CHARGING';
+  label('shieldStatus',' / '+armourMax(p)+' ARMOUR'+(p.hp?status:''));
+  $('armour').classList.toggle('empty',!p.armour);
   label('charge',String(Math.ceil(p.battery)));
   label('light',' / 100  '+(p.light?'ON':'OFF')+(p.flashLevel?' · L'+p.flashLevel:'')+(p.charge>0?'  +'+Math.ceil(p.charge):''));
   $('battery').classList.toggle('low',p.battery<20);
-  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(q.hp||'DOWN')).join(' · '));
+  label('team',s.players.filter(q=>q.id!==p.id).map(q=>names[q.id]+' '+(Math.ceil(q.hp)||'DOWN')).join(' · '));
   label('spectate',me.hp?'':'Down  /  Watching '+names[p.id]+'  /  Return next round');
   const boss=s.enemies.find(e=>e.boss);
   $('boss').hidden=!boss;

@@ -42,7 +42,7 @@ The server listens on all interfaces by default for LAN play. Use `HOST=127.0.0.
 | Open or close supplies | X at a lit cabinet |
 | Menu | Escape toggles pause and resume. Co-op continues. |
 
-You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 150, 350 and 750. Each adds 35% of the original brightness and reach without increasing battery drain.
+You start with 500 points. A hit pays 10, a kill adds 100, and a headshot kill adds 200 instead. Foot hits ground regular enemies for ten seconds. Each location has two [supply cabinets](docs/screenshots/supplies.jpg). Healing costs 250 for 40 HP. Damage upgrades cost 200, 500 and 1,000 per weapon. Flashlight upgrades cost 250, 500, 1,000, 2,000 and 3,000 points for 1.35×, 1.70×, 2.05×, 2.20× and 2.35× brightness and reach. Battery drain stays the same.
 
 Each gear unlock adds 150 points to remaining gear prices. Purchased guns come loaded with one magazine and no reserve. Buy up to one magazine for your equipped gun at a time. Ammo starts at 75 points per gun and rises by 10 per purchase to 175. The cabinet tops off the magazine first and stows the rest. Purchases, tiers and price history persist through transfers and respawns.
 
@@ -62,7 +62,7 @@ The flashlight reveals about ten feet ahead. Switch it off and only the nearest 
 
 The minimap faces north and fills in as you explore. The long tip of the ivory arrow points where you’re looking. When anyone on the team takes bite damage, a red dot marks where the zombie was when it bit. Everyone sees the dot for three seconds before it fades. Nearby dots sit just outside the arrow to keep your heading visible.
 
-Walk over a power bank to charge gradually. The flashlight drains faster each round. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
+The yellow bolt shows power armour. Start with 15 protection and upgrade to 20, 25 and 30 for 300, 700 and 1,400 points. After five seconds without damage, armour restores 10 per second and health restores 5 per second up to 25 HP. A power bank instantly restores armour and charges the flashlight gradually. The flashlight drains faster each round. There are 15 seconds between waves. Stay alive to bring downed teammates back next round. A team wipe ends the run.
 
 ## Development
 

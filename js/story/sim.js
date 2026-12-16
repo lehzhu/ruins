@@ -4,7 +4,7 @@ import { maps } from './map.js';
 import { clear, move, navigatorFor } from './nav.js';
 
 import {grab, toss, ordnance} from './abilities.js';
-import {gear, starter, purchase, equip} from './equipment.js';
+import {armourMax, gear, starter, purchase, equip} from './equipment.js';
 export {prices} from './equipment.js';
 export const reloadSeconds=gear.sidearm.reload;
 export const magSize=gear.sidearm.mag;
@@ -38,12 +38,28 @@ const pickups = {
     chance: .075,
     roll(r) { return { capacity: r < .65 ? 12 : r < .90 ? 24 : 40 }; },
     collect(p, drop) {
-      if (p.battery + p.charge >= 100) return false;
-      p.charge += drop.capacity;
+      if (p.battery+p.charge>=100 && p.armour>=armourMax(p)) return false;
+      p.armour=armourMax(p);
+      if (p.battery+p.charge<100) p.charge+=drop.capacity;
       return true;
     }
   }
 };
+
+function takeHit(p,amount) {
+  const absorbed=Math.min(p.armour,amount);
+  p.armour-=absorbed;
+  p.hp=Math.max(0,p.hp-(amount-absorbed));
+  p.recoveryDelay=5;
+}
+
+function recover(p,dt) {
+  const active=Math.max(0,dt-p.recoveryDelay);
+  p.recoveryDelay=dec(p.recoveryDelay,dt);
+  if (!active) return;
+  if (p.hp<25) p.hp=Math.min(25,p.hp+5*active);
+  p.armour=Math.min(armourMax(p),p.armour+10*active);
+}
 
 function updateLight(p, wave, dt) {
   const drain = p.light ? (.4 + .1 * (wave - 1)) * dt : 0;
@@ -58,7 +74,7 @@ function player(id) {
     id, hp:100, points:500, weapon:'sidearm', pack:{}, ...starter('sidearm'),
     grenades:2, tossDelay:0, tosses:0, slashes:0,
     dose:null, effect:null, effectTime:0, grabs:0, grabbed:null,
-    flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
+    armourLevel:0, armour:15, recoveryDelay:0, flashLevel:0, refills:{}, battery: 100, charge: 0, light: true, cooldown: 0, reload: 0,
     kills: 0, hits: 0, headshots: 0, shots: 0, swings: 0, lastGain: 0, lastHit: ''
   };
 }
@@ -186,6 +202,7 @@ function updatePlayer(p, input, state, dt, random, first, floor) {
   p.effectTime=dec(p.effectTime,dt);
   if (!p.effectTime) p.effect=null;
   if (!p.hp) return;
+  recover(p,dt);
   move(floor, p, ...control(p, input, dt));
   if (first && input.light && p.battery > 0) p.light = !p.light;
   updateLight(p, state.wave, dt);
@@ -292,7 +309,7 @@ function tickEnemy(e, state, nav, dt, visible) {
         move(floor, e, Math.sin(e.yaw) * 10 * dt, Math.cos(e.yaw) * 10 * dt);
         const victim = visible.find(p => p.hp && distance(e, p) < 1.35 && clear(floor, e, p, true));
         if (victim) {
-          if (victim.effect!=='frenzy') victim.hp=Math.max(0,victim.hp-30);
+          if (victim.effect!=='frenzy') takeHit(victim,30);
           e.bite = 1.3;
           e.rush = 0;
         } else if (Math.hypot(e.x - x, e.z - z) < 8 * dt) e.rush = 0;
@@ -307,7 +324,7 @@ function tickEnemy(e, state, nav, dt, visible) {
     if (e.anticipation<1-1e-8) return;
     e.anticipation=0;
     if (target.hp && target.effect !== 'frenzy') {
-      target.hp = Math.max(0, target.hp - (target.effect === 'resistance' ? 7.5 : 15));
+      takeHit(target,target.effect==='resistance'?7.5:15);
       // Share the attacker's position at impact, even if it dies before the next snapshot.
       state.bites.push({ x: e.x, z: e.z, time: state.time });
     }
@@ -360,7 +377,7 @@ export function createGame(colors, random = Math.random) {
       if (p.hp) return;
       place(p, maps[state.map], i - (state.players.length - 1) / 2);
       equip(p,'sidearm');
-      Object.assign(p,{hp:100,ammo:magSize,reserve:gear.sidearm.reserve,reload:0,cooldown:0});
+      Object.assign(p,{hp:100,armour:armourMax(p),recoveryDelay:0,ammo:magSize,reserve:gear.sidearm.reserve,reload:0,cooldown:0});
     });
     scaling = 1 + (state.players.length - 1) * .5;
     const boss = !!bosses[state.wave];
