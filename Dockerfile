@@ -6,7 +6,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.mjs *.html ./
 COPY assets assets
-COPY data data
 COPY js js
 USER node
 EXPOSE 8108
